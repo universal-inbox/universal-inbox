@@ -33,6 +33,7 @@ mod third_party;
 mod throttle;
 mod ticktick_task_changes;
 mod ticktick_tasks;
+mod todoist_contexts;
 mod todoist_task_changes;
 mod todoist_tasks;
 
@@ -74,5 +75,6 @@ pub use third_party::ThirdPartyItems;
 pub use throttle::{Observed, Probe};
 pub use ticktick_task_changes::TickTickTaskChanges;
 pub use ticktick_tasks::TickTickTasks;
+pub use todoist_contexts::TodoistContexts;
 pub use todoist_task_changes::TodoistTaskChanges;
 pub use todoist_tasks::TodoistTasks;
