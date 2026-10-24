@@ -12,6 +12,7 @@ use utils::base64::{decode_base64, encode_base64};
 pub mod audit;
 pub mod auth;
 pub mod billing;
+pub mod context;
 pub mod integration_connection;
 pub mod notification;
 pub mod pii;
