@@ -1,13 +1,22 @@
 use chrono::{SubsecRound, Utc};
 use uuid::Uuid;
 
+use sqlx::Row;
+
 use universal_inbox::{
     audit::{AuditActor, AuditEntityKind, AuditEvent, AuditEventFilter, AuditUserChannel},
     context::{Context, ContextBinding, ContextId, ContextStatus, Note, NoteId},
+    task::{CreateOrUpdateTaskRequest, Task},
     user::UserId,
+    utils::default_value::DefaultValue,
 };
-use universal_inbox_api::repository::{
-    audit_event::AuditEventRepository, context::ContextRepository,
+use universal_inbox_api::{
+    repository::{
+        audit_event::AuditEventRepository,
+        context::ContextRepository,
+        task::{TaskContextBackfill, TaskRepository},
+    },
+    universal_inbox::UpsertStatus,
 };
 
 use crate::helpers::{TestedApp, set_audit_actor};
@@ -96,4 +105,129 @@ pub async fn context_audit_events(
         .collect();
     events.reverse();
     events
+}
+
+/// `(task id, task.project, task.context_id)` of every task of the user
+pub async fn task_bindings(app: &TestedApp, user_id: UserId) -> Vec<(Uuid, String, Option<Uuid>)> {
+    sqlx::query("SELECT id, project, context_id FROM task WHERE user_id = $1 ORDER BY id")
+        .bind(user_id.0)
+        .fetch_all(&*app.repository.pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|row| (row.get("id"), row.get("project"), row.get("context_id")))
+        .collect()
+}
+
+pub async fn task_audit_events_count(app: &TestedApp) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM audit_event WHERE entity_kind = 'Task'")
+        .fetch_one(&*app.repository.pool)
+        .await
+        .unwrap()
+}
+
+pub async fn unbind_all_tasks(app: &TestedApp, user_id: UserId) {
+    sqlx::query("UPDATE task SET context_id = NULL WHERE user_id = $1")
+        .bind(user_id.0)
+        .execute(&*app.repository.pool)
+        .await
+        .unwrap();
+}
+
+pub async fn bind_the_context_named_to_the_project(
+    app: &TestedApp,
+    user_id: UserId,
+    name: &str,
+    source_id: &str,
+) {
+    sqlx::query("UPDATE context SET binding_source_id = $1 WHERE user_id = $2 AND name = $3")
+        .bind(source_id)
+        .bind(user_id.0)
+        .bind(name)
+        .execute(&*app.repository.pool)
+        .await
+        .unwrap();
+}
+
+pub async fn bind_the_tasks_of_a_project_to_a_context(
+    app: &TestedApp,
+    user_id: UserId,
+    project: &str,
+    context_id: ContextId,
+) {
+    sqlx::query("UPDATE task SET context_id = $1 WHERE user_id = $2 AND project = $3")
+        .bind(context_id.0)
+        .bind(user_id.0)
+        .bind(project)
+        .execute(&*app.repository.pool)
+        .await
+        .unwrap();
+}
+
+pub async fn backfill_task_contexts(app: &TestedApp, user_id: UserId) -> TaskContextBackfill {
+    let mut transaction = app.repository.begin().await.unwrap();
+    set_audit_actor(
+        &mut transaction,
+        &AuditActor::User {
+            via: AuditUserChannel::Web,
+        },
+    )
+    .await;
+    let result = app
+        .repository
+        .backfill_todoist_task_context_ids(&mut transaction, user_id)
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    result
+}
+
+/// Store an update of the task that carries no context, as a sync whose context step failed does
+pub async fn update_a_task_without_context(
+    app: &TestedApp,
+    task_id: Uuid,
+) -> UpsertStatus<Box<Task>> {
+    let mut transaction = app.repository.begin().await.unwrap();
+    set_audit_actor(
+        &mut transaction,
+        &AuditActor::User {
+            via: AuditUserChannel::Web,
+        },
+    )
+    .await;
+    let task = app
+        .repository
+        .get_one_task(&mut transaction, task_id.into())
+        .await
+        .unwrap()
+        .unwrap();
+    let status = app
+        .repository
+        .create_or_update_task(
+            &mut transaction,
+            Box::new(CreateOrUpdateTaskRequest {
+                id: task.id,
+                title: DefaultValue::new(task.title.clone(), None),
+                body: "changed body".to_string(),
+                status: task.status,
+                completed_at: task.completed_at,
+                priority: task.priority,
+                due_at: DefaultValue::new(task.due_at.clone(), None),
+                tags: task.tags.clone(),
+                parent_id: task.parent_id,
+                project: DefaultValue::new(task.project.clone(), None),
+                context_id: None,
+                is_recurring: task.is_recurring,
+                created_at: task.created_at,
+                updated_at: Utc::now(),
+                kind: task.kind,
+                source_item: task.source_item.clone(),
+                sink_item: task.sink_item.clone(),
+                user_id: task.user_id,
+            }),
+        )
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    status
 }

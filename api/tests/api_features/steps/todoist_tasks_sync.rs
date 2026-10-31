@@ -505,7 +505,16 @@ async fn the_new_task_has_a_notification(world: &mut ApiWorld) {
         notifications[0].source_item.source_id,
         creation.task.source_item.source_id
     );
-    assert_eq!(notifications[0].task, Some(creation.task.clone()));
+    let stored_task = notifications[0].task.clone().unwrap();
+    assert!(creation.task.context_id.is_none());
+    assert!(stored_task.context_id.is_some());
+    assert_eq!(
+        stored_task,
+        Task {
+            context_id: stored_task.context_id,
+            ..creation.task.clone()
+        }
+    );
     assert_eq!(
         Into::<Notification>::into(notifications[0].clone()),
         creation.notifications[0]
