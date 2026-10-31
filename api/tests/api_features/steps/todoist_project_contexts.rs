@@ -14,11 +14,19 @@ use universal_inbox::{
     integration_connection::{integrations::todoist::SyncToken, provider::IntegrationProviderKind},
     task::{TaskSourceKind, TaskSyncSourceKind, integrations::todoist::TodoistProject},
 };
-use universal_inbox_api::integrations::todoist::TodoistSyncResponse;
+use universal_inbox_api::{
+    integrations::todoist::TodoistSyncResponse, repository::task::TaskContextBackfill,
+    universal_inbox::UpsertStatus,
+};
 
 use crate::{
     helpers::{
-        context::{context_audit_events, contexts_with_notes, create_context},
+        context::{
+            backfill_task_contexts, bind_the_context_named_to_the_project,
+            bind_the_tasks_of_a_project_to_a_context, context_audit_events, contexts_with_notes,
+            create_context, task_audit_events_count, task_bindings, unbind_all_tasks,
+            update_a_task_without_context,
+        },
         task::{sync_tasks, todoist::sync_todoist_projects_response},
     },
     world::ApiWorld,
@@ -405,4 +413,192 @@ async fn the_contexts_of_that_other_user_are(world: &mut ApiWorld, step: &Step) 
         .collect();
     expected.sort();
     assert_eq!(stored, expected);
+}
+
+#[when("I remember my tasks, with their contexts")]
+async fn i_remember_my_tasks(world: &mut ApiWorld) {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    world.todoist_contexts.remembered_tasks = task_bindings(app, user_id).await;
+    world.todoist_contexts.remembered_task_events = task_audit_events_count(app).await;
+    assert!(!world.todoist_contexts.remembered_tasks.is_empty());
+}
+
+#[when("my tasks lose their context")]
+async fn my_tasks_lose_their_context(world: &mut ApiWorld) {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    unbind_all_tasks(app, user_id).await;
+}
+
+#[when(expr = "the context {string} is bound to the Todoist project {string} instead")]
+async fn the_context_is_bound_to_another_project(
+    world: &mut ApiWorld,
+    name: String,
+    source_id: String,
+) {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    bind_the_context_named_to_the_project(app, user_id, &name, &source_id).await;
+}
+
+#[when(expr = "my tasks of the project {string} are bound to the context {string}")]
+async fn my_tasks_are_bound_to_a_context(world: &mut ApiWorld, project: String, name: String) {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    let (context, _) = contexts_with_notes(app, user_id)
+        .await
+        .into_iter()
+        .find(|(context, _)| context.name == name)
+        .unwrap_or_else(|| panic!("No context named {name:?}"));
+    bind_the_tasks_of_a_project_to_a_context(app, user_id, &project, context.id).await;
+}
+
+#[when("the contexts of my Todoist tasks are backfilled")]
+#[when("the contexts of my Todoist tasks are backfilled again")]
+async fn the_task_contexts_are_backfilled(world: &mut ApiWorld) {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    world.todoist_contexts.backfill = Some(backfill_task_contexts(app, user_id).await);
+}
+
+#[when("a task of mine is updated by a sync that gives it no context")]
+async fn a_task_is_updated_without_context(world: &mut ApiWorld) {
+    let task_id = world.todoist_contexts.remembered_tasks[0].0;
+    let app = world.app.get().await;
+    let status = update_a_task_without_context(app, task_id).await;
+    world.todoist_contexts.task_update_was_stored = matches!(status, UpsertStatus::Updated { .. });
+}
+
+fn count_of_project(world: &ApiWorld, project: &str) -> u64 {
+    world
+        .todoist_contexts
+        .remembered_tasks
+        .iter()
+        .filter(|(_, task_project, _)| task_project == project)
+        .count() as u64
+}
+
+#[then("every task of mine is bound to the context of its Todoist project, by project id")]
+async fn every_task_is_bound_to_the_context_of_its_project(world: &mut ApiWorld) {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    let contexts = contexts_with_notes(app, user_id).await;
+    let tasks = task_bindings(app, user_id).await;
+    assert!(!tasks.is_empty());
+    for (_, project, context_id) in &tasks {
+        let project_id = match project.as_str() {
+            "Inbox" => "1111",
+            "Project2" => "2222",
+            other => panic!("Unexpected project {other:?}"),
+        };
+        let (context, _) = contexts
+            .iter()
+            .find(|(context, _)| {
+                context
+                    .binding
+                    .as_ref()
+                    .is_some_and(|binding| binding.source_id.0 == project_id)
+            })
+            .unwrap_or_else(|| panic!("No context for the project {project_id}"));
+        assert_eq!(*context_id, Some(context.id.0), "task of {project}");
+    }
+    assert!(tasks.iter().any(|(_, project, _)| project == "Inbox"));
+    assert!(tasks.iter().any(|(_, project, _)| project == "Project2"));
+}
+
+#[then("my tasks are bound to the same contexts as I remembered, and no task event was recorded")]
+async fn my_tasks_are_bound_as_remembered(world: &mut ApiWorld) {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    assert_eq!(
+        task_bindings(app, user_id).await,
+        world.todoist_contexts.remembered_tasks
+    );
+    assert_eq!(
+        task_audit_events_count(app).await,
+        world.todoist_contexts.remembered_task_events
+    );
+}
+
+#[then("the backfill bound no task, and left none unmatched or unreadable")]
+fn the_backfill_changed_nothing(world: &mut ApiWorld) {
+    assert_eq!(
+        world.todoist_contexts.backfill,
+        Some(TaskContextBackfill {
+            bound: 0,
+            unmatched: 0,
+            unreadable: 0
+        })
+    );
+}
+
+#[then(
+    expr = "the backfill bound the tasks of {string}, left the tasks of {string} unmatched, and found none unreadable"
+)]
+fn the_backfill_bound_and_left_unmatched(world: &mut ApiWorld, bound: String, unmatched: String) {
+    assert_eq!(
+        world.todoist_contexts.backfill,
+        Some(TaskContextBackfill {
+            bound: count_of_project(world, &bound),
+            unmatched: count_of_project(world, &unmatched),
+            unreadable: 0
+        })
+    );
+}
+
+#[then(expr = "the backfill bound no task, and still left the tasks of {string} unmatched")]
+fn the_backfill_bound_nothing_more(world: &mut ApiWorld, unmatched: String) {
+    assert_eq!(
+        world.todoist_contexts.backfill,
+        Some(TaskContextBackfill {
+            bound: 0,
+            unmatched: count_of_project(world, &unmatched),
+            unreadable: 0
+        })
+    );
+}
+
+#[then(expr = "the backfill bound the tasks of {string} again")]
+fn the_backfill_bound_the_tasks_again(world: &mut ApiWorld, project: String) {
+    assert_eq!(
+        world.todoist_contexts.backfill.map(|result| result.bound),
+        Some(count_of_project(world, &project))
+    );
+}
+
+#[then(
+    expr = "my tasks of {string} are bound to the context {string}, and my tasks of {string} to none"
+)]
+async fn my_tasks_are_bound_to_the_context_and_the_others_to_none(
+    world: &mut ApiWorld,
+    project: String,
+    name: String,
+    unbound_project: String,
+) {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    let (context, _) = contexts_with_notes(app, user_id)
+        .await
+        .into_iter()
+        .find(|(context, _)| context.name == name)
+        .unwrap_or_else(|| panic!("No context named {name:?}"));
+    for (_, task_project, context_id) in task_bindings(app, user_id).await {
+        if task_project == project {
+            assert_eq!(context_id, Some(context.id.0), "task of {task_project}");
+        } else if task_project == unbound_project {
+            assert_eq!(context_id, None, "task of {task_project}");
+        }
+    }
+}
+
+#[then("the update was stored, and my tasks are still bound as I remembered")]
+async fn the_update_was_stored_and_bindings_kept(world: &mut ApiWorld) {
+    assert!(world.todoist_contexts.task_update_was_stored);
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    assert_eq!(
+        task_bindings(app, user_id).await,
+        world.todoist_contexts.remembered_tasks
+    );
 }
