@@ -10,7 +10,7 @@ use wiremock::{
 
 use universal_inbox::{
     audit::{AuditAction, AuditActor},
-    context::{Context, ContextBinding, ContextStatus},
+    context::{Context, ContextBinding, ContextStatus, Note},
     integration_connection::{integrations::todoist::SyncToken, provider::IntegrationProviderKind},
     task::{TaskSourceKind, TaskSyncSourceKind, integrations::todoist::TodoistProject},
 };
@@ -24,8 +24,8 @@ use crate::{
         context::{
             backfill_task_contexts, bind_the_context_named_to_the_project,
             bind_the_tasks_of_a_project_to_a_context, context_audit_events, contexts_with_notes,
-            create_context, task_audit_events_count, task_bindings, unbind_all_tasks,
-            update_a_task_without_context,
+            create_context, task_audit_events_count, task_bindings, tombstone_context,
+            unbind_all_tasks, update_a_task_without_context,
         },
         task::{sync_tasks, todoist::sync_todoist_projects_response},
     },
@@ -37,38 +37,62 @@ struct ContextView {
     name: String,
     project: Option<String>,
     mirrored: bool,
-    flat: bool,
-    active: bool,
+    parent: Option<String>,
+    status: String,
     note: String,
 }
 
 impl ContextView {
-    fn expected(name: &str, project: &str, mirrored: bool) -> Self {
+    fn expected(row: &[String]) -> Self {
+        let non_empty = |index: usize| row.get(index).filter(|cell| !cell.is_empty()).cloned();
         Self {
-            name: name.to_string(),
-            project: (!project.is_empty()).then(|| project.to_string()),
-            mirrored,
-            flat: true,
-            active: true,
+            name: row[0].clone(),
+            project: non_empty(1),
+            mirrored: row[2] == "yes",
+            parent: non_empty(3),
+            status: non_empty(4).unwrap_or_else(|| ContextStatus::Active.to_string()),
             note: String::new(),
         }
     }
 
-    fn of(context: &Context, note_body: &str) -> Self {
-        Self {
-            name: context.name.clone(),
-            project: context
-                .binding
-                .as_ref()
-                .map(|binding| binding.source_id.0.clone()),
-            mirrored: context
-                .binding
-                .as_ref()
-                .is_some_and(|binding| binding.mirrored),
-            flat: context.parent_id.is_none(),
-            active: context.status == ContextStatus::Active,
-            note: note_body.to_string(),
-        }
+    fn all_of(contexts: &[(Context, Note)]) -> Vec<Self> {
+        let mut views: Vec<Self> = contexts
+            .iter()
+            .map(|(context, note)| {
+                assert_eq!(note.id, context.note_id);
+                Self {
+                    name: context.name.clone(),
+                    project: context
+                        .binding
+                        .as_ref()
+                        .map(|binding| binding.source_id.0.clone()),
+                    mirrored: context
+                        .binding
+                        .as_ref()
+                        .is_some_and(|binding| binding.mirrored),
+                    parent: context.parent_id.map(|parent_id| {
+                        contexts
+                            .iter()
+                            .find(|(candidate, _)| candidate.id == parent_id)
+                            .map(|(parent, _)| parent.name.clone())
+                            .expect("The parent of a context is one of the contexts")
+                    }),
+                    status: context.status.to_string(),
+                    note: note.body.clone(),
+                }
+            })
+            .collect();
+        views.sort();
+        views
+    }
+
+    fn expected_all(step: &Step) -> Vec<Self> {
+        let mut views: Vec<Self> = table_rows(step)
+            .iter()
+            .map(|row| Self::expected(row))
+            .collect();
+        views.sort();
+        views
     }
 }
 
@@ -83,12 +107,13 @@ fn table_rows(step: &Step) -> Vec<Vec<String>> {
         .collect()
 }
 
-fn project(id: &str, name: &str, state: &str) -> TodoistProject {
+fn project(row: &[String]) -> TodoistProject {
     let mut project = sync_todoist_projects_response().projects.unwrap().remove(1);
-    project.id = id.to_string();
-    project.name = name.to_string();
-    project.is_deleted = state == "deleted";
-    project.is_archived = state == "archived";
+    project.id = row[0].clone();
+    project.name = row[1].clone();
+    project.is_deleted = row[2] == "deleted";
+    project.is_archived = row[2] == "archived";
+    project.parent_id = row.get(3).filter(|cell| !cell.is_empty()).cloned();
     project
 }
 
@@ -195,15 +220,13 @@ enum ProjectsAnswer {
 #[given("Todoist lists these projects:")]
 #[when("Todoist now lists these projects:")]
 fn todoist_lists_these_projects(world: &mut ApiWorld, step: &Step) {
-    world.todoist_contexts.projects = table_rows(step)
-        .iter()
-        .map(|row| project(&row[0], &row[1], &row[2]))
-        .collect();
+    world.todoist_contexts.projects = table_rows(step).iter().map(|row| project(row)).collect();
 }
 
 #[given(
     expr = "I own the context {string}, bound to the Todoist project {string} but not mirrored"
 )]
+#[when(expr = "I own the context {string}, bound to the Todoist project {string} but not mirrored")]
 async fn i_own_a_context_bound_but_not_mirrored(
     world: &mut ApiWorld,
     name: String,
@@ -217,14 +240,14 @@ async fn i_own_a_context_bound_but_not_mirrored(
     )
     .unwrap();
     let app = world.app.get().await;
-    create_context(app, user_id, &name, Some(binding)).await;
+    create_context(app, user_id, &name, Some(binding), None).await;
 }
 
 #[given(expr = "I own the context {string}, bound to no project")]
 async fn i_own_an_unbound_context(world: &mut ApiWorld, name: String) {
     let user_id = world.user().id;
     let app = world.app.get().await;
-    create_context(app, user_id, &name, None).await;
+    create_context(app, user_id, &name, None, None).await;
 }
 
 #[given(expr = "that other user mirrors the Todoist project {string} as {string}")]
@@ -237,7 +260,7 @@ async fn that_other_user_mirrors_a_project(world: &mut ApiWorld, project_id: Str
     )
     .unwrap();
     let app = world.app.get().await;
-    create_context(app, user_id, &name, Some(binding)).await;
+    create_context(app, user_id, &name, Some(binding), None).await;
 }
 
 #[when("I sync the tasks of my Todoist connection, which reports no item")]
@@ -288,25 +311,14 @@ fn every_task_names_its_project(world: &mut ApiWorld, first: String, second: Str
     }
 }
 
-#[then("my contexts are, each with an empty note, without a parent and active:")]
+#[then("my contexts are, each with an empty note:")]
 async fn my_contexts_are(world: &mut ApiWorld, step: &Step) {
     let user_id = world.user().id;
     let app = world.app.get().await;
-    let mut stored: Vec<ContextView> = contexts_with_notes(app, user_id)
-        .await
-        .iter()
-        .map(|(context, note)| {
-            assert_eq!(note.id, context.note_id);
-            ContextView::of(context, &note.body)
-        })
-        .collect();
-    stored.sort();
-    let mut expected: Vec<ContextView> = table_rows(step)
-        .iter()
-        .map(|row| ContextView::expected(&row[0], &row[1], row[2] == "yes"))
-        .collect();
-    expected.sort();
-    assert_eq!(stored, expected);
+    assert_eq!(
+        ContextView::all_of(&contexts_with_notes(app, user_id).await),
+        ContextView::expected_all(step)
+    );
 }
 
 #[then("I have no context")]
@@ -401,18 +413,10 @@ async fn the_context_was_created_then_updated(world: &mut ApiWorld, name: String
 async fn the_contexts_of_that_other_user_are(world: &mut ApiWorld, step: &Step) {
     let user_id = world.other_session.as_ref().unwrap().user.id;
     let app = world.app.get().await;
-    let mut stored: Vec<ContextView> = contexts_with_notes(app, user_id)
-        .await
-        .iter()
-        .map(|(context, note)| ContextView::of(context, &note.body))
-        .collect();
-    stored.sort();
-    let mut expected: Vec<ContextView> = table_rows(step)
-        .iter()
-        .map(|row| ContextView::expected(&row[0], &row[1], row[2] == "yes"))
-        .collect();
-    expected.sort();
-    assert_eq!(stored, expected);
+    assert_eq!(
+        ContextView::all_of(&contexts_with_notes(app, user_id).await),
+        ContextView::expected_all(step)
+    );
 }
 
 #[when("I remember my tasks, with their contexts")]
@@ -601,4 +605,70 @@ async fn the_update_was_stored_and_bindings_kept(world: &mut ApiWorld) {
         task_bindings(app, user_id).await,
         world.todoist_contexts.remembered_tasks
     );
+}
+
+async fn context_named(world: &mut ApiWorld, name: &str) -> Context {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    contexts_with_notes(app, user_id)
+        .await
+        .into_iter()
+        .map(|(context, _)| context)
+        .find(|context| context.name == name)
+        .unwrap_or_else(|| panic!("No context named {name:?}"))
+}
+
+#[given(expr = "I own the context {string}, under the context {string}")]
+#[when(expr = "I own the context {string}, under the context {string}")]
+async fn i_own_a_context_under(world: &mut ApiWorld, name: String, parent_name: String) {
+    let parent = context_named(world, &parent_name).await;
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    create_context(app, user_id, &name, None, Some(parent.id)).await;
+}
+
+#[given(expr = "the context {string} is tombstoned")]
+#[when(expr = "the context {string} is tombstoned")]
+async fn the_context_is_tombstoned(world: &mut ApiWorld, name: String) {
+    let context = context_named(world, &name).await;
+    let app = world.app.get().await;
+    tombstone_context(app, context.id).await;
+}
+
+#[then(
+    expr = "the context {string} has the audit events {string}, all made by the Todoist task sync"
+)]
+async fn the_context_has_the_audit_events(world: &mut ApiWorld, name: String, actions: String) {
+    let events = actions_of_context(world, &name).await;
+    assert_eq!(
+        events
+            .iter()
+            .map(|(action, _)| action.to_string())
+            .collect::<Vec<_>>()
+            .join(", "),
+        actions
+    );
+    assert!(
+        events
+            .iter()
+            .all(|(_, actor)| made_by_the_todoist_task_sync(actor)),
+        "{events:?}"
+    );
+}
+
+#[then(expr = "the context {string} has no parent")]
+async fn the_context_has_no_parent(world: &mut ApiWorld, name: String) {
+    assert_eq!(context_named(world, &name).await.parent_id, None);
+}
+
+#[then(expr = "the context {string} is exactly as I remembered it")]
+async fn the_context_is_as_remembered(world: &mut ApiWorld, name: String) {
+    let remembered = world
+        .todoist_contexts
+        .remembered
+        .iter()
+        .find(|(context, _)| context.name == name)
+        .map(|(context, _)| context.clone())
+        .unwrap_or_else(|| panic!("No remembered context named {name:?}"));
+    assert_eq!(context_named(world, &name).await, remembered);
 }
