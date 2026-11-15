@@ -13,7 +13,10 @@ use universal_inbox::{
     },
     notification::{NotificationStatus, NotificationWithTask, service::NotificationPatch},
     task::{DueDate, Task, TaskCreation, TaskDestination, service::TaskPatch},
-    third_party::{integrations::ticktick::TickTickItem, item::ThirdPartyItemData},
+    third_party::{
+        integrations::ticktick::{TickTickItem, TickTickProject},
+        item::ThirdPartyItemData,
+    },
 };
 use universal_inbox_api::integrations::ticktick::TickTickCreateTaskResponse;
 
@@ -32,8 +35,8 @@ use crate::{
         task::ticktick::{
             mock_ticktick_complete_task_service, mock_ticktick_create_task_service,
             mock_ticktick_create_task_service_with_schedule, mock_ticktick_delete_task_service,
-            mock_ticktick_get_task_service, mock_ticktick_update_task_service, ticktick_item,
-            ticktick_projects_response,
+            mock_ticktick_get_task_service, mock_ticktick_list_projects_service,
+            mock_ticktick_update_task_service, ticktick_item, ticktick_projects_response,
         },
         third_party::create_task_third_party_item,
     },
@@ -690,4 +693,68 @@ async fn that_other_user_has_a_ticktick_connection(world: &mut ApiWorld) {
         },
     )
     .await;
+}
+
+#[given(expr = "TickTick lists two projects named {string}, {string} and {string}")]
+async fn ticktick_lists_two_projects_with_one_name(
+    world: &mut ApiWorld,
+    name: String,
+    first_id: String,
+    second_id: String,
+) {
+    let app = world.app.get().await;
+    app.ticktick_mock_server.reset().await;
+    let projects: Vec<TickTickProject> = [first_id, second_id]
+        .into_iter()
+        .map(|id| TickTickProject {
+            id,
+            name: name.clone(),
+            ..ticktick_projects_response()[0].clone()
+        })
+        .collect();
+    mock_ticktick_list_projects_service(&app.ticktick_mock_server, &projects).await;
+}
+
+#[given(expr = "I have a TickTick task in the project {string}")]
+async fn i_have_a_task_in_a_project(world: &mut ApiWorld, project_id: String) {
+    add_task(world, &project_id, None).await;
+}
+
+#[given(expr = "TickTick moves that task to the project {string}, once")]
+async fn ticktick_moves_that_task(world: &mut ApiWorld, project_id: String) {
+    let item = the_item(world);
+    let app = world.app.get().await;
+    mock_ticktick_update_task_service(
+        &app.ticktick_mock_server,
+        &item.id,
+        &project_id,
+        &item.id,
+        &TickTickCreateTaskResponse {
+            project_id: project_id.clone(),
+            ..response_of(&item, &item.title)
+        },
+    )
+    .await;
+}
+
+#[when(expr = "I move that TickTick task to the project {string}")]
+async fn i_move_the_task(world: &mut ApiWorld, project_id: String) {
+    patch_task(
+        world,
+        TaskPatch {
+            destination: Some(TaskDestination::TickTickProject(project_id.into())),
+            ..Default::default()
+        },
+    )
+    .await;
+}
+
+#[then(expr = "the patched TickTick task is still in the project named {string}")]
+fn the_patched_task_is_in_the_project_named(world: &mut ApiWorld, name: String) {
+    let patched = world
+        .ticktick_task_changes
+        .patched
+        .as_ref()
+        .expect("The task was not patched");
+    assert_eq!(patched.project, name);
 }

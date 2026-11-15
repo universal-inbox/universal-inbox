@@ -557,3 +557,39 @@ async fn the_default_is_archived(world: &mut ApiWorld, name: String) {
         })
     );
 }
+
+#[then(
+    expr = "the task of that Linear issue is bound to the context of the Todoist project {string}"
+)]
+async fn the_linear_task_is_bound(world: &mut ApiWorld, source_id: String) {
+    let user_id = world.user().id;
+    let task_id = world.linear_tasks.task.as_ref().unwrap().id;
+    let app = world.app.get().await;
+    let context = contexts_with_notes(app, user_id)
+        .await
+        .into_iter()
+        .map(|(context, _)| context)
+        .find(|context| {
+            context
+                .binding
+                .as_ref()
+                .is_some_and(|binding| binding.source_id.0 == source_id)
+        })
+        .unwrap();
+    assert_eq!(read_task(world, task_id).await.context_id, Some(context.id));
+}
+
+#[when("I remember the task of that Linear issue")]
+async fn i_remember_the_linear_task(world: &mut ApiWorld) {
+    let task_id = world.linear_tasks.task.as_ref().unwrap().id;
+    world.todoist_contexts.remembered_task = Some(read_task(world, task_id).await);
+}
+
+#[then("the task of that Linear issue is exactly as I remembered it")]
+async fn the_linear_task_is_as_remembered(world: &mut ApiWorld) {
+    let task_id = world.linear_tasks.task.as_ref().unwrap().id;
+    assert_eq!(
+        Some(read_task(world, task_id).await),
+        world.todoist_contexts.remembered_task
+    );
+}
