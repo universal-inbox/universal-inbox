@@ -648,7 +648,6 @@ impl ThirdPartyItemSourceService<TickTickItem> for TickTickService {
 
 #[async_trait]
 impl ThirdPartyTaskService<TickTickItem> for TickTickService {
-    
     async fn third_party_item_into_task(
         &self,
         executor: &mut Transaction<'_, Postgres>,
