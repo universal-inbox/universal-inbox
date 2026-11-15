@@ -152,3 +152,23 @@ Feature: Tasks are bound to contexts by id
       Then the default project of my Todoist connection is reported as archived, "Project2"
       When I try to create a task from that notification, without any detail
       Then the app answers 400
+
+  Rule: A task living in Todoist is bound through its sink item
+
+    Background:
+      Given I am connected to Todoist
+      And Todoist can list my projects
+
+    Scenario: The context sync binds a Linear task synced to Todoist before tasks were bound, and a rerun changes nothing
+      Given I am connected to Linear, syncing its tasks into the project Project2, due today
+      And I already have the task of that issue in the project Project2, mirrored by Todoist
+      And Todoist lists these projects:
+        | id   | name     | state  | parent | inbox |
+        | 1111 | Inbox    | active |        | yes   |
+        | 2222 | Project2 | active |        |       |
+      And Todoist is never asked to create a project or an item
+      When I sync the tasks of my Todoist connection, which reports no item
+      Then the task of that Linear issue is bound to the context of the Todoist project "2222"
+      When I remember the task of that Linear issue
+      And I sync the tasks of my Todoist connection again, which reports no item
+      Then the task of that Linear issue is exactly as I remembered it
