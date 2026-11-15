@@ -71,7 +71,7 @@ Feature: Slack reaction events
     Background:
       Given I am connected to Slack, syncing its tasks
       And I am connected to Todoist
-      And Todoist can list my projects
+      And Todoist can list my projects, which are mirrored as contexts
       And Slack serves the message of the reaction events, with its author, channel, team and user groups
       And Todoist adds the Slack message as an item of the Inbox, and then serves its item
 

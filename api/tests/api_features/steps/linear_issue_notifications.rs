@@ -2,6 +2,7 @@ use chrono::Utc;
 use cucumber::{given, then, when};
 use pretty_assertions::assert_eq;
 
+use universal_inbox::task::ProjectReference;
 use universal_inbox::{
     integration_connection::{
         IntegrationConnectionStatus,
@@ -117,10 +118,10 @@ async fn that_other_user_is_connected_to_linear(world: &mut ApiWorld) {
             sync_notifications_enabled: true,
             sync_task_config: LinearSyncTaskConfig {
                 enabled: true,
-                target_project: Some(ProjectSummary {
+                target_project: Some(ProjectReference::Project(ProjectSummary {
                     name: "Project2".to_string(),
                     source_id: "2222".into(),
-                }),
+                })),
                 default_due_at: Some(PresetDueDate::Today),
                 ..Default::default()
             },
