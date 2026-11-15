@@ -11,7 +11,7 @@ Feature: Slack tasks mirrored by Todoist
     Background:
       Given I am connected to Slack, syncing its tasks
       And I am connected to Todoist
-      And Todoist can list my projects
+      And Todoist can list my projects, which are mirrored as contexts
       And Slack serves the message of the reaction events, with its author, channel, team and user groups
 
     Scenario Outline: A task made when the reaction was <event>, then <after> in the Inbox of Todoist
@@ -57,7 +57,7 @@ Feature: Slack tasks mirrored by Todoist
     Background:
       Given I am connected to Slack, syncing its tasks
       And I am connected to Todoist
-      And Todoist can list my projects
+      And Todoist can list my projects, which are mirrored as contexts
       And Todoist adds the Slack message as an item, and then serves it
       And I reacted to a Slack message, which Todoist mirrors as a task
 
@@ -85,7 +85,7 @@ Feature: Slack tasks mirrored by Todoist
     Scenario: Completing the task swaps the reaction of the message for the completion reaction
       Given I am connected to Slack, syncing its tasks, and marking the completed ones with the reaction "done"
       And I am connected to Todoist
-      And Todoist can list my projects
+      And Todoist can list my projects, which are mirrored as contexts
       And Todoist adds the Slack message as an item, and then serves it
       And I reacted to a Slack message, which Todoist mirrors as a task
       And Todoist completes the item that mirrors that Slack task
@@ -99,7 +99,7 @@ Feature: Slack tasks mirrored by Todoist
     Scenario: The same edit, when it comes first, gives the task the title of its attachment
       Given I am connected to Slack, syncing its tasks
       And I am connected to Todoist
-      And Todoist can list my projects
+      And Todoist can list my projects, which are mirrored as contexts
       And Todoist adds the Slack message, edited upstream with an attachment titled "Edited upstream in Slack", as an item, and then serves it
       When I react to a Slack message that was already edited upstream, with an attachment titled "Edited upstream in Slack", which Todoist mirrors as a task
       Then the mirrored task is titled after the attachment "Edited upstream in Slack"

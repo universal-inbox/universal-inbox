@@ -12,7 +12,7 @@ use universal_inbox::{
         provider::IntegrationProviderKind,
     },
     notification::{NotificationStatus, NotificationWithTask, service::NotificationPatch},
-    task::{DueDate, Task, TaskCreation, service::TaskPatch},
+    task::{DueDate, Task, TaskCreation, TaskDestination, service::TaskPatch},
     third_party::{integrations::ticktick::TickTickItem, item::ThirdPartyItemData},
 };
 use universal_inbox_api::integrations::ticktick::TickTickCreateTaskResponse;
@@ -41,7 +41,7 @@ use crate::{
     world::ApiWorld,
 };
 
-const INBOX_PROJECT_ID: &str = "tt_proj_1111";
+const INBOX_PROJECT_ID: &str = "inbox1111";
 const PROJECT2_ID: &str = "tt_proj_2222";
 
 fn response_of(item: &TickTickItem, title: &str) -> TickTickCreateTaskResponse {
@@ -350,7 +350,7 @@ async fn create_from_the_notification(
     let creation = TaskCreation {
         title: item.title.clone(),
         body: the_body_link(world),
-        project_name: Some("Project2".to_string()),
+        destination: Some(TaskDestination::TickTickProject(PROJECT2_ID.into())),
         due_at,
         priority: item.priority.into(),
         task_provider_kind: Some(IntegrationProviderKind::TickTick),
@@ -595,7 +595,7 @@ async fn that_other_user_creates_from_mine(world: &mut ApiWorld) {
     let creation = TaskCreation {
         title: item.title.clone(),
         body: the_body_link(world),
-        project_name: Some("Project2".to_string()),
+        destination: Some(TaskDestination::TickTickProject(PROJECT2_ID.into())),
         due_at: item.get_due_date(),
         priority: item.priority.into(),
         task_provider_kind: Some(IntegrationProviderKind::TickTick),

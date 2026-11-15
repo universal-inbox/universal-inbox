@@ -4,6 +4,7 @@ use reqwest::StatusCode;
 use slack_morphism::prelude::{SlackChannelId, SlackTeamId, SlackTs};
 use uuid::Uuid;
 
+use universal_inbox::task::ProjectReference;
 use universal_inbox::{
     integration_connection::{
         config::IntegrationConnectionConfig,
@@ -33,7 +34,10 @@ use crate::{
         },
         task::{
             linear::create_linear_task,
-            todoist::{mock_todoist_sync_resources_service, sync_todoist_projects_response},
+            todoist::{
+                mirror_fixture_todoist_projects, mock_todoist_sync_resources_service,
+                sync_todoist_projects_response,
+            },
         },
     },
     steps::reauthentication::create_api_token,
@@ -146,7 +150,7 @@ async fn i_am_connected_to_linear(world: &mut ApiWorld, project_name: String) {
             sync_notifications_enabled: true,
             sync_task_config: LinearSyncTaskConfig {
                 enabled: true,
-                target_project: Some(project.clone()),
+                target_project: Some(ProjectReference::Project(project.clone())),
                 ..Default::default()
             },
         }),
@@ -254,4 +258,12 @@ async fn i_am_connected_to_linear_for_notifications(world: &mut ApiWorld) {
     )
     .await;
     world.integrations.linear_connection = Some(connection);
+}
+
+#[given("Todoist can list my projects, which are mirrored as contexts")]
+async fn todoist_can_list_my_projects_mirrored_as_contexts(world: &mut ApiWorld) {
+    todoist_can_list_my_projects(world).await;
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    mirror_fixture_todoist_projects(app, user_id).await;
 }

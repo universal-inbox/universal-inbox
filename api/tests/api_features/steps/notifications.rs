@@ -817,7 +817,7 @@ async fn i_create_a_task_with_a_title_too_long(world: &mut ApiWorld) {
         Some(TaskCreation {
             title: "a".repeat(TASK_TITLE_MAX_LENGTH as usize + 1),
             body: None,
-            project_name: None,
+            destination: None,
             due_at: None,
             priority: TaskPriority::P4,
             task_provider_kind: None,
