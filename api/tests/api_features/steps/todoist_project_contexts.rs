@@ -99,7 +99,7 @@ impl ContextView {
     }
 }
 
-fn table_rows(step: &Step) -> Vec<Vec<String>> {
+pub(super) fn table_rows(step: &Step) -> Vec<Vec<String>> {
     step.table
         .as_ref()
         .expect("The step needs a table")
@@ -110,7 +110,7 @@ fn table_rows(step: &Step) -> Vec<Vec<String>> {
         .collect()
 }
 
-fn project(row: &[String]) -> TodoistProject {
+pub(super) fn project(row: &[String]) -> TodoistProject {
     let mut project = sync_todoist_projects_response().projects.unwrap().remove(1);
     project.id = row[0].clone();
     project.name = row[1].clone();
@@ -304,6 +304,7 @@ async fn the_cached_list_of_projects_expires(world: &mut ApiWorld) {
         .fetch_add(1, Ordering::Relaxed);
 }
 
+#[given("I remember my contexts")]
 #[when("I remember my contexts")]
 async fn i_remember_my_contexts(world: &mut ApiWorld) {
     let user_id = world.user().id;
@@ -620,7 +621,7 @@ async fn the_update_was_stored_and_bindings_kept(world: &mut ApiWorld) {
     );
 }
 
-async fn context_named(world: &mut ApiWorld, name: &str) -> Context {
+pub(super) async fn context_named(world: &mut ApiWorld, name: &str) -> Context {
     let user_id = world.user().id;
     let app = world.app.get().await;
     contexts_with_notes(app, user_id)
