@@ -579,6 +579,7 @@ async fn i_create_a_task_with_details(world: &mut ApiWorld) {
             title: item.content.clone(),
             body,
             destination: Some(TaskDestination::Context(contexts["2222"])),
+            parent_id: None,
             due_at: item.due.as_ref().map(|due| due.into()),
             priority: item.priority.into(),
             task_provider_kind: None,
