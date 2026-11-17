@@ -8,6 +8,7 @@ use universal_inbox::{
     context::{
         Context, ContextBinding, ContextId, ContextStatus, ContextStatusChange, Note, NoteId,
     },
+    integration_connection::provider::IntegrationProviderKind,
     task::{CreateOrUpdateTaskRequest, Task},
     user::UserId,
     utils::default_value::DefaultValue,
@@ -179,7 +180,7 @@ pub async fn backfill_task_contexts(app: &TestedApp, user_id: UserId) -> TaskCon
     .await;
     let result = app
         .repository
-        .backfill_todoist_task_context_ids(&mut transaction, user_id)
+        .backfill_task_context_ids(&mut transaction, user_id, IntegrationProviderKind::Todoist)
         .await
         .unwrap();
     transaction.commit().await.unwrap();
@@ -218,7 +219,6 @@ pub async fn update_a_task_without_context(
                 priority: task.priority,
                 due_at: DefaultValue::new(task.due_at.clone(), None),
                 tags: task.tags.clone(),
-                parent_id: task.parent_id,
                 project: DefaultValue::new(task.project.clone(), None),
                 context_id: DefaultValue::new(None, None),
                 is_recurring: task.is_recurring,

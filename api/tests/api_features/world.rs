@@ -22,8 +22,8 @@ use crate::{
         NotionSync, NotionWebhook, OauthCallback, OauthCimd, OauthRevocation, Passkeys,
         PasswordReset, Probe, RealtimePublication, RealtimeStream, Sessions, SetAside,
         SlackBackfill, SlackBridge, SlackEmojis, SlackRevocation, SlackTasks, SlackThreads,
-        SlackWebhook, Tasks, ThirdPartyItems, TickTickTaskChanges, TickTickTasks, TodoistContexts,
-        TodoistTaskChanges, TodoistTasks,
+        SlackWebhook, Tasks, ThirdPartyItems, TickTickContexts, TickTickTaskChanges, TickTickTasks,
+        TodoistContexts, TodoistTaskChanges, TodoistTasks,
     },
     steps::set_aside_support::Scene,
 };
@@ -70,6 +70,7 @@ pub struct ApiWorld {
     pub slack_revocation: SlackRevocation,
     pub todoist_task_changes: TodoistTaskChanges,
     pub ticktick_tasks: TickTickTasks,
+    pub ticktick_contexts: TickTickContexts,
     pub ticktick_task_changes: TickTickTaskChanges,
     pub slack_threads: SlackThreads,
     pub slack_webhook: SlackWebhook,
