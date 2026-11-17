@@ -291,6 +291,7 @@ async fn i_create_a_task_in(world: &mut ApiWorld, destination: String) {
             title: "Plan the launch".to_string(),
             body: None,
             destination: Some(task_destination),
+            parent_id: None,
             due_at: None,
             priority: TaskPriority::P4,
             task_provider_kind: Some(IntegrationProviderKind::Todoist),
