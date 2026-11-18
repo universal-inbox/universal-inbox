@@ -40,7 +40,7 @@ Feature: Mirroring TickTick as contexts
         | t_parent     | l1   |         |
         | t_orphan     | l1   | t_gone  |
       When I sync my TickTick tasks, whatever the time since the last sync
-      Then the TickTick tasks are nested as follows, as stored:
+      Then the TickTick tasks are nested as follows, as stored and as the sync returned them:
         | task         | parent   |
         | t_parent     |          |
         | t_child      | t_parent |
@@ -52,10 +52,19 @@ Feature: Mirroring TickTick as contexts
         | t_child      | l1   | t_parent |
         | t_parent     | l1   |          |
       And I sync my TickTick tasks, whatever the time since the last sync
-      Then the TickTick tasks are nested as follows, as stored:
+      Then the TickTick tasks are nested as follows, as stored and as the sync returned them:
         | task         | parent   |
         | t_grandchild |          |
         | t_child      | t_parent |
+
+    Scenario: A subtask of a Linear task synced to TickTick nests under that Linear task
+      Given I am connected to Linear, syncing its tasks into the TickTick list "Errands" of the id "l1"
+      And I already have the task of that issue, synced to TickTick as the item "tt_linear_sink" of the list "l1" named "Errands"
+      And TickTick has these tasks:
+        | id    | list | parent         |
+        | t_sub | l1   | tt_linear_sink |
+      When I sync my TickTick tasks, whatever the time since the last sync
+      Then the task of the TickTick item "t_sub" is nested under the task of that Linear issue
 
     Scenario: When TickTick fails to list its folders, the lists keep the folder they were mirrored in
       Given TickTick has these tasks:
@@ -117,6 +126,13 @@ Feature: Mirroring TickTick as contexts
       And I sync the TickTick folders and lists as contexts
       Then the context "Trips" is the one I created
       And the context I created is named "Trips", under "Personal", and bound to the TickTick list "l9"
+
+    Scenario: A list just created is found at once, not once the cached projects expire
+      Given TickTick lists the list "Trips" as "l9" in the folder "f1" from now on, and creates it when asked
+      When I create the context "Trips" under my context "Personal"
+      Then the app answers 201
+      When I search my TickTick projects for "Trips"
+      Then I find only the project "Trips" with the id "l9"
 
     Scenario: A creation at the list limit of the plan is sent once, says the limit may be reached, and leaves no context
       Given TickTick answers the creation of a list with the status 500, once
