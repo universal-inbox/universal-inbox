@@ -1,0 +1,31 @@
+name: Setup devenv
+description: Install Nix and devenv, restore the Nix store and build the devenv shell
+
+inputs:
+  save-cache:
+    description: Save the Nix store to the cache at the end of the job
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+    - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+      with:
+        primary-key: devenv-${{ runner.os }}-${{ hashFiles('devenv.nix', 'devenv.yaml', 'devenv.lock', 'dev/nix/**') }}
+        restore-prefixes-first-match: devenv-${{ runner.os }}-
+        save: ${{ inputs.save-cache }}
+        gc-max-store-size-linux: 8G
+    - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+      with:
+        name: devenv
+    - name: Install devenv
+      shell: bash
+      run: nix profile add nixpkgs#devenv
+    - name: Build the devenv shell
+      shell: bash
+      run: devenv shell --no-tui -- true
+    # Swatinem/rust-cache runs outside `devenv shell` and needs cargo and rustc
+    - name: Expose the Rust toolchain
+      shell: bash
+      run: devenv shell --no-tui -- bash -c 'dirname "$(command -v cargo)"' >> "$GITHUB_PATH"

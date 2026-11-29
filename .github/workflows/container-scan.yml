@@ -15,8 +15,10 @@ on:
       - Dockerfile
       - .dockerignore
       - docker/**
-      - mise.toml
-      - mise.lock
+      - devenv.nix
+      - devenv.yaml
+      - devenv.lock
+      - dev/nix/**
       - .github/workflows/container-scan.yml
   push:
     branches:
@@ -25,8 +27,10 @@ on:
       - Dockerfile
       - .dockerignore
       - docker/**
-      - mise.toml
-      - mise.lock
+      - devenv.nix
+      - devenv.yaml
+      - devenv.lock
+      - dev/nix/**
       - .github/workflows/container-scan.yml
 
 permissions:
