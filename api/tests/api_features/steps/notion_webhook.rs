@@ -14,7 +14,7 @@ use crate::{
         notion::{
             BLOCK_ID, DISCUSSION_ID, ME, MY_TOKEN, PAGE_ID, SOMEONE,
             create_notion_integration_connection, notion_comment_event, notion_page_content_event,
-            post_signed_notion_event, pushed_jobs_count,
+            post_signed_notion_event, queued_notion_events_count,
         },
         rest::delete_resource,
     },
@@ -210,5 +210,5 @@ async fn i_delete_my_notion_connection(world: &mut ApiWorld) {
 #[then(expr = "{int} Notion event(s) is/are queued")]
 async fn notion_events_are_queued(world: &mut ApiWorld, count: usize) {
     let app = world.app.get().await;
-    assert_eq!(pushed_jobs_count(app).await, count);
+    assert_eq!(queued_notion_events_count(app).await, count);
 }

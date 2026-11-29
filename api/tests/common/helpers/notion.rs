@@ -20,7 +20,11 @@ use universal_inbox::{
     },
     user::UserId,
 };
-use universal_inbox_api::{configuration::Settings, integrations::oauth2::AccessToken};
+use universal_inbox_api::{
+    configuration::Settings,
+    integrations::oauth2::AccessToken,
+    jobs::{JobEnvelope, UniversalInboxJob},
+};
 
 use crate::helpers::{
     TestedApp,
@@ -96,15 +100,26 @@ pub async fn mock_my_discussion(
     .await;
 }
 
-/// Counts the jobs pushed to the test's queue, whatever their state (see
-/// `test_slack_webhook_message.rs`).
-pub async fn pushed_jobs_count(app: &TestedApp) -> usize {
-    app.redis_storage
+/// Counts the Notion webhook event jobs pushed to the test's queue, whatever their state. The
+/// cron ticks push their own jobs to the same queue, on the minute.
+pub async fn queued_notion_events_count(app: &TestedApp) -> usize {
+    let payloads: Vec<Vec<u8>> = app
+        .redis_storage
         .get_connection()
         .clone()
-        .hlen(app.redis_storage.get_config().job_data_hash())
+        .hvals(app.redis_storage.get_config().job_data_hash())
         .await
-        .expect("Failed to get jobs count")
+        .expect("Failed to get jobs");
+    payloads
+        .iter()
+        .map(|payload| {
+            let mut request: Value =
+                serde_json::from_slice(payload).expect("Failed to parse job request");
+            serde_json::from_value::<JobEnvelope>(request["args"].take())
+                .expect("Failed to parse job payload")
+        })
+        .filter(|envelope| matches!(envelope.job, UniversalInboxJob::NotionWebhookEvent(_)))
+        .count()
 }
 
 /// Signing secret matching `api/config/test.toml::[integrations.notion].signing_secret`.
