@@ -89,6 +89,7 @@ COPY --from=release-api-builder /app/target/release/universal-inbox-api universa
 # loader, and fail the build here when it needs a newer glibc than Debian's.
 # hadolint ignore=DL3008
 RUN apt-get update \
+  && apt-get upgrade -y \
   && apt-get install -y --no-install-recommends ca-certificates patchelf curl \
   && patchelf --set-interpreter /usr/bin/ld.so universal-inbox \
   && apt-get purge -y patchelf \
