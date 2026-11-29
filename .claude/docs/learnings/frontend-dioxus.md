@@ -84,7 +84,7 @@ load-bearing class names in the module doc-comment.
 ```bash
 cd web && just test            # frontend tests (builds assets first)
 cd web && just check           # clippy -D warnings (also rebuilds web/public assets)
-just start ui-web              # via mise daemons (after `just run-detached`)
+just start ui-web              # via devenv processes (after `just run-detached`)
 just web run false             # dev server (dx serve, non-interactive); rewrites web/Dioxus.toml
                                # backend port from $API_PORT — revert before committing
 ```
