@@ -106,11 +106,13 @@ devenv shell -- <command>            # REQUIRED: run with the worktree env loade
 
 Each worktree gets **its own ports**, NOT 5432/6379. On create, worktrunk
 (`.config/wt.toml` pre-start hook) writes `devenv.local.nix` with branch-hashed ports:
-`DX_SERVE_PORT` `API_PORT` and the `UNIVERSAL_INBOX__{DATABASE__PORT,REDIS__PORT,APPLICATION__*}`
-overrides in `env`, plus `services.postgres.port` and `services.redis.port`. devenv merges
-`devenv.local.nix` into `devenv.nix` (whose ports are `lib.mkDefault`), so these replace the
-5432/6379/8000/8080 defaults; devenv then exports `PGPORT`, `REDIS_PORT`, `REDIS_URL` and
-`DATABASE_URL` from the service ports. The hook also runs `devenv allow` for the new worktree.
+`services.postgres.port`, `services.redis.port` and `processes.<name>.ports.http.allocate` for
+`ui-api` `ui-workers` `ui-web` `caddy`. devenv merges `devenv.local.nix` into `devenv.nix` (whose
+ports are `lib.mkDefault`), so these replace the 5432/6379/8000/8001/8080/8800 defaults. Every
+port env var (`PGPORT`, `REDIS_PORT`, `API_PORT`, `DX_SERVE_PORT`, `CADDY_HTTP_PORT`,
+`UNIVERSAL_INBOX__{DATABASE,REDIS}__PORT`, `UNIVERSAL_INBOX__APPLICATION__*LISTEN_PORT`) is
+derived from the port devenv allocated, which moves up when the base port is busy;
+`just status` lists them. The hook also runs `devenv allow` for the new worktree.
 
 - **`devenv.local.nix` is the source of truth for this worktree's ports** — read it (or
   `just print-env-info`) to learn where pg/redis/API/web live.

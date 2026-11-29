@@ -1,6 +1,6 @@
 # See https://caddyserver.com/docs/caddyfile for more details
 {
-	http_port 8800
+	http_port {$CADDY_HTTP_PORT}
 	https_port 443
 	local_certs
 	grace_period 2s

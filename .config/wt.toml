@@ -13,18 +13,15 @@ env = """
 cat > devenv.local.nix << EOF
 {
   env = {
-    DX_SERVE_PORT = "{{ ('web-' ~ branch) | hash_port }}";
-    API_PORT = "{{ ('api-' ~ branch) | hash_port }}";
-
-    UNIVERSAL_INBOX__DATABASE__PORT = "{{ ('db-' ~ branch) | hash_port }}";
-    UNIVERSAL_INBOX__REDIS__PORT = "{{ ('redis-' ~ branch) | hash_port }}";
     UNIVERSAL_INBOX__APPLICATION__FRONT_BASE_URL = "http://localhost:{{ ('web-' ~ branch) | hash_port }}";
-    UNIVERSAL_INBOX__APPLICATION__LISTEN_PORT = "{{ ('api-' ~ branch) | hash_port }}";
-    UNIVERSAL_INBOX__APPLICATION__WORKER_LISTEN_PORT = "{{ ('worker-' ~ branch) | hash_port }}";
   };
 
   services.postgres.port = {{ ('db-' ~ branch) | hash_port }};
   services.redis.port = {{ ('redis-' ~ branch) | hash_port }};
+  processes.ui-api.ports.http.allocate = {{ ('api-' ~ branch) | hash_port }};
+  processes.ui-workers.ports.http.allocate = {{ ('worker-' ~ branch) | hash_port }};
+  processes.ui-web.ports.http.allocate = {{ ('web-' ~ branch) | hash_port }};
+  processes.caddy.ports.http.allocate = {{ ('caddy-' ~ branch) | hash_port }};
 }
 EOF
 """

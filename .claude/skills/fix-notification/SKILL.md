@@ -47,9 +47,11 @@ WT_BIN="$(which -a wt | tail -1)"
 ```
 
 This triggers the project's pre-start hooks: copies gitignored state,
-generates `devenv.local.nix` with branch-hashed ports (`DX_SERVE_PORT`,
-`API_PORT`, the `UNIVERSAL_INBOX__*` overrides and the `postgres` and
-`redis` service ports), runs `devenv allow`, and `npm install`.
+generates `devenv.local.nix` with branch-hashed ports (the `postgres` and
+`redis` service ports and the `ui-api`, `ui-workers`, `ui-web` and `caddy`
+process ports, from which `API_PORT`, `DX_SERVE_PORT` and the
+`UNIVERSAL_INBOX__*` port overrides derive), runs `devenv allow`, and
+`npm install`.
 
 The worktree path is `~/Dev/universal-inbox/universal-inbox.<branch>`.
 

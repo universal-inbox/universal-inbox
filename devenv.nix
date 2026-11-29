@@ -80,11 +80,16 @@ in
     SQLX_OFFLINE = "true";
     RUST_MIN_STACK = "104857600";
     RUST_BACKTRACE = "full";
-    API_PORT = lib.mkDefault "8000";
-    DX_SERVE_PORT = lib.mkDefault "8080";
+    API_PORT = toString config.processes.ui-api.ports.http.value;
+    UNIVERSAL_INBOX__APPLICATION__LISTEN_PORT = toString config.processes.ui-api.ports.http.value;
+    UNIVERSAL_INBOX__APPLICATION__WORKER_LISTEN_PORT = toString config.processes.ui-workers.ports.http.value;
+    DX_SERVE_PORT = toString config.processes.ui-web.ports.http.value;
+    CADDY_HTTP_PORT = toString config.processes.caddy.ports.http.value;
     TARGET_CC = "cc";
     COREPACK_ENABLE_AUTO_PIN = "0";
     REDIS_PORT = toString config.processes.redis.ports.main.value;
+    UNIVERSAL_INBOX__REDIS__PORT = toString config.processes.redis.ports.main.value;
+    UNIVERSAL_INBOX__DATABASE__PORT = toString config.processes.postgres.ports.main.value;
     REDIS_URL = "redis://127.0.0.1:${toString config.processes.redis.ports.main.value}";
     CADDY_CONFIG = "${config.devenv.root}/dev/Caddyfile";
     # Chromium 1248, the revision the playwright-rs driver (1.64) expects
@@ -142,12 +147,17 @@ in
       ui-api = onDemand {
         exec = "exec just api run-api";
         after = afterStores;
+        ports.http.allocate = lib.mkDefault 8000;
       };
       ui-workers = onDemand {
         exec = "exec just api run-workers";
         after = afterStores;
+        ports.http.allocate = lib.mkDefault 8001;
       };
-      ui-web = onDemand { exec = "exec just web run false"; };
+      ui-web = onDemand {
+        exec = "exec just web run false";
+        ports.http.allocate = lib.mkDefault 8080;
+      };
       build-tailwind = onDemand { exec = "exec just web run-tailwind"; };
       bundle-js = onDemand { exec = "exec just web run-bundle-js"; };
       stripe-listen = onDemand {
@@ -157,6 +167,7 @@ in
       caddy = onDemand {
         exec = "exec caddy run --config=$CADDY_CONFIG";
         restart.max = 5;
+        ports.http.allocate = lib.mkDefault 8800;
       };
     };
 }
