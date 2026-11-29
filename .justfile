@@ -74,46 +74,30 @@ test-all: test
         || docker network create universal-inbox;
 
 run:
-    mise daemons start
-    exec mise daemons tui
+    exec devenv up
 
 # Start the stack detached + headless (no TUI) — for agents / CI / non-interactive shells.
-# Brings up postgresql + redis; app services (ui-*) stay stopped, start them with `just start`.
+# Brings up postgres + redis; app services (ui-*) stay stopped, start them with `just start`.
 # Idempotent: a no-op if the stack is already running. Tear down with `just down`.
 run-detached:
-    mise daemons start
+    devenv up -d --no-tui
+    devenv processes wait
 
 # Stop the stack started by `run` or `run-detached`.
 @down:
-    mise daemons stop
+    devenv processes down
 
 @start service:
-    mise daemons start {{ service }}
+    devenv processes start {{ service }}
 
 @stop service:
-    mise daemons stop {{ service }}
+    devenv processes stop {{ service }}
 
 @logs service:
-    mise daemons logs {{ service }} -n 100 --follow
+    devenv processes logs {{ service }}
 
 status:
-    #!/usr/bin/env bash
-    echo "╭──────────────────────────────────────────────────────────────╮"
-    echo "│                    Service Status                            │"
-    echo "╰──────────────────────────────────────────────────────────────╯"
-    echo ""
-    json=$(mise daemons ls --json)
-    for service in postgresql redis ui-api ui-workers ui-web; do
-        status=$(echo "$json" | jq -r --arg service "$service" '.[] | select(.name == $service) | .status // "unknown"')
-        if [ "$status" = "running" ]; then
-            icon="✅"
-        elif [ "$status" = "available" ] || [ "$status" = "stopped" ]; then
-            icon="⏸️ "
-        else
-            icon="❌"
-        fi
-        printf "%s %-15s %s\n" "$icon" "$service" "$status"
-    done
+    devenv processes list
 
 open:
     open "http://localhost:${DX_SERVE_PORT:-8000}"

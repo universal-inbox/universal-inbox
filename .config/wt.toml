@@ -4,54 +4,40 @@ copy = "wt step copy-ignored"
 # `target` is a symlink to the main checkout's mbx-managed build dir: copying it
 # makes every worktree build into the same directory and clobber each other.
 # Without it, mbx creates a per-worktree target on the first cargo run.
+# `.devenv` holds the main checkout's postgres/redis data and shell profile.
 [step.copy-ignored]
-exclude = ["/target"]
+exclude = ["/target", "/.devenv", "/.devenv.flake.nix"]
 
 [[pre-start]]
 env = """
-cat > mise.local.toml << EOF
-[env]
-DX_SERVE_PORT = "{{ ('web-' ~ branch) | hash_port }}"
-API_PORT = "{{ ('api-' ~ branch) | hash_port }}"
+cat > devenv.local.nix << EOF
+{
+  env = {
+    UNIVERSAL_INBOX__APPLICATION__FRONT_BASE_URL = "http://localhost:{{ ('web-' ~ branch) | hash_port }}";
+  };
 
-UNIVERSAL_INBOX__DATABASE__PORT = "{{ ('db-' ~ branch) | hash_port }}"
-UNIVERSAL_INBOX__REDIS__PORT = "{{ ('redis-' ~ branch) | hash_port }}"
-UNIVERSAL_INBOX__APPLICATION__FRONT_BASE_URL = "http://localhost:{{ ('web-' ~ branch) | hash_port }}"
-UNIVERSAL_INBOX__APPLICATION__LISTEN_PORT = "{{ ('api-' ~ branch) | hash_port }}"
-UNIVERSAL_INBOX__APPLICATION__WORKER_LISTEN_PORT = "{{ ('worker-' ~ branch) | hash_port }}"
-
-[daemons.postgresql]
-preset = "postgres"
-version = "17"
-port = {{ ('db-' ~ branch) | hash_port }}
-init = "bash dev/postgres-tune.sh"
-
-[daemons.redis]
-preset = "redis"
-version = "8"
-port = {{ ('redis-' ~ branch) | hash_port }}
+  services.postgres.port = {{ ('db-' ~ branch) | hash_port }};
+  services.redis.port = {{ ('redis-' ~ branch) | hash_port }};
+  processes.ui-api.ports.http.allocate = {{ ('api-' ~ branch) | hash_port }};
+  processes.ui-workers.ports.http.allocate = {{ ('worker-' ~ branch) | hash_port }};
+  processes.ui-web.ports.http.allocate = {{ ('web-' ~ branch) | hash_port }};
+  processes.caddy.ports.http.allocate = {{ ('caddy-' ~ branch) | hash_port }};
+}
 EOF
 """
 
 [[pre-start]]
-setup = "mise trust"
+setup = "devenv allow"
 
 [[pre-start]]
-web_install = "cd web && npm install"
+web_install = "devenv shell -- bash -c 'cd web && npm install'"
 
+# The postgres/redis data lives in the worktree's `.devenv/state`, removed with it.
 [pre-remove]
-stop_services = '''
-# `stop` fails when the daemons were never started, so judge by the daemon states instead.
-out=$(mise daemons stop 2>&1)
-if mise daemons ls --json | jq -e 'any(.[]; (.status | IN("stopped", "available", "errored") | not))' > /dev/null; then
-  echo "pre-remove: project daemons are still running, keeping their data: $out" >&2
-  exit 1
-fi
-mise daemons ls --json | jq -j '.[] | select(.ownership == "project") | .data_dir // empty | ., "\u0000"' | xargs -0 rm -rf
-'''
+stop_services = "devenv processes down || true"
 
 [pre-commit]
-check = "just check-commit"
+check = "devenv shell -- just check-commit"
 
 [list]
 url = "http://localhost:{{ ('web-' ~ branch) | hash_port }}"

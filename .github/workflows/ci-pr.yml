@@ -7,8 +7,9 @@ permissions:
   actions: read
   checks: write
 
-env:
-  MISE_LOCKED: "1"
+defaults:
+  run:
+    shell: devenv shell -- bash -e {0}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -21,8 +22,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-      - name: Install mise
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - name: Setup devenv
+        uses: ./.github/actions/setup-devenv
+        with:
+          save-cache: "true"
 
   lint-dockerfile:
     needs: base
@@ -51,8 +54,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-      - name: Install mise
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - name: Setup devenv
+        uses: ./.github/actions/setup-devenv
       - name: Check formatting
         run: just check-format
 
@@ -63,8 +66,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-      - name: Install mise
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - name: Setup devenv
+        uses: ./.github/actions/setup-devenv
       - name: Check formatting
         run: just check-unused-dependencies
 
@@ -75,8 +78,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-      - name: Install mise
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - name: Setup devenv
+        uses: ./.github/actions/setup-devenv
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2.9.1
         with:
           shared-key: ci
@@ -93,8 +96,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-      - name: Install mise
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - name: Setup devenv
+        uses: ./.github/actions/setup-devenv
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2.9.1
         with:
           shared-key: ci
@@ -117,8 +120,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-      - name: Install mise
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - name: Setup devenv
+        uses: ./.github/actions/setup-devenv
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2.9.1
         with:
           shared-key: ci
@@ -165,8 +168,8 @@ jobs:
           swap-storage: true
       - name: Checkout repository
         uses: actions/checkout@v6
-      - name: Install mise
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - name: Setup devenv
+        uses: ./.github/actions/setup-devenv
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2.9.1
         with:
           shared-key: ci
@@ -231,13 +234,11 @@ jobs:
           swap-storage: true
       - name: Checkout repository
         uses: actions/checkout@v6
-      - name: Install mise
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - name: Setup devenv
+        uses: ./.github/actions/setup-devenv
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2.9.1
         with:
           shared-key: ci
-      - name: Install Playwright Chromium
-        run: playwright install chromium
       - name: Install web dependencies and build WASM frontend
         run: just web build-ci
       - name: Tune Postgres for disposable test data

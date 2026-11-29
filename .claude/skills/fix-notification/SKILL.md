@@ -14,7 +14,7 @@ after that.
 The canonical reference for the underlying commands is
 `.claude/QUICK_START.md` (sections "Worktree (worktrunk)" and "Dev
 Servers"). This skill orchestrates them in the right order plus the few
-non-obvious bits (status flip, headless daemons, password reset
+non-obvious bits (status flip, headless processes, password reset
 via stdin).
 
 ## Inputs
@@ -47,20 +47,22 @@ WT_BIN="$(which -a wt | tail -1)"
 ```
 
 This triggers the project's pre-start hooks: copies gitignored state,
-generates `mise.local.toml` with branch-hashed ports (`DX_SERVE_PORT`,
-`API_PORT`, the `UNIVERSAL_INBOX__*` overrides and the `postgresql` and
-`redis` daemon ports), runs `mise trust`, and `npm install`.
+generates `devenv.local.nix` with branch-hashed ports (the `postgres` and
+`redis` service ports and the `ui-api`, `ui-workers`, `ui-web` and `caddy`
+process ports, from which `API_PORT`, `DX_SERVE_PORT` and the
+`UNIVERSAL_INBOX__*` port overrides derive), runs `devenv allow`, and
+`npm install`.
 
 The worktree path is `~/Dev/universal-inbox/universal-inbox.<branch>`.
 
-## Step 2 — Bootstrap env (mise)
+## Step 2 — Bootstrap env (devenv)
 
-Every subsequent command must be wrapped in `mise exec --` from the
+Every subsequent command must be wrapped in `devenv shell --` from the
 worktree directory so the per-worktree ports are in scope.
 
 ```bash
 cd ~/Dev/universal-inbox/universal-inbox.debug-notif-<short-uuid>
-mise exec -- true
+devenv shell -- true
 ```
 
 The first invocation installs the tools (cargo, playwright chromium,
@@ -69,9 +71,9 @@ etc.). Expect this to take a few minutes the first time.
 Capture the ports so later steps can use them:
 
 ```bash
-API_PORT=$(mise exec -- printenv API_PORT)
-DX_SERVE_PORT=$(mise exec -- printenv DX_SERVE_PORT)
-PGPORT=$(mise exec -- printenv PGPORT)
+API_PORT=$(devenv shell -- printenv API_PORT)
+DX_SERVE_PORT=$(devenv shell -- printenv DX_SERVE_PORT)
+PGPORT=$(devenv shell -- printenv PGPORT)
 ```
 
 ## Step 3 — Start PostgreSQL + Redis headless
@@ -81,14 +83,14 @@ Use `just run-detached`: it initializes the per-worktree PostgreSQL data
 directory the first time and waits until pg and redis are ready.
 
 ```bash
-mise exec -- just run-detached
+devenv shell -- just run-detached
 ```
 
 Check that pg + redis are up (the `ui-*` services are not started by
 default and must be opted into in Step 8):
 
 ```bash
-mise exec -- just status
+devenv shell -- just status
 ```
 
 ## Step 4 — Restore the prod backup
@@ -96,7 +98,7 @@ mise exec -- just status
 `restore-db-backup` accepts a `pg_dump` directory backup.
 
 First add the prod data encryption keys to the worktree's `.env`
-(git-ignored, loaded by `mise.toml`):
+(git-ignored, loaded by `devenv.nix`):
 
 ```bash
 UNIVERSAL_INBOX__DATA_ENCRYPTION__ACTIVE_KEY_ID=<prod active key id>
@@ -105,11 +107,11 @@ UNIVERSAL_INBOX__DATA_ENCRYPTION__BLIND_INDEX_KEY=<prod blind index key>  # emai
 ```
 
 ```bash
-mise exec -- just restore-db-backup <backup_path>
-mise exec -- just api ensure-db
+devenv shell -- just restore-db-backup <backup_path>
+devenv shell -- just api ensure-db
 # checks the keys read every value (a backup taken before data encryption cannot be
 # migrated: its plaintext columns are dropped by a migration refusing to lose values)
-mise exec -- cargo run -p universal-inbox-api -- data-encryption encrypt-plaintext
+devenv shell -- cargo run -p universal-inbox-api -- data-encryption encrypt-plaintext
 ```
 
 If `encrypt-plaintext` reports values on a key that is not configured, a
@@ -123,7 +125,7 @@ landed since.
 ## Step 5 — Resolve the user owning the notification
 
 ```bash
-mise exec -- psql -h 127.0.0.1 -U postgres -p "$PGPORT" -d universal-inbox -tA -c \
+devenv shell -- psql -h 127.0.0.1 -U postgres -p "$PGPORT" -d universal-inbox -tA -c \
   "SELECT u.id, u.email
    FROM notification n
    JOIN \"user\" u ON u.id = n.user_id
@@ -140,11 +142,11 @@ A `Deleted` notification won't appear in the inbox UI, so the
 previously selected. Check the status and flip if needed:
 
 ```bash
-STATUS=$(mise exec -- psql -h 127.0.0.1 -U postgres -p "$PGPORT" -d universal-inbox -tA -c \
+STATUS=$(devenv shell -- psql -h 127.0.0.1 -U postgres -p "$PGPORT" -d universal-inbox -tA -c \
   "SELECT status FROM notification WHERE id = '<notification_id>';")
 
 if [ "$STATUS" = "Deleted" ]; then
-  mise exec -- psql -h 127.0.0.1 -U postgres -p "$PGPORT" -d universal-inbox -c \
+  devenv shell -- psql -h 127.0.0.1 -U postgres -p "$PGPORT" -d universal-inbox -c \
     "UPDATE notification SET status = 'Unread' WHERE id = '<notification_id>';"
   STATUS_FLIPPED=true
 fi
@@ -162,7 +164,7 @@ from stdin in non-TTY mode and either updates the existing Local auth
 row or creates one if the user only had OIDC/Passkey:
 
 ```bash
-echo "test-password-123456" | mise exec -- just api reset-password "<email>"
+echo "test-password-123456" | devenv shell -- just api reset-password "<email>"
 ```
 
 Use `test-password-123456` as the password by convention — it matches the
@@ -174,16 +176,16 @@ isn't already validated (rare for prod backup users, but possible),
 their login attempt will be rejected. Validate it explicitly:
 
 ```bash
-mise exec -- psql -h 127.0.0.1 -U postgres -p "$PGPORT" -d universal-inbox -c \
+devenv shell -- psql -h 127.0.0.1 -U postgres -p "$PGPORT" -d universal-inbox -c \
   "UPDATE \"user\" SET email_validated_at = COALESCE(email_validated_at, now()) WHERE id = '<user-id>';"
 ```
 
 ## Step 8 — Start the app services and wait for readiness
 
 ```bash
-mise exec -- just start ui-api
-mise exec -- just start ui-workers
-mise exec -- just start ui-web
+devenv shell -- just start ui-api
+devenv shell -- just start ui-workers
+devenv shell -- just start ui-web
 ```
 
 Cold compile of `ui-api` is ~90s. Wait for it before continuing:
@@ -210,7 +212,7 @@ Ready to debug notification <notification_id>
   Email:           <email>
   Password:        test-password-123456
   API:             http://localhost:<API_PORT>
-  Daemons:         mise exec -- just status
+  Processes:       devenv shell -- just status
 
   Status flip: <Yes — was Deleted, now Unread (revert before destructive testing)> | <No — was already <status>>
 ```
@@ -230,9 +232,9 @@ Full teardown of the whole worktree (including the DB):
 wt remove debug-notif-<short-uuid>
 ```
 
-The `pre-remove.stop_services` hook stops the mise daemons and deletes
-their PostgreSQL/Redis data directories (mise keeps them outside the
-checkout) before the worktree is removed. A plain stop/restart keeps the data.
+The `pre-remove.stop_services` hook stops the devenv processes; their
+PostgreSQL/Redis data lives in the worktree's `.devenv/state`, removed
+with the worktree. A plain stop/restart keeps the data.
 
 ## Troubleshooting
 

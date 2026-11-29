@@ -27,34 +27,32 @@ Universal Inbox is a solution that centralizes all your notifications and tasks 
 
 ### Pre-requisites
 
-The development environment is using [mise](https://mise.jdx.dev/) to install the tools, set the environment variables and run the services.
-Before setting up the Universal Inbox environment, you have to [install mise](https://mise.jdx.dev/getting-started.html) and [activate it in your shell](https://mise.jdx.dev/getting-started.html#activate-mise).
+The development environment is using [devenv](https://devenv.sh/) to install the tools and system libraries, set the environment variables and run the services.
+Before setting up the Universal Inbox environment, you have to [install devenv](https://devenv.sh/getting-started/) and enable its [auto-activation](https://devenv.sh/auto-activation/) in your shell:
 
-mise cannot provide the system libraries used to build the Rust dependencies:
-
-- Linux: a C toolchain, `pkg-config` and the OpenSSL headers (`build-essential pkg-config libssl-dev` on Debian and Ubuntu)
-- macOS: the Xcode command line tools (`xcode-select --install`), which provide `iconv` and the Foundation framework
+- Bash, in `~/.bashrc`: `eval "$(devenv hook bash)"`
+- Zsh, in `~/.zshrc`: `eval "$(devenv hook zsh)"`
+- Fish: automatic when devenv is installed with Nix, otherwise add `devenv hook fish | source` to `~/.config/fish/config.fish`
 
 ### Environment setup
 
 ```bash
 git clone https://github.com/universal-inbox/universal-inbox.git
 cd universal-inbox
-mise trust
-mise install
+devenv allow
 ```
 
-`mise install` installs the tools declared in `mise.toml` (Rust, Node.js, `just`, `sqlx-cli`, `dioxus-cli`, Playwright Chromium, ...). Once mise is activated in your shell, entering the directory loads the environment variables of the `[env]` section, the `.env` file and the git-ignored `mise.local.toml`.
+Entering the directory then activates the environment declared in `devenv.nix` (Rust, Node.js, `just`, `sqlx-cli`, `dioxus-cli`, Playwright Chromium, ...), with the variables of the `.env` file and the git-ignored `devenv.local.nix`. Without the hook, run commands with `devenv shell -- <command>`.
 
 #### Setup PostgreSQL
 
-Start PostgreSQL and Redis (their data is kept outside of the repository by mise, see `mise daemons ls --json`):
+Start PostgreSQL and Redis (their data is kept in `.devenv/state`):
 
 ```bash
 just run-detached
 ```
 
-`just run` does the same and opens the services dashboard. Other services (`ui-api`, `ui-workers`, `ui-web`, ...) are started with `just start <service>`, stopped with `just stop <service>`, and their output is shown with `just logs <service>`. `just status` shows the state of the services and `just down` stops them all.
+`just run` does the same and opens the processes dashboard. Other processes (`ui-api`, `ui-workers`, `ui-web`, ...) are started with `just start <process>`, stopped with `just stop <process>`, and their output is shown with `just logs <process>`. `just status` shows the state of the processes and `just down` stops them all.
 
 Prepare the database:
 

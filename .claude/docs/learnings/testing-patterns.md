@@ -98,9 +98,9 @@ or call `helpers::set_audit_actor(&mut tx, &actor)` on a transaction they began.
 
 ## Stack size and SQLx
 
-`RUST_MIN_STACK=104857600` (100 MiB) is set by `.cargo/config.toml` `[env]`, so no `mise.toml` env is needed
+`RUST_MIN_STACK=104857600` (100 MiB) is set by `.cargo/config.toml` `[env]`, so no `devenv.nix` env is needed
 for tests. Tests deserialize large nested structs; only a smaller *exported* value overflows.
-`SQLX_OFFLINE=true` comes from `mise.toml`.
+`SQLX_OFFLINE=true` comes from `devenv.nix`.
 
 ## Running tests
 
@@ -114,7 +114,7 @@ cd api && cargo nextest run --lib  # API unit tests (MCP tool-count / schema tes
 cd web && just test                # web (Dioxus/WASM)
 ```
 
-API tests need Postgres + Redis up (`mise exec -- just run-detached`; prefix `mise exec --` if env is missing).
+API tests need Postgres + Redis up (`devenv shell -- just run-detached`; prefix `devenv shell --` if env is missing).
 The MCP session store scenarios can time out on Redis under full-suite load: rerun them alone before suspecting code.
 
 ## Speed

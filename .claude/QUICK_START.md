@@ -37,28 +37,28 @@ just connect-to-db    # psql into the DB
 cd api && just check-db
 ```
 
-## Dev Servers (mise daemons)
+## Dev Servers (devenv processes)
 
-`just run` / `just run-detached` start the `[daemons]` declared in `mise.toml` (pitchfork
-supervisor). `postgresql` + `redis` (mise presets, data kept by mise outside the repo, see
-`mise daemons ls --json`) form the `default` group and start automatically; app services
-`ui-api` `ui-workers` `ui-web` `build-tailwind` `bundle-js` `caddy` `stripe-listen` are not in
-it — start them explicitly. `stripe-listen` (`just api stripe-listen`) forwards Stripe webhooks to the local
+`just run` / `just run-detached` start the `processes` declared in `devenv.nix` (devenv native
+process manager). `postgres` + `redis` (devenv services, data in the worktree's
+`.devenv/state`) start automatically; app processes `ui-api` `ui-workers` `ui-web`
+`build-tailwind` `bundle-js` `caddy` `stripe-listen` have `start.enable = false` — start them
+explicitly. `stripe-listen` (`just api stripe-listen`) forwards Stripe webhooks to the local
 API; it is only useful with `[application.billing]` configured.
 
 ```bash
-just run               # start pg+redis then open the dashboard TUI — HUMANS ONLY, errors in a no-TTY/agent shell
-just run-detached      # AGENTS: start pg+redis headless (no TUI); idempotent
+just run               # start pg+redis then open the processes TUI — HUMANS ONLY, needs a TTY
+just run-detached      # AGENTS: start pg+redis headless (no TUI) and wait until ready; idempotent
 just down              # stop the stack started by run or run-detached
-just start ui-api      # start one service: ui-api | ui-workers | ui-web | postgresql | redis
-just stop <svc>        # stop one service
-just status            # service states (✅ running / ⏸️ available / ❌ down)
-just logs <svc>        # tail -f last 100 lines of a service
+just start ui-api      # start one process: ui-api | ui-workers | ui-web | postgres | redis
+just stop <proc>       # stop one process
+just status            # process states (devenv processes list)
+just logs <proc>       # last 100 lines of a process
 just print-env-info    # URLs/ports for web, API, Postgres, Redis
 ```
 
-Always run service/test commands through `mise exec --` (or inside a shell with mise activated) so
-the worktree's ports load — see **Worktree** below. `just run-detached` is the headless
+Always run service/test commands through `devenv shell --` (or inside a shell auto-activated by
+`devenv hook`) so the worktree's ports load — see **Worktree** below. `just run-detached` is the headless
 equivalent of `just run`; agents must never call bare `just run` (TUI needs a TTY).
 
 ## Browser tests (`api/tests/browser_features/`, features in `api/tests/features/browser/`)
@@ -85,8 +85,8 @@ rebuilds the frontend first) when `api/` `.rs` files are staged. Both include in
 so **Postgres and Redis must be running or the commit fails**.
 
 ```bash
-mise exec -- just run-detached            # pg + redis (idempotent)
-mise exec -- git commit -m "..."          # hook uses this worktree's ports
+devenv shell -- just run-detached         # pg + redis (idempotent)
+devenv shell -- git commit -m "..."       # hook uses this worktree's ports
 ```
 
 Don't skip the hook with `--no-verify`.
@@ -100,38 +100,41 @@ just api generate-user   # seeds test+{uuid}@test.com / test-password-123456 wit
 ## Worktree (worktrunk) — per-worktree ports
 
 ```bash
-wt switch --create my-feature --yes   # isolated ports, written into mise.local.toml
-mise exec -- <command>               # REQUIRED: run with the worktree env loaded
+wt switch --create my-feature --yes   # isolated ports, written into devenv.local.nix
+devenv shell -- <command>            # REQUIRED: run with the worktree env loaded
 ```
 
 Each worktree gets **its own ports**, NOT 5432/6379. On create, worktrunk
-(`.config/wt.toml` pre-start hook) writes `mise.local.toml` with branch-hashed ports:
-`DX_SERVE_PORT` `API_PORT` and the `UNIVERSAL_INBOX__{DATABASE__PORT,REDIS__PORT,APPLICATION__*}`
-overrides in `[env]`, plus `[daemons.postgresql]` and `[daemons.redis]` redeclared with their
-hashed `port`. `mise.local.toml` overrides `mise.toml`, so these replace the 5432/6379/8000/8080
-defaults; mise then exports `PGPORT`, `REDIS_PORT` and `DATABASE_URL` from the daemon ports.
+(`.config/wt.toml` pre-start hook) writes `devenv.local.nix` with branch-hashed ports:
+`services.postgres.port`, `services.redis.port` and `processes.<name>.ports.http.allocate` for
+`ui-api` `ui-workers` `ui-web` `caddy`. devenv merges `devenv.local.nix` into `devenv.nix` (whose
+ports are `lib.mkDefault`), so these replace the 5432/6379/8000/8001/8080/8800 defaults. Every
+port env var (`PGPORT`, `REDIS_PORT`, `API_PORT`, `DX_SERVE_PORT`, `CADDY_HTTP_PORT`,
+`UNIVERSAL_INBOX__{DATABASE,REDIS}__PORT`, `UNIVERSAL_INBOX__APPLICATION__*LISTEN_PORT`) is
+derived from the port devenv allocated, which moves up when the base port is busy;
+`just status` lists them. The hook also runs `devenv allow` for the new worktree.
 
-- **`mise.local.toml` is the source of truth for this worktree's ports** — read it (or
+- **`devenv.local.nix` is the source of truth for this worktree's ports** — read it (or
   `just print-env-info`) to learn where pg/redis/API/web live.
-- **Always prefix with `mise exec --`.** A bare command outside a mise-activated shell does NOT
-  load `mise.local.toml`, so it silently falls back to ports 5432/6379 — wrong DB, and it
+- **Always prefix with `devenv shell --`.** A bare command outside a devenv shell does NOT
+  load `devenv.local.nix`, so it silently falls back to ports 5432/6379 — wrong DB, and it
   collides with any local Docker postgres on 5432.
 - **Claude Code Bash calls load the worktree env automatically** (`SessionStart` hook
-  `.claude/hooks/mise-session-start.sh`), even if the session started before `mise trust`.
-  `mise exec --` stays required for git hooks, other agents and plain terminals.
-- **Stop the branch's services before `wt remove` or `wt merge`.** Run from the worktree:
-  `mise exec -- just down` (stops pg, redis and app services of this worktree's daemons),
-  then `mise exec -- just status` to confirm nothing runs. The
-  `.config/wt.toml` pre-remove hook is only a best-effort fallback (`|| true`); don't rely on
-  it. Leftover processes keep ports and the removed worktree's data dir busy.
+  `.claude/hooks/devenv-session-start.sh`). `devenv shell --` stays required for git hooks,
+  other agents and plain terminals without `devenv hook`.
+- **Stop the branch's processes before `wt remove` or `wt merge`.** Run from the worktree:
+  `devenv shell -- just down` (stops pg, redis and app processes of this worktree), then
+  `devenv shell -- just status` to confirm nothing runs. The `.config/wt.toml` pre-remove hook
+  is only a best-effort fallback (`|| true`); don't rely on it. Leftover processes keep ports
+  busy.
 
 ## Required Env
 
 ```bash
 RUST_MIN_STACK=104857600   # tests (large nested structs); default set by .cargo/config.toml [env]
 SQLX_OFFLINE=true          # use cached query metadata
-# DATABASE_URL: 5432 default in mise.toml, OVERRIDDEN per worktree by mise.local.toml (PGPORT).
-# Don't hardcode 5432 — read $DATABASE_URL / $PGPORT from mise.
+# DATABASE_URL: 5432 default in devenv.nix, OVERRIDDEN per worktree by devenv.local.nix (PGPORT).
+# Don't hardcode 5432 — read $DATABASE_URL / $PGPORT from devenv.
 DATABASE_URL=postgres://postgres:password@127.0.0.1:${PGPORT:-5432}/universal-inbox
 ```
 

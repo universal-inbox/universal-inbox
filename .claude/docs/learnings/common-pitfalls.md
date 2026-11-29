@@ -21,19 +21,19 @@ Repo-specific anti-patterns and the traps that bite repeatedly. See [`COMMON_MIS
 
 ## Running the app
 
-- **`just run` in a non-interactive env** — defaults to the daemons dashboard TUI and dies with
+- **`just run` in a non-interactive env** — defaults to the processes dashboard TUI and dies with
   `open /dev/tty: device not configured`. Agents must start the orchestrator headless (see
   [Quick Start](../../QUICK_START.md)): `just run-detached`, then `just start ui-api`,
   `just start ui-workers`, `just start ui-web` (one service per call).
-- **Running commands in a worktree without `mise exec --`** — the worktree's branch-hashed
-  port overrides (`PGPORT`, `API_PORT`, `DX_SERVE_PORT`...) live in `mise.local.toml`. Without
-  `mise exec --` you silently hit the default ports (`5432`/`8000`/`8080`) on the main
-  checkout. Always wrap: `cd /abs/path/to/worktree && mise exec -- just status`.
+- **Running commands in a worktree without `devenv shell --`** — the worktree's branch-hashed
+  port overrides (`PGPORT`, `API_PORT`, `DX_SERVE_PORT`...) live in `devenv.local.nix`. Without
+  `devenv shell --` you silently hit the default ports (`5432`/`8000`/`8080`) on the main
+  checkout. Always wrap: `cd /abs/path/to/worktree && devenv shell -- just status`.
 
 ## Commits / worktrees
 
-- **Bare `git commit`** — the pre-commit (prek) clippy hook runs outside mise and fails
-  (`clang: invalid linker name -fuse-ld=lld`). Use `MBX_DISABLE=1 mise exec -- git commit ...`.
+- **Bare `git commit`** — the pre-commit (prek) clippy hook runs outside devenv and fails
+  (`clang: invalid linker name -fuse-ld=lld`). Use `MBX_DISABLE=1 devenv shell -- git commit ...`.
 - **Hook reformats and aborts** — the Rust format hook can modify files and abort; check
   `git log -1`, re-add, commit again.
 - **`web/Dioxus.toml` drift** — `just web run` rewrites its `backend` port to `$API_PORT`;
@@ -65,7 +65,7 @@ Repo-specific anti-patterns and the traps that bite repeatedly. See [`COMMON_MIS
   unreliable in worktrees: new utility classes or missing rebuilds need
   `just stop ui-web && just start ui-web`. After `web/js/index.js` edits
   run `cd web && just bundle-js` and touch a `web/src` file. Missing `public/js/index.js` after
-  pre-commit: `mise exec -- just check` in `web/`.
+  pre-commit: `devenv shell -- just check` in `web/`.
 
 - **Hardcoding colors/fonts/radii in component code** — `bg-[#388fef]`, inline hex, raw font
   stacks. Use `@theme` tokens: `bg-ui-primary`, `text-ui-error`, `rounded-ui-md`,
