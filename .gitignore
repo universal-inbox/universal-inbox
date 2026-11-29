@@ -2,8 +2,10 @@
 api/config/local.*
 web/public
 web/dist
-mise.local.toml
-mise.local.lock
+.devenv/
+.devenv.flake.nix
+devenv.local.nix
+devenv.local.yaml
 .local_envrc
 .direnv
 .devbox

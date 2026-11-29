@@ -5,8 +5,10 @@ api/config/local.*
 api/tests
 web/public
 web/node_modules
-mise.local.toml
-mise.local.lock
+.devenv/
+.devenv.flake.nix
+devenv.local.nix
+devenv.local.yaml
 .local_envrc
 .devbox
 node_modules
