@@ -228,7 +228,8 @@ rstest = { workspace = true }
 sentry = { version = "0.49", default-features = false, features = ["test"] }
 serde_urlencoded = { workspace = true }
 sha2 = "0.11"
-webauthn-authenticator-rs = { version = "0.5.4", features = ["softpasskey"] }
+webauthn-authenticator-rs = { version = "0.6.2", features = ["softpasskey"] }
+webauthn-rs-proto = { workspace = true }
 
 [[test]]
 name = "api_features"

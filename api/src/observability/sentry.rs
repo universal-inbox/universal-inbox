@@ -14,10 +14,15 @@
 //! Sentry.
 
 use secrecy::ExposeSecret;
-use sentry::integrations::tracing::EventFilter;
+use sentry::integrations::tracing::{BreadcrumbLayer, ErrorLayer};
 use serde::{Serialize, de::DeserializeOwned};
-use tracing::{Level, Metadata, Subscriber};
-use tracing_subscriber::{EnvFilter, Layer, registry::LookupSpan};
+use tracing::{Level, Subscriber};
+use tracing_subscriber::{
+    EnvFilter, Layer,
+    filter::{FilterExt, filter_fn},
+    layer::Filter,
+    registry::LookupSpan,
+};
 
 use crate::configuration::SentrySettings;
 
@@ -70,35 +75,35 @@ fn client_options(settings: &SentrySettings, default_environment: &str) -> sentr
         .before_breadcrumb(redact_breadcrumb)
 }
 
-/// The layer sending `tracing` events to Sentry (see [`event_filter`]). It
-/// ignores `RUST_LOG` and the configured directives: only warnings and errors
-/// are ever sent.
+/// The layers sending `tracing` events to Sentry: `ERROR` events become
+/// Sentry events, `WARN` events breadcrumbs attached to the next event. They
+/// ignore `RUST_LOG` and the configured directives: only warnings and errors
+/// are ever sent. No span layer: spans would only become Sentry transactions,
+/// which are not sent.
 pub fn build_sentry_layer<S>() -> impl Layer<S>
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
 {
-    sentry::integrations::tracing::layer()
-        .event_filter(event_filter)
-        // Spans would only become Sentry transactions, which are not sent.
-        .span_filter(|_| false)
-        .with_filter(sentry_filter())
+    // Breadcrumbs first, so that a warning is attached to the error after it.
+    BreadcrumbLayer::new()
+        .with_filter(breadcrumb_filter())
+        .and_then(ErrorLayer::new().with_filter(error_filter()))
 }
 
-/// Disables the lower levels before [`event_filter`] runs, which keeps the
-/// layer cheap: keep its level in line with [`event_filter`]'s.
-fn sentry_filter() -> EnvFilter {
+fn breadcrumb_filter<S>() -> impl Filter<S>
+where
+    S: Subscriber + for<'a> LookupSpan<'a>,
+{
     with_forced_off_targets(EnvFilter::new("warn"))
+        .and(filter_fn(|metadata| *metadata.level() == Level::WARN))
 }
 
-fn event_filter(metadata: &Metadata<'_>) -> EventFilter {
-    if metadata.target() == PANIC_TARGET {
-        return EventFilter::Ignore;
-    }
-    match *metadata.level() {
-        Level::ERROR => EventFilter::Event,
-        Level::WARN => EventFilter::Breadcrumb,
-        _ => EventFilter::Ignore,
-    }
+fn error_filter<S>() -> impl Filter<S>
+where
+    S: Subscriber + for<'a> LookupSpan<'a>,
+{
+    with_forced_off_targets(EnvFilter::new("error"))
+        .and(filter_fn(|metadata| metadata.target() != PANIC_TARGET))
 }
 
 fn before_send(
@@ -422,86 +427,56 @@ mod tests {
         );
     }
 
-    /// Records the `(target, level, filter bits)` of every event reaching it.
+    /// Records the `(target, level)` of every event reaching it.
     #[derive(Clone, Default)]
-    struct RecordedFilters(Arc<Mutex<Vec<(String, Level, u32)>>>);
+    struct RecordedEvents(Arc<Mutex<Vec<(String, Level)>>>);
 
-    impl<S: Subscriber> Layer<S> for RecordedFilters {
+    impl<S: Subscriber> Layer<S> for RecordedEvents {
         fn on_event(
             &self,
             event: &tracing::Event<'_>,
             _ctx: tracing_subscriber::layer::Context<'_, S>,
         ) {
             let metadata = event.metadata();
-            self.0.lock().unwrap().push((
-                metadata.target().to_string(),
-                *metadata.level(),
-                event_filter(metadata).bits(),
-            ));
+            self.0
+                .lock()
+                .unwrap()
+                .push((metadata.target().to_string(), *metadata.level()));
         }
     }
 
+    fn emit_every_level() {
+        tracing::error!(target: "universal_inbox_api", "error");
+        tracing::warn!(target: "universal_inbox_api", "warning");
+        tracing::info!(target: "universal_inbox_api", "info");
+        tracing::debug!(target: "universal_inbox_api", "debug");
+        tracing::error!(target: PANIC_TARGET, "The application panicked");
+        tracing::error!(target: "stripe_webhook", "payload");
+        tracing::warn!(target: "stripe_webhook", "payload");
+    }
+
     #[test]
-    fn test_event_filter_sends_errors_and_records_warnings() {
-        let recorded = RecordedFilters::default();
-        let subscriber = Registry::default().with(recorded.clone());
-        tracing::subscriber::with_default(subscriber, || {
-            tracing::error!(target: "universal_inbox_api", "error");
-            tracing::warn!(target: "universal_inbox_api", "warning");
-            tracing::info!(target: "universal_inbox_api", "info");
-            tracing::debug!(target: "universal_inbox_api", "debug");
-            tracing::error!(target: PANIC_TARGET, "The application panicked");
-        });
+    fn test_error_filter_keeps_only_errors_outside_panic_and_forced_off_targets() {
+        let recorded = RecordedEvents::default();
+        let subscriber = Registry::default().with(recorded.clone().with_filter(error_filter()));
+        tracing::subscriber::with_default(subscriber, emit_every_level);
 
         assert_eq!(
             *recorded.0.lock().unwrap(),
-            vec![
-                (
-                    "universal_inbox_api".to_string(),
-                    Level::ERROR,
-                    EventFilter::Event.bits()
-                ),
-                (
-                    "universal_inbox_api".to_string(),
-                    Level::WARN,
-                    EventFilter::Breadcrumb.bits()
-                ),
-                (
-                    "universal_inbox_api".to_string(),
-                    Level::INFO,
-                    EventFilter::Ignore.bits()
-                ),
-                (
-                    "universal_inbox_api".to_string(),
-                    Level::DEBUG,
-                    EventFilter::Ignore.bits()
-                ),
-                (
-                    PANIC_TARGET.to_string(),
-                    Level::ERROR,
-                    EventFilter::Ignore.bits()
-                ),
-            ]
+            vec![("universal_inbox_api".to_string(), Level::ERROR)]
         );
     }
 
     #[test]
-    fn test_sentry_filter_drops_forced_off_targets_and_info() {
-        let recorded = RecordedFilters::default();
-        let subscriber = Registry::default().with(recorded.clone().with_filter(sentry_filter()));
-        tracing::subscriber::with_default(subscriber, || {
-            tracing::error!(target: "stripe_webhook", "payload");
-            tracing::info!(target: "universal_inbox_api", "info");
-            tracing::warn!(target: "universal_inbox_api", "warning");
-        });
+    fn test_breadcrumb_filter_keeps_only_warnings_outside_forced_off_targets() {
+        let recorded = RecordedEvents::default();
+        let subscriber =
+            Registry::default().with(recorded.clone().with_filter(breadcrumb_filter()));
+        tracing::subscriber::with_default(subscriber, emit_every_level);
 
         assert_eq!(
             *recorded.0.lock().unwrap(),
-            vec![(
-                "universal_inbox_api".to_string(),
-                Level::WARN,
-                EventFilter::Breadcrumb.bits()
-            )]
+            vec![("universal_inbox_api".to_string(), Level::WARN)]
         );
     }
 }

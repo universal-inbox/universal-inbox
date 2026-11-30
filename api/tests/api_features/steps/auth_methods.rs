@@ -212,7 +212,7 @@ fn the_error_message_mentions(world: &mut ApiWorld, word: String) {
 async fn i_add_a_passkey_to_my_account(world: &mut ApiWorld, username: String) {
     let client = world.client();
     let app = world.app.get().await;
-    let mut authenticator = WebauthnAuthenticator::new(SoftPasskey::new(true));
+    let mut authenticator = SoftPasskey::new(true);
     let (response, _credential_id) =
         start_and_finish_adding_a_passkey(&client, app, &mut authenticator, &username).await;
     world.http.record(Response::read(response).await);
@@ -390,7 +390,7 @@ async fn i_start_confirming_my_identity_with_a_passkey(world: &mut ApiWorld) {
 async fn a_visitor_registered_a_passkey_on_the_other_app(world: &mut ApiWorld, username: String) {
     let app = world.other_app.get().await;
     let origin = app.front_base_url.clone();
-    let mut authenticator = WebauthnAuthenticator::new(SoftPasskey::new(true));
+    let mut authenticator = SoftPasskey::new(true);
     let client = cookie_client();
     let start = start_passkey_registration_response(&client, app, &username).await;
     assert_eq!(start.status(), StatusCode::OK);

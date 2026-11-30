@@ -6,6 +6,7 @@ use reqwest::{Client, StatusCode, header::ORIGIN};
 use secrecy::{ExposeSecret, SecretBox};
 use serde_json::Value;
 use uuid::Uuid;
+use webauthn_authenticator_rs::WebauthnAuthenticator;
 
 use universal_inbox::{
     auth::AuthorizeSessionResponse,

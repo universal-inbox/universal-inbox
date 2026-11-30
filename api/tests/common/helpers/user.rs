@@ -61,7 +61,12 @@ pub fn split_creation_challenge(body: &str) -> (CreationChallengeResponse, Strin
 /// `RegisterPublicKeyCredential` (or `PublicKeyCredential`) and splice
 /// in the `nonce` field at the top level.
 pub fn finish_body_with_nonce<T: serde::Serialize>(credential: &T, nonce: &str) -> Value {
-    let mut value = serde_json::to_value(credential).expect("Credential serializes to JSON object");
+    // Through a string: `to_value` is not human readable, so it would write the
+    // credential ids as arrays of bytes instead of base64 strings.
+    let mut value: Value = serde_json::from_str(
+        &serde_json::to_string(credential).expect("Credential serializes to JSON"),
+    )
+    .expect("Credential serializes to a JSON object");
     if let Some(obj) = value.as_object_mut() {
         obj.insert("nonce".to_string(), Value::String(nonce.to_string()));
     }
@@ -590,11 +595,13 @@ pub async fn emails_sent_to(app: &TestedApp, email: &Pii<EmailAddress>) -> Vec<E
 /// credential back, as a resident-key authenticator would find it itself.
 pub fn with_discoverable_credential(
     mut challenge: webauthn_rs::prelude::RequestChallengeResponse,
-    credential_id: &impl serde::Serialize,
+    credential_id: &[u8],
 ) -> webauthn_rs::prelude::RequestChallengeResponse {
     assert!(challenge.public_key.allow_credentials.is_empty());
-    challenge.public_key.allow_credentials =
-        serde_json::from_value(serde_json::json!([{ "type": "public-key", "id": credential_id }]))
-            .unwrap();
+    challenge.public_key.allow_credentials = vec![webauthn_rs_proto::AllowCredentials {
+        type_: "public-key".to_string(),
+        id: credential_id.to_vec(),
+        transports: None,
+    }];
     challenge
 }

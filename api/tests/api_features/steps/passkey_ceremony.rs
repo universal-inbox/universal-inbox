@@ -27,7 +27,7 @@ fn begin_registration(world: &mut ApiWorld, browser: Client, response: Response)
         let (challenge, nonce) = split_creation_challenge(&response.text());
         world.passkeys.registration = Some(Registration {
             browser,
-            authenticator: WebauthnAuthenticator::new(SoftPasskey::new(true)),
+            authenticator: SoftPasskey::new(true),
             challenge,
             nonce,
             credential: None,
@@ -43,7 +43,7 @@ async fn a_visitor_registered_a_passkey(world: &mut ApiWorld, username: String) 
     let response = start_passkey_registration_response(&browser, app, &username).await;
     assert_eq!(response.status(), StatusCode::OK);
     let (challenge, nonce) = split_creation_challenge(&response.text().await.unwrap());
-    let mut authenticator = WebauthnAuthenticator::new(SoftPasskey::new(true));
+    let mut authenticator = SoftPasskey::new(true);
     let credential = authenticator
         .do_registration(app.front_base_url.clone(), challenge)
         .expect("The software authenticator could not register the passkey");
@@ -55,7 +55,7 @@ async fn a_visitor_registered_a_passkey(world: &mut ApiWorld, username: String) 
     world.passkeys.devices.push(Device {
         authenticator,
         username,
-        credential_id: serde_json::to_value(&credential.raw_id).unwrap(),
+        credential_id: credential.raw_id.to_vec(),
     });
 }
 

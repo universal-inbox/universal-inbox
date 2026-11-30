@@ -31,9 +31,9 @@ pub(super) fn split_request_challenge(body: &str) -> (RequestChallengeResponse, 
 pub(super) async fn start_and_finish_adding_a_passkey(
     client: &Client,
     app: &TestedApp,
-    authenticator: &mut WebauthnAuthenticator<SoftPasskey>,
+    authenticator: &mut SoftPasskey,
     username: &str,
-) -> (reqwest::Response, Value) {
+) -> (reqwest::Response, Vec<u8>) {
     let response = start_add_passkey_registration_response(client, app, username).await;
     assert_eq!(response.status(), StatusCode::OK);
     let (creation_challenge, nonce) = split_creation_challenge(&response.text().await.unwrap());
@@ -41,14 +41,14 @@ pub(super) async fn start_and_finish_adding_a_passkey(
         .do_registration(app.front_base_url.clone(), creation_challenge)
         .unwrap();
     let response = finish_add_passkey_registration_response(client, app, &credential, &nonce).await;
-    (response, serde_json::to_value(&credential.raw_id).unwrap())
+    (response, credential.raw_id.to_vec())
 }
 
 async fn add_passkey(
     client: &Client,
     app: &TestedApp,
-    authenticator: &mut WebauthnAuthenticator<SoftPasskey>,
-) -> (String, Value) {
+    authenticator: &mut SoftPasskey,
+) -> (String, Vec<u8>) {
     let username = format!("passkey_{}", Uuid::new_v4().simple());
     let (response, credential_id) =
         start_and_finish_adding_a_passkey(client, app, authenticator, &username).await;
@@ -59,7 +59,7 @@ async fn add_passkey(
 async fn register_a_passkey_on_a_new_device(world: &mut ApiWorld) {
     let client = world.client();
     let app = world.app.get().await;
-    let mut authenticator = WebauthnAuthenticator::new(SoftPasskey::new(true));
+    let mut authenticator = SoftPasskey::new(true);
     let (username, credential_id) = add_passkey(&client, app, &mut authenticator).await;
     world.passkeys.devices.push(Device {
         authenticator,

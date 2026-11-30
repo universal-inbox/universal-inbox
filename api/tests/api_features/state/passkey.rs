@@ -1,16 +1,15 @@
 use std::fmt;
 
 use reqwest::Client;
-use serde_json::Value;
-use webauthn_authenticator_rs::{WebauthnAuthenticator, softpasskey::SoftPasskey};
+use webauthn_authenticator_rs::softpasskey::SoftPasskey;
 use webauthn_rs::prelude::{
     CreationChallengeResponse, RegisterPublicKeyCredential, RequestChallengeResponse,
 };
 
 pub struct Device {
-    pub authenticator: WebauthnAuthenticator<SoftPasskey>,
+    pub authenticator: SoftPasskey,
     pub username: String,
-    pub credential_id: Value,
+    pub credential_id: Vec<u8>,
 }
 
 pub struct PendingSignIn {
@@ -33,7 +32,7 @@ pub struct Passkeys {
 
 pub struct Registration {
     pub browser: Client,
-    pub authenticator: WebauthnAuthenticator<SoftPasskey>,
+    pub authenticator: SoftPasskey,
     pub challenge: CreationChallengeResponse,
     pub nonce: String,
     pub credential: Option<RegisterPublicKeyCredential>,
@@ -55,7 +54,7 @@ impl fmt::Debug for Passkeys {
 }
 
 pub struct VisitorPasskey {
-    pub authenticator: WebauthnAuthenticator<SoftPasskey>,
+    pub authenticator: SoftPasskey,
     pub credential: RegisterPublicKeyCredential,
     pub nonce: String,
     pub username: String,
