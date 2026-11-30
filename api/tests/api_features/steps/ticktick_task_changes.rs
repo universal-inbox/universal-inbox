@@ -25,6 +25,7 @@ use universal_inbox_api::integrations::oauth2::AccessToken;
 use crate::{
     common::settings,
     helpers::{
+        context::{context_names, mirror_project_context},
         integration_connection::{
             OAuthCredentialFixture, create_and_mock_integration_connection,
             github_oauth_credential, ticktick_oauth_credential,
@@ -394,7 +395,9 @@ async fn i_create_a_scheduled_task(world: &mut ApiWorld) {
 #[then(
     "the task that I created is the TickTick item in the project Project2, and its notification is deleted and was read just now"
 )]
-fn the_created_task(world: &mut ApiWorld) {
+async fn the_created_task(world: &mut ApiWorld) {
+    let user_id = world.user().id;
+    let context_names = context_names(world.app.get().await, user_id).await;
     let created = world
         .ticktick_task_changes
         .created
@@ -404,7 +407,7 @@ fn the_created_task(world: &mut ApiWorld) {
     let task = created.task.as_ref().expect("The notification has no task");
     assert_eq!(created.status, NotificationStatus::Deleted);
     assert!(Utc::now() - created.last_read_at.unwrap() < chrono::Duration::minutes(1));
-    assert_eq!(task.project, "Project2");
+    assert_eq!(context_names[&task.context_id.0], "Project2");
     assert_eq!(
         Some(task.source_item.source_id.clone()),
         world.ticktick_task_changes.item_id
@@ -562,21 +565,15 @@ async fn that_other_user_has_a_task(world: &mut ApiWorld) {
         ..*ticktick_item()
     };
     let app = world.app.get().await;
-    wiremock::Mock::given(wiremock::matchers::method("GET"))
-        .and(wiremock::matchers::path("/project"))
-        .and(wiremock::matchers::header(
-            "authorization",
-            format!("Bearer {OTHER_USER_TOKEN}").as_str(),
-        ))
-        .respond_with(
-            wiremock::ResponseTemplate::new(200)
-                .insert_header("content-type", "application/json")
-                .set_body_json(ticktick_projects_response()),
-        )
-        .up_to_n_times(1)
-        .expect(1)
-        .mount(&app.ticktick_mock_server)
-        .await;
+    mirror_project_context(
+        app,
+        other_user_id,
+        IntegrationProviderKind::TickTick,
+        "Inbox",
+        "inbox",
+        true,
+    )
+    .await;
     let creation = create_task_third_party_item(
         app,
         ThirdPartyItemData::TickTickItem(Box::new(item)),
@@ -752,11 +749,13 @@ async fn i_move_the_task(world: &mut ApiWorld, project_id: String) {
 }
 
 #[then(expr = "the patched TickTick task is still in the project named {string}")]
-fn the_patched_task_is_in_the_project_named(world: &mut ApiWorld, name: String) {
+async fn the_patched_task_is_in_the_project_named(world: &mut ApiWorld, name: String) {
     let patched = world
         .ticktick_task_changes
         .patched
-        .as_ref()
+        .clone()
         .expect("The task was not patched");
-    assert_eq!(patched.project, name);
+    let user_id = world.user().id;
+    let context_names = context_names(world.app.get().await, user_id).await;
+    assert_eq!(context_names[&patched.context_id.0], name);
 }

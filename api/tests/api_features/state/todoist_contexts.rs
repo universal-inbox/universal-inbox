@@ -11,7 +11,7 @@ use universal_inbox_api::repository::task::TaskContextBackfill;
 pub struct TodoistContexts {
     pub projects: Vec<TodoistProject>,
     pub remembered: Vec<(Context, Note)>,
-    pub remembered_tasks: Vec<(Uuid, String, Option<Uuid>)>,
+    pub remembered_tasks: Vec<(Uuid, String, Uuid)>,
     pub remembered_task_events: i64,
     pub remembered_task: Option<Task>,
     pub backfill: Option<TaskContextBackfill>,

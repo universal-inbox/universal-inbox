@@ -13,6 +13,7 @@ use universal_inbox::{
             linear::{LinearConfig, LinearSyncTaskConfig},
             todoist::TodoistConfig,
         },
+        provider::IntegrationProviderKind,
     },
     slack_bridge::{SlackBridgeActionStatus, SlackBridgeActionType, SlackBridgePendingAction},
     task::ProjectSummary,
@@ -24,6 +25,7 @@ use crate::{
     common::settings,
     helpers::{
         auth::authenticate_user,
+        context::mirror_project_context,
         integration_connection::{
             create_and_mock_integration_connection, github_oauth_credential,
             linear_oauth_credential, todoist_oauth_credential,
@@ -266,4 +268,49 @@ async fn todoist_can_list_my_projects_mirrored_as_contexts(world: &mut ApiWorld)
     let user_id = world.user().id;
     let app = world.app.get().await;
     mirror_fixture_todoist_projects(app, user_id).await;
+}
+
+#[given("my Todoist inbox is mirrored as a context")]
+async fn my_todoist_inbox_is_mirrored(world: &mut ApiWorld) {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    mirror_project_context(
+        app,
+        user_id,
+        IntegrationProviderKind::Todoist,
+        "Inbox",
+        "1111",
+        true,
+    )
+    .await;
+}
+
+#[given("my TickTick inbox is mirrored as a context")]
+async fn my_ticktick_inbox_is_mirrored(world: &mut ApiWorld) {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    mirror_project_context(
+        app,
+        user_id,
+        IntegrationProviderKind::TickTick,
+        "Inbox",
+        "inbox",
+        true,
+    )
+    .await;
+}
+
+#[given(expr = "the TickTick list {string} of the id {string} is mirrored as a context")]
+async fn a_ticktick_list_is_mirrored(world: &mut ApiWorld, name: String, id: String) {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    mirror_project_context(
+        app,
+        user_id,
+        IntegrationProviderKind::TickTick,
+        &name,
+        &id,
+        false,
+    )
+    .await;
 }

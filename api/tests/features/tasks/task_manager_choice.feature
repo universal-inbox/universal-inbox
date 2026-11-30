@@ -43,6 +43,8 @@ Feature: Choosing the task manager of a new task
 
     Scenario: A request that names TickTick creates the task in TickTick, although Todoist is connected too
       Given I am connected to Todoist
+      And my TickTick inbox is mirrored as a context
+      And the TickTick list "Project2" of the id "tt_proj_2222" is mirrored as a context
       And Todoist is not asked anything more
       And TickTick creates the item in the project Project2, as the Universal Inbox item, and then serves it
       When I create a TickTick task from that notification, in the project Project2
@@ -52,6 +54,7 @@ Feature: Choosing the task manager of a new task
 
     Scenario: A request without detail creates the task in TickTick when it is my default task manager
       Given I am connected to Todoist
+      And my TickTick inbox is mirrored as a context
       And Todoist is not asked anything more
       And TickTick is my default task manager
       And TickTick creates, without a project and without a priority, an item titled as that notification, and then serves it

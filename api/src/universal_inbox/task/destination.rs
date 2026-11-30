@@ -14,12 +14,10 @@ use universal_inbox::{
         IntegrationConnection, config::IntegrationConnectionConfig,
         provider::IntegrationProviderKind,
     },
-    task::{
-        DefaultProject, DefaultProjectIssue, ProjectId, Task, TaskDestination, TaskProject,
-        integrations::todoist::TODOIST_INBOX_PROJECT,
-    },
-    third_party::integrations::ticktick::TICKTICK_INBOX_PROJECT,
+    task::{DefaultProject, DefaultProjectIssue, ProjectId, Task, TaskDestination, TaskProject},
+    third_party::integrations::ticktick::TickTickList,
     user::UserId,
+    utils::default_value::DefaultValue,
 };
 
 use crate::{
@@ -150,11 +148,10 @@ fn stale_default(name: Option<&str>) -> UniversalInboxError {
 }
 
 /// The project a task synced from Linear or Slack starts in, from its integration's default
-/// project: its context for Todoist, the inbox context without a default.
+/// project: its context, or the inbox context of the task manager without a default.
 ///
-/// Lenient: a default that does not resolve seeds no context, the sink creation, which needs
-/// it, fails loudly instead ([`sink_destination`]). Resolved once per sync and passed in the
-/// task creation config.
+/// A default that does not resolve to a context is an error, never the inbox. Resolved once per
+/// sync and passed in the task creation config.
 pub async fn seed_task_project(
     repository: &Repository,
     executor: &mut Transaction<'_, Postgres>,
@@ -162,50 +159,69 @@ pub async fn seed_task_project(
     default_project: Option<&DefaultProject>,
     task_manager: IntegrationProviderKind,
 ) -> Result<TaskProject, UniversalInboxError> {
-    let project = |context_id, project_name: &str| TaskProject {
-        context_id,
-        project_name: project_name.to_string(),
-    };
     let context_id = match default_project {
-        None if task_manager == IntegrationProviderKind::Todoist => {
-            let inbox = repository
-                .get_inbox_context_id(executor, user_id, task_manager)
-                .await?;
-            return Ok(project(inbox, TODOIST_INBOX_PROJECT));
-        }
-        None => return Ok(project(None, TICKTICK_INBOX_PROJECT)),
-        Some(DefaultProject::TickTick(ticktick_project)) => {
-            return Ok(project(None, &ticktick_project.name));
-        }
+        None => inbox_context_id(repository, executor, user_id, task_manager).await?,
         Some(DefaultProject::Unresolved { name }) => {
-            return Ok(project(None, name.as_deref().unwrap_or(NO_PROJECT)));
+            return Err(stale_default(name.as_deref()));
         }
-        Some(DefaultProject::Context(context_id)) => Some(*context_id),
-        Some(DefaultProject::LegacyTodoist(legacy)) => {
-            match repository
-                .get_mirrored_context_id(executor, user_id, task_manager, &legacy.source_id)
-                .await?
-            {
-                Some(context_id) => Some(context_id),
-                None => return Ok(project(None, &legacy.name)),
-            }
-        }
-    };
-    let context = match context_id {
-        Some(context_id) => repository
-            .get_context(executor, context_id)
+        Some(DefaultProject::TickTick(project)) => repository
+            .get_mirrored_context_id(
+                executor,
+                user_id,
+                task_manager,
+                &TickTickList::of_project_id(&project.source_id.0).source_id(),
+            )
             .await?
-            .filter(|context| context.user_id == user_id),
-        None => None,
+            .ok_or_else(|| stale_default(Some(&project.name)))?,
+        Some(DefaultProject::Context(context_id)) => repository
+            .get_context(executor, *context_id)
+            .await?
+            .filter(|context| context.user_id == user_id)
+            .map(|context| context.id)
+            .ok_or_else(|| stale_default(None))?,
+        Some(DefaultProject::LegacyTodoist(legacy)) => repository
+            .get_mirrored_context_id(executor, user_id, task_manager, &legacy.source_id)
+            .await?
+            .ok_or_else(|| stale_default(Some(&legacy.name)))?,
     };
-    Ok(match context {
-        Some(context) => project(Some(context.id), &context.name),
-        None => project(None, NO_PROJECT),
-    })
+    Ok(TaskProject { context_id })
 }
 
-/// Shown for a task whose project cannot be told
-const NO_PROJECT: &str = "No project";
+/// The context a task of the task manager `provider` is bound to from its project `project_id`.
+/// The task manager owns the binding: the mirrored context is the value, the inbox context only
+/// seeds a task whose project is not mirrored yet, and never moves a bound task.
+pub async fn task_context(
+    repository: &Repository,
+    executor: &mut Transaction<'_, Postgres>,
+    user_id: UserId,
+    provider: IntegrationProviderKind,
+    project_id: &ProjectId,
+) -> Result<DefaultValue<ContextId>, UniversalInboxError> {
+    let mirrored = repository
+        .get_mirrored_context_id(executor, user_id, provider, project_id)
+        .await?;
+    let seed = match mirrored {
+        Some(context_id) => context_id,
+        None => inbox_context_id(repository, executor, user_id, provider).await?,
+    };
+    Ok(DefaultValue::new(seed, mirrored))
+}
+
+pub async fn inbox_context_id(
+    repository: &Repository,
+    executor: &mut Transaction<'_, Postgres>,
+    user_id: UserId,
+    provider: IntegrationProviderKind,
+) -> Result<ContextId, UniversalInboxError> {
+    repository
+        .get_inbox_context_id(executor, user_id, provider)
+        .await?
+        .ok_or_else(|| {
+            UniversalInboxError::UnresolvedTaskDestination(format!(
+                "The {provider} inbox is not synchronized yet"
+            ))
+        })
+}
 
 /// Where to create the sink item of `task` in `task_manager`: the context the task is bound to
 /// for Todoist, else its integration's default project. `None`: the task manager's inbox. A
@@ -217,10 +233,8 @@ pub async fn sink_destination(
     task_manager: IntegrationProviderKind,
     default_project: Option<&DefaultProject>,
 ) -> Result<Option<TaskDestination>, UniversalInboxError> {
-    if task_manager == IntegrationProviderKind::Todoist
-        && let Some(context_id) = task.context_id
-    {
-        return Ok(Some(TaskDestination::Context(context_id)));
+    if task_manager == IntegrationProviderKind::Todoist {
+        return Ok(Some(TaskDestination::Context(task.context_id)));
     }
     resolve_default_destination(repository, executor, task.user_id, default_project).await
 }
