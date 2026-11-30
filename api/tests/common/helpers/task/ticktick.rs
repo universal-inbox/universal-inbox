@@ -1,7 +1,10 @@
+use std::collections::HashMap;
+
 use pretty_assertions::assert_eq;
 use rstest::*;
 use serde_json::json;
 use url::Url;
+use uuid::Uuid;
 use wiremock::matchers::{body_partial_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -247,6 +250,7 @@ pub fn assert_sync_ticktick_items(
     task_creations: &[TaskCreationResult],
     ticktick_items: &[TickTickItem],
     expected_user_id: UserId,
+    context_names: &HashMap<Uuid, String>,
 ) {
     for task_creation in task_creations.iter() {
         let task = &task_creation.task;
@@ -282,7 +286,7 @@ pub fn assert_sync_ticktick_items(
                         .parse::<Url>()
                         .unwrap()
                 );
-                assert_eq!(task.project, "Inbox".to_string());
+                assert_eq!(context_names[&task.context_id.0], "Inbox");
                 assert_eq!(
                     task.source_item.data,
                     ThirdPartyItemData::TickTickItem(Box::new(ticktick_items[0].clone()))
@@ -314,7 +318,7 @@ pub fn assert_sync_ticktick_items(
                         .parse::<Url>()
                         .unwrap()
                 );
-                assert_eq!(task.project, "Project2".to_string());
+                assert_eq!(context_names[&task.context_id.0], "Project2");
                 assert_eq!(
                     task.source_item.data,
                     ThirdPartyItemData::TickTickItem(Box::new(ticktick_items[1].clone()))

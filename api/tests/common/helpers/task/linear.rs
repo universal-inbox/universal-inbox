@@ -22,7 +22,7 @@ use universal_inbox_api::{
     repository::{task::TaskRepository, third_party::ThirdPartyItemRepository},
 };
 
-use crate::helpers::TestedApp;
+use crate::helpers::{TestedApp, context::mirror_project_context};
 
 pub async fn create_linear_task(
     app: &TestedApp,
@@ -33,6 +33,15 @@ pub async fn create_linear_task(
     sink_integration_connection_id: IntegrationConnectionId,
     todoist_source_id: String,
 ) -> Task {
+    let context = mirror_project_context(
+        app,
+        user_id,
+        IntegrationProviderKind::Todoist,
+        &project.name,
+        &project.source_id.0,
+        false,
+    )
+    .await;
     let mut transaction = app.repository.begin().await.unwrap();
     let source_third_party_item = ThirdPartyItem::new(
         linear_issue.id.to_string(),
@@ -60,8 +69,7 @@ pub async fn create_linear_task(
                 target_project: Some(ProjectReference::Project(project.clone())),
                 // What the task service seeds from `target_project`
                 project: Some(TaskProject {
-                    context_id: None,
-                    project_name: project.name.clone(),
+                    context_id: context.id,
                 }),
                 due_at: Some(PresetDueDate::Today.into()),
                 priority: TaskPriority::default(),
@@ -150,6 +158,15 @@ pub async fn create_linear_task_with_ticktick_sink(
     ticktick_source_id: String,
     ticktick_project_id: String,
 ) -> Task {
+    let context = mirror_project_context(
+        app,
+        user_id,
+        IntegrationProviderKind::TickTick,
+        &project.name,
+        &project.source_id.0,
+        false,
+    )
+    .await;
     let mut transaction = app.repository.begin().await.unwrap();
     let source_third_party_item = ThirdPartyItem::new(
         linear_issue.id.to_string(),
@@ -177,8 +194,7 @@ pub async fn create_linear_task_with_ticktick_sink(
                 target_project: Some(ProjectReference::Project(project.clone())),
                 // What the task service seeds from `target_project`
                 project: Some(TaskProject {
-                    context_id: None,
-                    project_name: project.name.clone(),
+                    context_id: context.id,
                 }),
                 due_at: Some(PresetDueDate::Today.into()),
                 priority: TaskPriority::default(),

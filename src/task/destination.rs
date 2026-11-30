@@ -212,12 +212,10 @@ impl fmt::Display for DefaultProjectIssue {
     }
 }
 
-/// The project a task is bound to: its context (`None` for a TickTick project, which has no
-/// context yet) and the name kept in the deprecated `project` column, display only.
+/// The project a task is bound to: its context
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
 pub struct TaskProject {
-    pub context_id: Option<ContextId>,
-    pub project_name: String,
+    pub context_id: ContextId,
 }
 
 #[cfg(test)]

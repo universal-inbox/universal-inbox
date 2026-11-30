@@ -1,5 +1,7 @@
 use std::{collections::HashMap, sync::atomic::Ordering};
 
+use uuid::Uuid;
+
 use cucumber::{gherkin::Step, given, then, when};
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -22,10 +24,10 @@ use universal_inbox_api::{
 use crate::{
     helpers::{
         context::{
-            backfill_task_contexts, bind_the_context_named_to_the_project,
-            bind_the_tasks_of_a_project_to_a_context, context_audit_events, contexts_with_notes,
+            backfill_task_contexts, bind_all_tasks_to_a_context, bind_tasks_to_a_context,
+            bind_the_context_named_to_the_project, context_audit_events, contexts_with_notes,
             create_context, task_audit_events_count, task_bindings, tombstone_context,
-            unbind_all_tasks, update_a_task_without_context,
+            update_a_task_without_context,
         },
         task::{
             sync_tasks,
@@ -313,14 +315,22 @@ async fn i_remember_my_contexts(world: &mut ApiWorld) {
 }
 
 #[then(expr = "every task names its Todoist project, {string} or {string}")]
-fn every_task_names_its_project(world: &mut ApiWorld, first: String, second: String) {
+async fn every_task_names_its_project(world: &mut ApiWorld, first: String, second: String) {
     assert!(!world.todoist_tasks.results.is_empty());
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    let names: HashMap<Uuid, String> = contexts_with_notes(app, user_id)
+        .await
+        .into_iter()
+        .map(|(context, _)| (context.id.0, context.name))
+        .collect();
     for creation in &world.todoist_tasks.results {
+        let project = &names[&creation.task.context_id.0];
         assert!(
-            [first.as_str(), second.as_str()].contains(&creation.task.project.as_str()),
+            [first.as_str(), second.as_str()].contains(&project.as_str()),
             "the task {:?} is in the project {:?}",
             creation.task.title,
-            creation.task.project
+            project
         );
     }
 }
@@ -442,11 +452,12 @@ async fn i_remember_my_tasks(world: &mut ApiWorld) {
     assert!(!world.todoist_contexts.remembered_tasks.is_empty());
 }
 
-#[when("my tasks lose their context")]
-async fn my_tasks_lose_their_context(world: &mut ApiWorld) {
+#[when(expr = "my tasks are all bound to the context {string}")]
+async fn my_tasks_are_all_bound_to_a_context(world: &mut ApiWorld, name: String) {
+    let context = context_named(world, &name).await;
     let user_id = world.user().id;
     let app = world.app.get().await;
-    unbind_all_tasks(app, user_id).await;
+    bind_all_tasks_to_a_context(app, user_id, context.id).await;
 }
 
 #[when(expr = "the context {string} is bound to the Todoist project {string} instead")]
@@ -462,14 +473,16 @@ async fn the_context_is_bound_to_another_project(
 
 #[when(expr = "my tasks of the project {string} are bound to the context {string}")]
 async fn my_tasks_are_bound_to_a_context(world: &mut ApiWorld, project: String, name: String) {
-    let user_id = world.user().id;
+    let context = context_named(world, &name).await;
+    let task_ids: Vec<Uuid> = world
+        .todoist_contexts
+        .remembered_tasks
+        .iter()
+        .filter(|(_, task_project, _)| *task_project == project)
+        .map(|(id, _, _)| *id)
+        .collect();
     let app = world.app.get().await;
-    let (context, _) = contexts_with_notes(app, user_id)
-        .await
-        .into_iter()
-        .find(|(context, _)| context.name == name)
-        .unwrap_or_else(|| panic!("No context named {name:?}"));
-    bind_the_tasks_of_a_project_to_a_context(app, user_id, &project, context.id).await;
+    bind_tasks_to_a_context(app, &task_ids, context.id).await;
 }
 
 #[when("the contexts of my Todoist tasks are backfilled")]
@@ -519,7 +532,7 @@ async fn every_task_is_bound_to_the_context_of_its_project(world: &mut ApiWorld)
                     .is_some_and(|binding| binding.source_id.0 == project_id)
             })
             .unwrap_or_else(|| panic!("No context for the project {project_id}"));
-        assert_eq!(*context_id, Some(context.id.0), "task of {project}");
+        assert_eq!(*context_id, context.id.0, "task of {project}");
     }
     assert!(tasks.iter().any(|(_, project, _)| project == "Inbox"));
     assert!(tasks.iter().any(|(_, project, _)| project == "Project2"));
@@ -530,8 +543,8 @@ async fn my_tasks_are_bound_as_remembered(world: &mut ApiWorld) {
     let user_id = world.user().id;
     let app = world.app.get().await;
     assert_eq!(
-        task_bindings(app, user_id).await,
-        world.todoist_contexts.remembered_tasks
+        binding_ids(task_bindings(app, user_id).await),
+        binding_ids(world.todoist_contexts.remembered_tasks.clone())
     );
     assert_eq!(
         task_audit_events_count(app).await,
@@ -586,27 +599,38 @@ fn the_backfill_bound_the_tasks_again(world: &mut ApiWorld, project: String) {
 }
 
 #[then(
-    expr = "my tasks of {string} are bound to the context {string}, and my tasks of {string} to none"
+    expr = "my tasks of {string} are bound to the context {string}, and my tasks of {string} to the context {string}"
 )]
-async fn my_tasks_are_bound_to_the_context_and_the_others_to_none(
+async fn my_tasks_are_bound_to_the_contexts(
     world: &mut ApiWorld,
     project: String,
     name: String,
-    unbound_project: String,
+    other_project: String,
+    other_name: String,
 ) {
     let user_id = world.user().id;
     let app = world.app.get().await;
-    let (context, _) = contexts_with_notes(app, user_id)
-        .await
-        .into_iter()
-        .find(|(context, _)| context.name == name)
-        .unwrap_or_else(|| panic!("No context named {name:?}"));
-    for (_, task_project, context_id) in task_bindings(app, user_id).await {
-        if task_project == project {
-            assert_eq!(context_id, Some(context.id.0), "task of {task_project}");
-        } else if task_project == unbound_project {
-            assert_eq!(context_id, None, "task of {task_project}");
-        }
+    let contexts = contexts_with_notes(app, user_id).await;
+    let context_of = |name: &str| {
+        contexts
+            .iter()
+            .find(|(context, _)| context.name == name)
+            .unwrap_or_else(|| panic!("No context named {name:?}"))
+            .0
+            .id
+            .0
+    };
+    let bindings = task_bindings(app, user_id).await;
+    for (task_id, task_project, _) in &world.todoist_contexts.remembered_tasks {
+        let expected = if *task_project == project {
+            context_of(&name)
+        } else if *task_project == other_project {
+            context_of(&other_name)
+        } else {
+            continue;
+        };
+        let (_, _, context_id) = bindings.iter().find(|(id, _, _)| id == task_id).unwrap();
+        assert_eq!(*context_id, expected, "task of {task_project}");
     }
 }
 
@@ -616,9 +640,16 @@ async fn the_update_was_stored_and_bindings_kept(world: &mut ApiWorld) {
     let user_id = world.user().id;
     let app = world.app.get().await;
     assert_eq!(
-        task_bindings(app, user_id).await,
-        world.todoist_contexts.remembered_tasks
+        binding_ids(task_bindings(app, user_id).await),
+        binding_ids(world.todoist_contexts.remembered_tasks.clone())
     );
+}
+
+fn binding_ids(tasks: Vec<(Uuid, String, Uuid)>) -> Vec<(Uuid, Uuid)> {
+    tasks
+        .into_iter()
+        .map(|(id, _, context_id)| (id, context_id))
+        .collect()
 }
 
 pub(super) async fn context_named(world: &mut ApiWorld, name: &str) -> Context {
@@ -685,4 +716,16 @@ async fn the_context_is_as_remembered(world: &mut ApiWorld, name: String) {
         .map(|(context, _)| context.clone())
         .unwrap_or_else(|| panic!("No remembered context named {name:?}"));
     assert_eq!(context_named(world, &name).await, remembered);
+}
+
+#[then(expr = "every task of mine is bound to the context {string}")]
+async fn every_task_is_bound_to_the_context(world: &mut ApiWorld, name: String) {
+    let context = context_named(world, &name).await;
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    let tasks = task_bindings(app, user_id).await;
+    assert!(!tasks.is_empty());
+    for (_, _, context_id) in tasks {
+        assert_eq!(context_id, context.id.0);
+    }
 }

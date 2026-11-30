@@ -18,10 +18,10 @@ use universal_inbox::{
     },
     notification::{NotificationId, NotificationWithTask},
     task::{
-        DueDate, ProjectReference, ProjectSummary, TASK_TITLE_MAX_LENGTH, Task, TaskCreation,
-        TaskId, TaskPlanning, TaskPriority, TaskSourceKind,
+        DueDate, ProjectReference, TASK_TITLE_MAX_LENGTH, Task, TaskCreation, TaskId, TaskPlanning,
+        TaskPriority, TaskSourceKind,
     },
-    third_party::item::{ThirdPartyItemData, ThirdPartyItemSource, ThirdPartyItemSourceKind},
+    third_party::item::{ThirdPartyItemSource, ThirdPartyItemSourceKind},
 };
 use url::Url;
 
@@ -89,7 +89,9 @@ pub fn TaskPlanningModal(
                 task_title.write().clone_from(&task.title);
                 // The task's own task manager, so a TickTick task gets the TickTick picker
                 *selected_task_provider_kind.write() = task_manager_kind(&task);
-                let current = task_project_reference(&task);
+                let current = Some(ProjectReference::Context {
+                    context_id: task.context_id,
+                });
                 *project.write() = current.clone();
                 *initial_project.write() = current;
                 *bound_context.write() = task.context.clone();
@@ -479,25 +481,6 @@ fn task_manager_kind(task: &Task) -> Option<IntegrationProviderKind> {
     }
 }
 
-/// The project a task is in, by id: its context, else its TickTick project (TickTick projects
-/// are not mirrored as contexts yet, the name is the one TickTick gave at the last sync)
-fn task_project_reference(task: &Task) -> Option<ProjectReference> {
-    if let Some(context_id) = task.context_id {
-        return Some(ProjectReference::Context { context_id });
-    }
-    let ticktick_item = [Some(&task.source_item), task.sink_item.as_ref()]
-        .into_iter()
-        .flatten()
-        .find_map(|item| match &item.data {
-            ThirdPartyItemData::TickTickItem(ticktick_item) => Some(ticktick_item),
-            _ => None,
-        })?;
-    Some(ProjectReference::Project(ProjectSummary {
-        source_id: ticktick_item.project_id.clone().into(),
-        name: task.project.clone(),
-    }))
-}
-
 fn parse_due_at(due_at_str: &str) -> Option<Option<DueDate>> {
     if due_at_str.is_empty() {
         Some(None)
@@ -577,7 +560,10 @@ fn build_creation(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use universal_inbox::{context::ContextId, task::TaskDestination};
+    use universal_inbox::{
+        context::ContextId,
+        task::{ProjectSummary, TaskDestination},
+    };
     use uuid::Uuid;
     use wasm_bindgen_test::*;
 

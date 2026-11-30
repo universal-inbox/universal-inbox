@@ -56,6 +56,7 @@ use universal_inbox::{
         item::{ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemFromSource},
     },
     user::{Password, User, UserId},
+    utils::default_value::DefaultValue,
 };
 
 use crate::observability::RecordSpanError;
@@ -1354,6 +1355,11 @@ async fn generate_todoist_notifications(
     .await?;
 
     let todoist_service = task_service.read().await.todoist_service.clone();
+    let context = task_service
+        .read()
+        .await
+        .create_context(executor, user_id, "Inbox", None)
+        .await?;
 
     for fixture_name in ["todoist_item.json", "todoist_item_review.json"] {
         let todoist_item: TodoistItem = load_seed_fixture(fixture_name, user_email)?;
@@ -1370,9 +1376,9 @@ async fn generate_todoist_notifications(
         .await?;
 
         let third_party_item = notification.source_item;
-        let task_request = TodoistService::build_task_with_project_name(
+        let task_request = TodoistService::build_task(
             &todoist_item,
-            "Inbox".to_string(),
+            DefaultValue::new(context.id, Some(context.id)),
             &third_party_item,
             user_id,
         )
@@ -1446,9 +1452,14 @@ async fn generate_ticktick_notifications(
     .await?;
 
     let third_party_item = notification.source_item;
-    let task_request = TickTickService::build_task_with_project_name(
+    let context = task_service
+        .read()
+        .await
+        .create_context(executor, user_id, "Inbox", None)
+        .await?;
+    let task_request = TickTickService::build_task(
         &ticktick_item,
-        "Inbox".to_string(),
+        DefaultValue::new(context.id, Some(context.id)),
         &third_party_item,
         user_id,
     )

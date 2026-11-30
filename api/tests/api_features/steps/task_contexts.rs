@@ -91,7 +91,7 @@ async fn assert_the_task_is_in(
     let task = task_of_the_item(world, source_id).await;
     let context = task.context.clone().expect("The task has no context");
     assert_eq!(context.name, name);
-    assert_eq!(task.context_id, Some(context.id));
+    assert_eq!(task.context_id, context.id);
     assert_eq!(context.is_inbox, is_inbox);
     let inbox = my_todoist_inbox(world).await;
     assert_eq!(task.is_in_inbox(inbox), is_inbox);
@@ -131,7 +131,7 @@ async fn the_task_is_in_a_context_with_a_path(
 async fn every_task_is_still_bound(world: &mut ApiWorld) {
     let user_id = world.user().id;
     let app = world.app.get().await;
-    let bindings = |tasks: Vec<(Uuid, String, Option<Uuid>)>| {
+    let bindings = |tasks: Vec<(Uuid, String, Uuid)>| {
         tasks
             .into_iter()
             .map(|(id, _, context_id)| (id, context_id))
@@ -577,7 +577,7 @@ async fn the_linear_task_is_bound(world: &mut ApiWorld, source_id: String) {
                 .is_some_and(|binding| binding.source_id.0 == source_id)
         })
         .unwrap();
-    assert_eq!(read_task(world, task_id).await.context_id, Some(context.id));
+    assert_eq!(read_task(world, task_id).await.context_id, context.id);
 }
 
 #[when("I remember the task of that Linear issue")]

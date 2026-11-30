@@ -421,7 +421,8 @@ fn the_task_creation_event_records_its_parameters(
     assert_eq!(creation.actor, web_user());
     let params = creation.params.as_ref().unwrap();
     assert_eq!(params["title"], json!(todoist_item().content));
-    assert_eq!(params["project"], json!(project));
+    assert_eq!(params["context_name"], json!(project));
+    assert!(params.get("project").is_none());
     assert_eq!(params["kind"], json!(kind));
     assert_eq!(params["body_present"], json!(true));
 }

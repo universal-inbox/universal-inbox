@@ -5,7 +5,9 @@ use pretty_assertions::{assert_eq, assert_ne};
 use tokio::time::{Duration, sleep};
 use wiremock::{Mock, ResponseTemplate, matchers::method, matchers::path};
 
+use universal_inbox::context::Context;
 use universal_inbox::task::{ProjectReference, TaskProject};
+use universal_inbox::user::UserId;
 use universal_inbox::{
     HasHtmlUrl,
     integration_connection::{
@@ -40,6 +42,8 @@ use universal_inbox_api::{
 use crate::{
     common::settings,
     helpers::{
+        TestedApp,
+        context::{context_names, mirror_project_context},
         integration_connection::{create_and_mock_integration_connection, linear_oauth_credential},
         notification::linear::{mock_linear_assigned_issues_query, sync_linear_tasks_response},
         task::{
@@ -140,6 +144,26 @@ fn title_with_link(issue: &LinearIssue) -> String {
     format!("[{}]({})", issue.title, issue.get_html_url())
 }
 
+/// The context of the project and the inbox of its task manager, as a sync of the projects mirrors
+/// them
+async fn mirror_the_project(app: &TestedApp, user_id: UserId, project: &Project) -> Box<Context> {
+    let (provider, inbox_source_id) = if project.source_id.starts_with("tt_") {
+        (IntegrationProviderKind::TickTick, "inbox")
+    } else {
+        (IntegrationProviderKind::Todoist, "1111")
+    };
+    mirror_project_context(app, user_id, provider, "Inbox", inbox_source_id, true).await;
+    mirror_project_context(
+        app,
+        user_id,
+        provider,
+        project.name,
+        project.source_id,
+        project.source_id == inbox_source_id,
+    )
+    .await
+}
+
 async fn connect_linear(
     world: &mut ApiWorld,
     project: Project,
@@ -167,6 +191,7 @@ async fn connect_linear(
         None,
     )
     .await;
+    mirror_the_project(app, user_id, &project).await;
     world.integrations.linear_connection = Some(connection);
     world.integrations.linear_project = Some(project.summary());
     world.linear_tasks.due = due.0.clone();
@@ -249,6 +274,7 @@ async fn i_have_an_unmirrored_task(world: &mut ApiWorld, project: Project) {
     let linear_id = world.integrations.linear_connection.as_ref().unwrap().id;
     let issue = the_issue();
     let app = world.app.get().await;
+    let context = mirror_the_project(app, user_id, &project).await;
     let mut transaction = app.repository.begin().await.unwrap();
     let source_item = app
         .repository
@@ -276,8 +302,7 @@ async fn i_have_an_unmirrored_task(world: &mut ApiWorld, project: Project) {
             Some(TaskCreationConfig {
                 target_project: Some(ProjectReference::Project(project.summary())),
                 project: Some(TaskProject {
-                    context_id: None,
-                    project_name: project.name.to_string(),
+                    context_id: context.id,
                 }),
                 due_at: Some(PresetDueDate::Today.into()),
                 priority: TaskPriority::default(),
@@ -582,10 +607,12 @@ fn the_task_comes_from_the_issue(world: &mut ApiWorld) {
 }
 
 #[then(expr = "that task is active, in the project {project}, due {due}")]
-fn the_task_is_active_in(world: &mut ApiWorld, project: Project, due: Due) {
-    let task = synced_task(world);
+async fn the_task_is_active_in(world: &mut ApiWorld, project: Project, due: Due) {
+    let task = synced_task(world).clone();
+    let user_id = world.user().id;
+    let context_names = context_names(world.app.get().await, user_id).await;
     assert_eq!(task.status, TaskStatus::Active);
-    assert_eq!(task.project, project.name.to_string());
+    assert_eq!(context_names[&task.context_id.0], project.name);
     assert_eq!(task.due_at, due.0.map(Into::into));
 }
 
@@ -640,7 +667,7 @@ async fn the_task_kept_its_project_and_due_date(world: &mut ApiWorld) {
     let app = world.app.get().await;
     let task = get_task(&client, &app.api_address, known.id).await.unwrap();
     assert_eq!(task.due_at, known.due_at);
-    assert_eq!(task.project, known.project);
+    assert_eq!(task.context_id, known.context_id);
 }
 
 #[then("that task kept its title")]
