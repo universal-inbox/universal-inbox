@@ -8,6 +8,7 @@ Feature: Syncing TickTick tasks
 
   Scenario: A sync adds the new tasks and updates the known one
     Given I am connected to TickTick, syncing its tasks
+    And my TickTick inbox is mirrored as a context
     And I already have the task "old task 1" of the second TickTick task, in my Inbox
     And TickTick reports its tasks, with nothing in its inbox data
     When I sync my TickTick tasks

@@ -30,6 +30,7 @@ use crate::{
             },
         },
     },
+    steps::todoist_project_contexts::context_named,
     world::ApiWorld,
 };
 
@@ -406,11 +407,12 @@ fn task_events(world: &ApiWorld) -> Page<AuditEvent> {
 #[then(
     expr = "the task creation event is by me through the web and records the title, the project {string}, the kind {string} and that a body is present"
 )]
-fn the_task_creation_event_records_its_parameters(
+async fn the_task_creation_event_records_its_parameters(
     world: &mut ApiWorld,
     project: String,
     kind: String,
 ) {
+    let context = context_named(world, &project).await;
     let events = task_events(world);
     let creation = events
         .content
@@ -421,7 +423,9 @@ fn the_task_creation_event_records_its_parameters(
     assert_eq!(creation.actor, web_user());
     let params = creation.params.as_ref().unwrap();
     assert_eq!(params["title"], json!(todoist_item().content));
-    assert_eq!(params["project"], json!(project));
+    assert_eq!(params["context_id"], json!(context.id));
+    assert_eq!(params["context_name"], json!(project));
+    assert!(params.get("project").is_none());
     assert_eq!(params["kind"], json!(kind));
     assert_eq!(params["body_present"], json!(true));
 }
