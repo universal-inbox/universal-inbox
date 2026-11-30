@@ -23,6 +23,7 @@ use wiremock::{
 };
 
 use universal_inbox::{
+    context::ContextId,
     integration_connection::{
         integrations::ticktick::TickTickContext,
         provider::{
@@ -59,7 +60,7 @@ use crate::{
         task::{ThirdPartyTaskService, ThirdPartyTaskSourceService},
         third_party::ThirdPartyItemSourceService,
     },
-    repository::{Repository, context::ContextRepository, task::TaskRepository},
+    repository::{Repository, task::TaskRepository},
     universal_inbox::{
         UniversalInboxError, integration_connection::service::IntegrationConnectionService,
         task::destination,
@@ -596,9 +597,9 @@ impl TickTickService {
         self.get_task(project_id, source_id, &access_token).await
     }
 
-    pub async fn build_task_with_project_name(
+    pub async fn build_task(
         source: &TickTickItem,
-        project_name: String,
+        context_id: DefaultValue<ContextId>,
         source_third_party_item: &ThirdPartyItem,
         user_id: UserId,
     ) -> Box<CreateOrUpdateTaskRequest> {
@@ -617,8 +618,7 @@ impl TickTickService {
             priority: source.priority.into(),
             due_at: DefaultValue::new(None, Some(source.get_due_date())),
             tags: source.tag_names(),
-            project: DefaultValue::new(TICKTICK_INBOX_PROJECT.to_string(), Some(project_name)),
-            context_id: DefaultValue::new(None, None),
+            context_id,
             is_recurring: source.is_recurring(),
             created_at: source
                 .created_time
@@ -717,47 +717,15 @@ impl ThirdPartyTaskService<TickTickItem> for TickTickService {
         _task_creation_config: Option<TaskCreationConfig>,
         user_id: UserId,
     ) -> Result<Box<CreateOrUpdateTaskRequest>, UniversalInboxError> {
-        let (access_token, _) = self
-            .integration_connection_service
-            .read()
-            .await
-            .find_access_token(executor, IntegrationProviderKind::TickTick, user_id)
-            .await?
-            .ok_or_else(|| anyhow!("Cannot build a TickTick task without an access token"))?;
-        let projects = self.fetch_all_projects(user_id, &access_token).await?;
-        // Inbox tasks have projectId `inbox{userTickTickId}` and are not
-        // included in the /project list: display them as "Inbox". The inbox is
-        // told by that id (`Task::is_in_inbox`), never by this display name.
-        let project_name = if is_ticktick_inbox_project_id(&source.project_id) {
-            TICKTICK_INBOX_PROJECT.to_string()
-        } else {
-            projects
-                .iter()
-                .find(|project| project.id == source.project_id)
-                .map(|project| project.name.clone())
-                .unwrap_or_else(|| "No project".to_string())
-        };
-
-        let mut task_request = TickTickService::build_task_with_project_name(
-            source,
-            project_name,
-            source_third_party_item,
+        let context_id = destination::task_context(
+            &self.repository,
+            executor,
             user_id,
+            IntegrationProviderKind::TickTick,
+            &TickTickList::of_project_id(&source.project_id).source_id(),
         )
-        .await;
-        // Bound by id, never by name: TickTick owns the binding, so a move in TickTick rebinds
-        // the task; no context yet leaves the binding as it is, the next sync's backfill binds it
-        let context_id = self
-            .repository
-            .get_mirrored_context_id(
-                executor,
-                user_id,
-                IntegrationProviderKind::TickTick,
-                &TickTickList::of_project_id(&source.project_id).source_id(),
-            )
-            .await?;
-        task_request.context_id = DefaultValue::new(context_id, context_id.map(Some));
-        Ok(task_request)
+        .await?;
+        Ok(TickTickService::build_task(source, context_id, source_third_party_item, user_id).await)
     }
 
     #[allow(clippy::blocks_in_conditions)]

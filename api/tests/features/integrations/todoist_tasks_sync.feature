@@ -47,7 +47,8 @@ Feature: Syncing Todoist tasks
       And my Todoist connection kept its configuration and recorded the sync token of that sync
 
     Scenario: An empty item attached to no project becomes a deleted task
-      Given Todoist reports a single deleted item with no content, attached to no project
+      Given Todoist can list my projects
+      And Todoist reports a single deleted item with no content, attached to no project
       When I sync the tasks of my Todoist connection
       Then that task is a deleted task with no content, attached to no project
 

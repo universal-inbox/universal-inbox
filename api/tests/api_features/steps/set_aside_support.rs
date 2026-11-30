@@ -56,6 +56,7 @@ use crate::{
     common::settings,
     helpers::{
         TestedApp,
+        context::create_context,
         integration_connection::{
             OAuthCredentialFixture, create_and_mock_integration_connection,
             create_ticktick_integration_connection, github_oauth_credential,
@@ -198,6 +199,7 @@ pub async fn triage_notification(
     notification: &Notification,
     todoist_item: &TodoistItem,
 ) -> Notification {
+    let context = create_context(scene.app, notification.user_id, "Inbox", None, None).await;
     let mut transaction = scene.app.repository.begin().await.unwrap();
 
     let read_notification = scene
@@ -255,8 +257,7 @@ pub async fn triage_notification(
                 priority: TaskPriority::P4,
                 due_at: DefaultValue::new(None, None),
                 tags: vec![],
-                project: DefaultValue::new("Inbox".to_string(), None),
-                context_id: DefaultValue::new(None, None),
+                context_id: DefaultValue::new(context.id, None),
                 is_recurring: false,
                 created_at: Utc::now().with_nanosecond(0).unwrap(),
                 updated_at: Utc::now().with_nanosecond(0).unwrap(),
