@@ -19,7 +19,7 @@ test = false
 actix-cors = "0.7.0"
 actix-files = "0.7"
 actix-http = "3.0.0"
-actix-session = { version = "0.11.0", features = ["cookie-session"] }
+actix-session = { version = "0.12.0", features = ["cookie-session"] }
 # Default features minus `http2`: the app only serves HTTP/1.1 (TLS and HTTP/2
 # terminate at the edge proxy), and `http2` pulls an h2 0.3 that no longer
 # receives fixes.

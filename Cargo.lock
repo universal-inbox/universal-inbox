@@ -160,16 +160,15 @@ dependencies = [
 
 [[package]]
 name = "actix-session"
-version = "0.11.0"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "400c27fd4cdbe0082b7bbd29ac44a3070cbda1b2114138dc106ba39fe2f90dff"
+checksum = "a90513d33f07fa3c2d8394d3ad9cc3aade99584dde765b794547f0758be91835"
 dependencies = [
  "actix-service",
- "actix-utils",
  "actix-web",
  "anyhow",
  "derive_more",
- "rand 0.9.5",
+ "rand 0.10.3",
  "serde",
  "serde_json",
  "tracing",
