@@ -49,6 +49,7 @@ in
       brotli
       cargo-binstall
       cargo-deny
+      cargo-vet
       cargo-nextest
       cargo-machete
       cargo-audit

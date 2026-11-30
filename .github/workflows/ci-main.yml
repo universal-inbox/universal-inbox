@@ -74,6 +74,18 @@ jobs:
       - name: Check formatting
         run: just check-unused-dependencies
 
+  vet:
+    needs: base
+    name: Vet Rust dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup devenv
+        uses: ./.github/actions/setup-devenv
+      - name: Run cargo vet
+        run: just check-vet
+
   build:
     needs: base
     name: Build

@@ -59,6 +59,9 @@ lint-dockerfile:
 check-deny:
     cargo deny --workspace check advisories sources bans licenses
 
+check-vet:
+    cargo vet --locked
+
 @check-commit:
     env SKIP= prek run -a
 
