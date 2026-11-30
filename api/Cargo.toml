@@ -19,7 +19,7 @@ test = false
 actix-cors = "0.7.0"
 actix-files = "0.7"
 actix-http = "3.0.0"
-actix-session = { version = "0.11.0", features = ["cookie-session"] }
+actix-session = { version = "0.12.0", features = ["cookie-session"] }
 # Default features minus `http2`: the app only serves HTTP/1.1 (TLS and HTTP/2
 # terminate at the edge proxy), and `http2` pulls an h2 0.3 that no longer
 # receives fixes.
@@ -80,7 +80,7 @@ humantime = "2.3"
 hyper-rustls = { version = "0.27.0", features = ["rustls-native-certs", "http2"] } # synced with slack-morphism
 ical = "0.11.0"
 itertools = { workspace = true }
-jsonwebtoken = { version = "11", features = ["aws_lc_rs"] }
+jsonwebtoken = { version = "12", features = ["aws_lc_rs"] }
 lettre = { version = "0.11.0", default-features = false, features = [
   "tokio1",
   "tokio1-rustls-tls",
@@ -218,7 +218,7 @@ screenshots = ["dep:playwright-rs"]
 [dev-dependencies]
 cucumber = "0.23.0"
 libtest-mimic = "0.8.2"
-lzma-rust2 = "0.21"
+lzma-rust2 = "0.26"
 opentelemetry_sdk = { version = "0.32", features = ["testing"] }
 playwright-rs = "0.20.1"
 pretty_assertions = { workspace = true }

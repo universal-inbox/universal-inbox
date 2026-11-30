@@ -27,7 +27,7 @@ clap = { workspace = true }
 email_address = { workspace = true }
 emojis = { workspace = true }
 enum_derive = { workspace = true }
-html-escape = "0.2"
+html-escape = "0.3"
 git-url-parse = { version = "0.6.0", features = ["serde"] }
 macro-attr = { workspace = true }
 notionrs_types = { workspace = true }
