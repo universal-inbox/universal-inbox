@@ -40,7 +40,7 @@ async fn count_rows(app: &TestedApp, table: &str, column: &str, id: Uuid) -> i64
     .unwrap()
 }
 
-async fn rows_owned_by(app: &TestedApp, user_id: UserId) -> HashMap<String, i64> {
+pub(super) async fn rows_owned_by(app: &TestedApp, user_id: UserId) -> HashMap<String, i64> {
     let mut counts = HashMap::new();
     for (table, column) in user_foreign_keys(app).await {
         let count = count_rows(app, &table, &column, user_id.0).await;

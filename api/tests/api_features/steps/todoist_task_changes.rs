@@ -33,7 +33,7 @@ use universal_inbox_api::integrations::todoist::{
 use crate::{
     common::settings,
     helpers::{
-        context::contexts_with_notes,
+        context::{context_names, contexts_with_notes},
         integration_connection::{
             create_and_mock_integration_connection, todoist_oauth_credential,
         },
@@ -702,8 +702,8 @@ async fn the_patched_task_is_planned(
         .clone()
         .expect("No new project");
     let context = context_of_the_project(world, &project_id).await;
-    assert_eq!(task.project, project);
-    assert_eq!(task.context_id, Some(context.id));
+    assert_eq!(context.name, project);
+    assert_eq!(task.context_id, context.id);
     assert_eq!(task.due_at, Some(DueDate::Date(due.parse().unwrap())));
     assert_eq!(task.priority, TaskPriority::from(priority.0));
     assert_the_task_is_stored(world, *task).await;
@@ -721,9 +721,11 @@ async fn that_task_was_in(world: &mut ApiWorld, project: String, due: String) {
         .unwrap()
         .1
         .task
-        .as_ref()
+        .clone()
         .unwrap();
-    assert_eq!(task.project, project);
+    let user_id = world.user().id;
+    let context_names = context_names(world.app.get().await, user_id).await;
+    assert_eq!(context_names[&task.context_id.0], project);
     assert_eq!(task.due_at, Some(DueDate::Date(due.parse().unwrap())));
     assert_eq!(task.priority, TaskPriority::P4);
 }
@@ -754,8 +756,7 @@ async fn the_created_task(world: &mut ApiWorld) {
     let task = created.task.as_ref().expect("The notification has no task");
     assert_eq!(created.status, NotificationStatus::Deleted);
     assert!(Utc::now() - created.last_read_at.unwrap() < chrono::Duration::minutes(1));
-    assert_eq!(task.project, "Project2");
-    assert_eq!(task.context_id, Some(context.id));
+    assert_eq!(task.context_id, context.id);
     assert_eq!(task.source_item.source_id, todoist_item().id);
 }
 

@@ -218,7 +218,7 @@ fn known_task(world: &ApiWorld, source_id: &str) -> TaskId {
 async fn the_task_is_in_the_context(world: &mut ApiWorld, source_id: String, name: String) {
     let context = context_named(world, &name).await;
     let task = read_task(world, known_task(world, &source_id)).await;
-    assert_eq!(task.context_id, Some(context.id));
+    assert_eq!(task.context_id, context.id);
 }
 
 #[derive(Clone, Copy)]
@@ -598,7 +598,7 @@ async fn i_create_a_task_under_a_task(world: &mut ApiWorld, parent_source_id: St
 async fn the_created_task_is_in_the_context(world: &mut ApiWorld, name: String) {
     let context = context_named(world, &name).await;
     let task = world.ticktick_contexts.created_task.clone().unwrap();
-    assert_eq!(task.context_id, Some(context.id));
+    assert_eq!(task.context_id, context.id);
 }
 
 #[then(

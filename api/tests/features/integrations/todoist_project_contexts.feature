@@ -98,6 +98,14 @@ Feature: Mirroring Todoist projects as contexts
       When I sync the tasks of my Todoist connection
       Then every task of mine is bound to the context of its Todoist project, by project id
 
+    Scenario: A task whose project is not mirrored yet is bound to the inbox
+      Given Todoist can list these projects:
+        | id   | name  | state  | parent | inbox |
+        | 1111 | Inbox | active |        | yes   |
+      And Todoist reports its items
+      When I sync the tasks of my Todoist connection
+      Then every task of mine is bound to the context "Inbox"
+
     Scenario: A project rename keeps the bound tasks, and a rerun of the backfill changes nothing
       Given Todoist can list my projects
       And Todoist reports its items
@@ -118,14 +126,14 @@ Feature: Mirroring Todoist projects as contexts
       And Todoist reports its items
       When I sync the tasks of my Todoist connection
       And I remember my tasks, with their contexts
-      And my tasks lose their context
+      And my tasks are all bound to the context "Project2"
       And the context "Project2" is bound to the Todoist project "5555" instead
       And the contexts of my Todoist tasks are backfilled
       Then the backfill bound the tasks of "Inbox", left the tasks of "Project2" unmatched, and found none unreadable
-      And my tasks of "Inbox" are bound to the context "Inbox", and my tasks of "Project2" to none
+      And my tasks of "Inbox" are bound to the context "Inbox", and my tasks of "Project2" to the context "Project2"
       When the contexts of my Todoist tasks are backfilled again
       Then the backfill bound no task, and still left the tasks of "Project2" unmatched
-      And my tasks of "Inbox" are bound to the context "Inbox", and my tasks of "Project2" to none
+      And my tasks of "Inbox" are bound to the context "Inbox", and my tasks of "Project2" to the context "Project2"
 
     Scenario: The backfill corrects a stale binding, and a rerun changes nothing
       Given Todoist can list my projects

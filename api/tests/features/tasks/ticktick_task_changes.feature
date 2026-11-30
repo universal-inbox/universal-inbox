@@ -6,6 +6,7 @@ Feature: Changing TickTick tasks
   Background:
     Given I am signed in
     And I am connected to TickTick, syncing its tasks
+    And my TickTick inbox is mirrored as a context
 
   Rule: A change to a task reaches TickTick
 
@@ -36,6 +37,7 @@ Feature: Changing TickTick tasks
 
     Background:
       Given I am connected to GitHub
+      And the TickTick list "Project2" of the id "tt_proj_2222" is mirrored as a context
       And I have a GitHub notification
       And GitHub accepts to mark that notification as done
 
@@ -92,6 +94,8 @@ Feature: Changing TickTick tasks
 
     Scenario: A move between two projects that share a name reaches TickTick
       Given TickTick lists two projects named "Errands", "tt_proj_from" and "tt_proj_to"
+      And the TickTick list "Errands" of the id "tt_proj_from" is mirrored as a context
+      And the TickTick list "Errands" of the id "tt_proj_to" is mirrored as a context
       And I have a TickTick task in the project "tt_proj_from"
       And TickTick moves that task to the project "tt_proj_to", once
       When I move that TickTick task to the project "tt_proj_to"
