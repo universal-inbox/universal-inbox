@@ -7,10 +7,10 @@ use uuid::Uuid;
 use universal_inbox::{
     integration_connection::{
         config::IntegrationConnectionConfig, integrations::ticktick::TickTickConfig,
+        provider::IntegrationProviderKind,
     },
     task::{
-        ProjectSummary, TASK_BODY_MAX_LENGTH, TASK_PROJECT_NAME_MAX_LENGTH, TASK_TITLE_MAX_LENGTH,
-        TaskStatus, service::TaskPatch,
+        ProjectSummary, TASK_BODY_MAX_LENGTH, TASK_TITLE_MAX_LENGTH, TaskStatus, service::TaskPatch,
     },
     third_party::{
         integrations::{ticktick::TickTickItem, todoist::TodoistItem},
@@ -27,7 +27,7 @@ use crate::{
         },
         rest::{get_resource_response, patch_resource_response},
         task::{
-            list_tasks, search_projects, search_tasks,
+            list_tasks, search_projects, search_projects_response, search_tasks,
             ticktick::{
                 mock_ticktick_list_projects_service, ticktick_item, ticktick_projects_response,
             },
@@ -171,7 +171,7 @@ async fn i_have_a_ticktick_task(world: &mut ApiWorld, name: String, title: Strin
         app,
         ThirdPartyItemData::TickTickItem(Box::new(TickTickItem {
             title,
-            project_id: "tt_proj_1111".to_string(),
+            project_id: "inbox1111".to_string(),
             ..*ticktick_item()
         })),
         user_id,
@@ -354,10 +354,6 @@ async fn i_send_an_invalid_patch(world: &mut ApiWorld, field: String, problem: S
             body: Some("a".repeat(TASK_BODY_MAX_LENGTH as usize + 1)),
             ..Default::default()
         },
-        ("project-name", "too-long") => TaskPatch {
-            project_name: Some("a".repeat(TASK_PROJECT_NAME_MAX_LENGTH as usize + 1)),
-            ..Default::default()
-        },
         other => panic!("Unknown invalid patch {other:?}"),
     };
     patch(world, Uuid::new_v4(), &invalid, Sender::Me).await;
@@ -439,11 +435,36 @@ fn the_title_of_a_task_is(world: &mut ApiWorld, name: String, title: String) {
     assert_eq!(world.tasks.named(&name).title, title);
 }
 
-#[when(expr = "I search my projects for {string}")]
-async fn i_search_my_projects(world: &mut ApiWorld, query: String) {
+#[when(expr = "I search my Todoist projects for {string}")]
+async fn i_search_my_todoist_projects(world: &mut ApiWorld, query: String) {
     let client = world.client();
     let app = world.app.get().await;
-    world.tasks.projects = search_projects(&client, &app.api_address, &query, None).await;
+    let response = search_projects_response(
+        &client,
+        &app.api_address,
+        &query,
+        Some(IntegrationProviderKind::Todoist),
+    )
+    .await;
+    world.http.record(Response::read(response).await);
+}
+
+#[when(expr = "I search my TickTick projects for {string}")]
+async fn i_search_my_ticktick_projects(world: &mut ApiWorld, query: String) {
+    let client = world.client();
+    let app = world.app.get().await;
+    world.tasks.projects = search_projects(
+        &client,
+        &app.api_address,
+        &query,
+        Some(IntegrationProviderKind::TickTick),
+    )
+    .await;
+}
+
+#[then("I find no project")]
+fn i_find_no_project(world: &mut ApiWorld) {
+    assert_eq!(world.tasks.projects, vec![]);
 }
 
 #[then(expr = "I find only the project {string} with the id {string}")]
@@ -456,4 +477,15 @@ fn i_find_only_the_project(world: &mut ApiWorld, name: String, source_id: String
             name,
         }
     );
+}
+
+#[when(expr = "I send a patch with the project name {string} to a task that does not exist")]
+async fn i_send_a_patch_with_a_project_name(world: &mut ApiWorld, name: String) {
+    patch(
+        world,
+        Uuid::new_v4(),
+        &serde_json::json!({ "project_name": name }),
+        Sender::Me,
+    )
+    .await;
 }

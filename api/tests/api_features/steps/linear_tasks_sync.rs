@@ -5,6 +5,7 @@ use pretty_assertions::{assert_eq, assert_ne};
 use tokio::time::{Duration, sleep};
 use wiremock::{Mock, ResponseTemplate, matchers::method, matchers::path};
 
+use universal_inbox::task::{ProjectReference, TaskProject};
 use universal_inbox::{
     HasHtmlUrl,
     integration_connection::{
@@ -154,7 +155,7 @@ async fn connect_linear(
             sync_notifications_enabled: true,
             sync_task_config: LinearSyncTaskConfig {
                 enabled: true,
-                target_project: Some(project.summary()),
+                target_project: Some(ProjectReference::Project(project.summary())),
                 default_due_at: due.0.clone(),
                 task_manager_provider_kind: task_manager,
                 ..Default::default()
@@ -273,7 +274,11 @@ async fn i_have_an_unmirrored_task(world: &mut ApiWorld, project: Project) {
             &issue,
             &source_item,
             Some(TaskCreationConfig {
-                project_name: Some(project.name.to_string()),
+                target_project: Some(ProjectReference::Project(project.summary())),
+                project: Some(TaskProject {
+                    context_id: None,
+                    project_name: project.name.to_string(),
+                }),
                 due_at: Some(PresetDueDate::Today.into()),
                 priority: TaskPriority::default(),
                 task_manager_provider_kind: None,
@@ -308,6 +313,7 @@ async fn i_renamed_the_task(world: &mut ApiWorld, title: String) {
                 title: Some(title.clone()),
                 ..Default::default()
             },
+            None,
             user_id,
         )
         .await
@@ -515,6 +521,7 @@ async fn i_deleted_that_task(world: &mut ApiWorld) {
                 status: Some(TaskStatus::Deleted),
                 ..Default::default()
             },
+            None,
             user_id,
         )
         .await

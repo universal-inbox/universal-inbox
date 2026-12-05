@@ -7,6 +7,7 @@ use wiremock::{
     matchers::{any, body_json, header, method, path},
 };
 
+use universal_inbox::task::ProjectReference;
 use universal_inbox::{
     integration_connection::{
         IntegrationConnectionId,
@@ -64,7 +65,7 @@ fn linear_config() -> IntegrationConnectionConfig {
         sync_notifications_enabled: true,
         sync_task_config: LinearSyncTaskConfig {
             enabled: true,
-            target_project: Some(inbox()),
+            target_project: Some(ProjectReference::Project(inbox())),
             default_due_at: Some(PresetDueDate::Today),
             task_manager_provider_kind: None,
             ..Default::default()
