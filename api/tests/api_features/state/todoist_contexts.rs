@@ -16,6 +16,7 @@ pub struct TodoistContexts {
     pub remembered_task: Option<Task>,
     pub backfill: Option<TaskContextBackfill>,
     pub task_update_was_stored: bool,
+    pub created: Option<Context>,
     pub found: Vec<ContextSummary>,
     pub configs: Vec<(IntegrationConnectionId, IntegrationConnectionConfig)>,
 }
