@@ -97,7 +97,7 @@ oauth2 = "5.0.0"
 once_cell = "1.21.3"
 openidconnect = { workspace = true }
 opentelemetry = { version = "0.32", features = ["trace", "logs", "metrics"] }
-opentelemetry_sdk = { version = "0.32", features = [
+opentelemetry_sdk = { version = "0.33", features = [
   "trace",
   "logs",
   "metrics",
@@ -219,7 +219,7 @@ screenshots = ["dep:playwright-rs"]
 cucumber = "0.23.0"
 libtest-mimic = "0.8.2"
 lzma-rust2 = "0.26"
-opentelemetry_sdk = { version = "0.32", features = ["testing"] }
+opentelemetry_sdk = { version = "0.33", features = ["testing"] }
 playwright-rs = "0.20.1"
 pretty_assertions = { workspace = true }
 rrule = { workspace = true }
