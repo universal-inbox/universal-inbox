@@ -353,7 +353,7 @@ pub fn AuditEventDetails(event: AuditEvent) -> Element {
                     div { class: KV_KEY, "Task manager" }
                     div { class: KV_VALUE, "{kind}" }
                 }
-                if let Some(project) = param_text(&params, "project") {
+                if let Some(project) = param_text(&params, "context_name").or_else(|| param_text(&params, "project")) {
                     div { class: KV_KEY, "Project" }
                     div { class: KV_VALUE, "{project}" }
                 }

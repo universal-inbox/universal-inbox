@@ -51,12 +51,8 @@ pub struct Task {
     pub due_at: Option<DueDate>,
     pub tags: Vec<String>,
     pub parent_id: Option<TaskId>,
-    /// Deprecated: the project name, written for compatibility until the column is dropped.
-    /// Read only by the TickTick preview, as TickTick tasks have no context yet.
-    pub project: String,
     /// The binding of the task to its context, by id
-    #[serde(default)]
-    pub context_id: Option<ContextId>,
+    pub context_id: ContextId,
     /// The context `context_id` points to, as readers display it. Filled when the task is read
     /// from storage, never written.
     #[serde(default)]
@@ -79,7 +75,6 @@ impl PartialEq for Task {
             && self.due_at == other.due_at
             && self.tags == other.tags
             && self.parent_id == other.parent_id
-            && self.project == other.project
             && self.context_id == other.context_id
             && self.is_recurring == other.is_recurring
             && self.kind == other.kind
@@ -100,7 +95,7 @@ pub struct TaskSummary {
     pub priority: TaskPriority,
     pub due_at: Option<DueDate>,
     pub tags: Vec<String>,
-    pub context_id: Option<ContextId>,
+    pub context_id: ContextId,
     /// Display only
     pub context_name: Option<String>,
 }
@@ -123,7 +118,7 @@ pub struct TaskSummaryWithStatus {
     pub due_at: Option<DueDate>,
     pub tags: Vec<String>,
     pub parent_id: Option<TaskId>,
-    pub context_id: Option<ContextId>,
+    pub context_id: ContextId,
     /// Display only
     pub context_name: Option<String>,
     pub is_recurring: bool,
@@ -203,7 +198,7 @@ impl Task {
     ///
     /// `todoist_inbox`: the user's Todoist inbox context, if mirrored
     pub fn is_in_inbox(&self, todoist_inbox: Option<ContextId>) -> bool {
-        let in_todoist_inbox = || self.context_id.is_some() && self.context_id == todoist_inbox;
+        let in_todoist_inbox = || Some(self.context_id) == todoist_inbox;
         match self.kind {
             TaskSourceKind::Todoist => in_todoist_inbox(),
             TaskSourceKind::TickTick => is_in_ticktick_inbox(&self.source_item),
@@ -487,12 +482,10 @@ pub struct CreateOrUpdateTaskRequest {
     pub priority: TaskPriority,
     pub due_at: DefaultValue<Option<DueDate>>,
     pub tags: Vec<String>,
-    /// Deprecated, display only (see [`Task::project`])
-    pub project: DefaultValue<String>,
     /// The binding to the task's context, same ownership as `title`: the `default_value` seeds
     /// it at creation, the `value` is only set by the integration that owns the project (Todoist,
     /// once its context exists). Linear and Slack only seed it, so a sync never undoes a move.
-    pub context_id: DefaultValue<Option<ContextId>>,
+    pub context_id: DefaultValue<ContextId>,
     pub is_recurring: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -514,7 +507,6 @@ impl From<CreateOrUpdateTaskRequest> for Task {
             due_at: request.due_at.into_value(),
             tags: request.tags,
             parent_id: None,
-            project: request.project.into_value(),
             context_id: request.context_id.into_value(),
             context: None,
             is_recurring: request.is_recurring,

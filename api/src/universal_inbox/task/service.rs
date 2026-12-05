@@ -329,7 +329,6 @@ impl TaskService {
                     // Only the task manager moves a task: the move reaches the other item by id
                     destination: (new_task.context_id != old_task.context_id)
                         .then_some(new_task.context_id)
-                        .flatten()
                         .map(TaskDestination::Context),
                     due_at: (new_task.due_at != old_task.due_at).then(|| new_task.due_at.clone()),
                     priority: (new_task.priority != old_task.priority).then_some(new_task.priority),
@@ -1858,9 +1857,8 @@ impl TaskService {
         Ok(found.into_iter().map(|(_, summary)| summary).collect())
     }
 
-    /// `destination` as the task is bound to it: its context, or its TickTick project, and the
-    /// name kept in the deprecated `project` column. A destination that does not resolve is an
-    /// error, nothing is created.
+    /// `destination` as the task is bound to it: its context, which for a TickTick project must
+    /// be mirrored already. A destination that does not resolve is an error, nothing is created.
     pub async fn resolve_task_destination(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -1878,16 +1876,13 @@ impl TaskService {
                 )
                 .await?;
                 Ok(TaskProject {
-                    context_id: Some(context.id),
-                    project_name: context.name,
+                    context_id: context.id,
                 })
             }
             TaskDestination::TickTickProject(project_id) => {
-                let project = self
-                    .ticktick_service
+                self.ticktick_service
                     .resolve_project_for_user(executor, project_id, user_id)
                     .await?;
-                // Bound by id like a context destination, once the list is mirrored
                 let context_id = self
                     .repository
                     .get_mirrored_context_id(
@@ -1896,11 +1891,13 @@ impl TaskService {
                         IntegrationProviderKind::TickTick,
                         &TickTickList::of_project_id(&project_id.0).source_id(),
                     )
-                    .await?;
-                Ok(TaskProject {
-                    context_id,
-                    project_name: project.name,
-                })
+                    .await?
+                    .ok_or_else(|| {
+                        UniversalInboxError::UnresolvedTaskDestination(format!(
+                            "The TickTick project {project_id} is not synchronized yet"
+                        ))
+                    })?;
+                Ok(TaskProject { context_id })
             }
         }
     }

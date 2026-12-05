@@ -2046,7 +2046,6 @@ impl ThirdPartyTaskService<SlackReaction> for SlackService {
             due_at: DefaultValue::new(task_creation_config.due_at.clone(), None),
             tags: vec![],
             // Only seeded, like the title: a move in the task manager stays
-            project: DefaultValue::new(project.project_name, None),
             context_id: DefaultValue::new(project.context_id, None),
             is_recurring: false,
             created_at,

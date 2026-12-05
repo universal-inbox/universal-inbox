@@ -66,7 +66,11 @@ pub fn TickTickTaskPreview(
     let has_body = !body_text.trim().is_empty();
 
     let tags = item.tags.clone().unwrap_or_default();
-    let project = task().project.clone();
+    let project = task()
+        .context
+        .as_ref()
+        .map(|context| context.name.clone())
+        .unwrap_or_default();
     let project_link_for_sub = project_link.clone();
 
     let created_date_time = item.created_time.map(|c| {

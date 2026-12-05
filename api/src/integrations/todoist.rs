@@ -24,6 +24,7 @@ use wiremock::{
 };
 
 use universal_inbox::{
+    context::ContextId,
     context::{Context as UiContext, MirroredProject},
     integration_connection::{
         integrations::todoist::{SyncToken, TodoistContext},
@@ -60,10 +61,7 @@ use crate::{
         task::{ContextMirrorSource, ThirdPartyTaskService, ThirdPartyTaskSourceService},
         third_party::ThirdPartyItemSourceService,
     },
-    repository::{
-        Repository, context::ContextRepository, task::TaskRepository,
-        third_party::ThirdPartyItemRepository,
-    },
+    repository::{Repository, task::TaskRepository, third_party::ThirdPartyItemRepository},
     universal_inbox::{
         UniversalInboxError, integration_connection::service::IntegrationConnectionService,
         realtime::record_event, task::destination,
@@ -958,9 +956,9 @@ impl TodoistService {
         self.get_item(source_id, &access_token).await
     }
 
-    pub async fn build_task_with_project_name(
+    pub async fn build_task(
         source: &TodoistItem,
-        project_name: String,
+        context_id: DefaultValue<ContextId>,
         source_third_party_item: &ThirdPartyItem,
         user_id: UserId,
     ) -> Box<CreateOrUpdateTaskRequest> {
@@ -985,8 +983,7 @@ impl TodoistService {
                 .iter()
                 .map(|label| label.name.clone())
                 .collect(),
-            project: DefaultValue::new(TODOIST_INBOX_PROJECT.to_string(), Some(project_name)),
-            context_id: DefaultValue::new(None, None),
+            context_id,
             is_recurring: source
                 .due
                 .as_ref()
@@ -1148,43 +1145,15 @@ impl ThirdPartyTaskService<TodoistItem> for TodoistService {
         _task_creation_config: Option<TaskCreationConfig>,
         user_id: UserId,
     ) -> Result<Box<CreateOrUpdateTaskRequest>, UniversalInboxError> {
-        let (access_token, _) = self
-            .integration_connection_service
-            .read()
-            .await
-            .find_access_token(executor, IntegrationProviderKind::Todoist, user_id)
-            .await?
-            .ok_or_else(|| anyhow!("Cannot build a Todoist task without an access token"))?;
-        let projects = self
-            .fetch_all_projects(user_id, &access_token, None)
-            .await?;
-        let project_name = projects
-            .iter()
-            .find(|project| project.id == source.project_id)
-            .map(|project| project.name.clone())
-            .unwrap_or_else(|| "No project".to_string());
-
-        let mut task_request = TodoistService::build_task_with_project_name(
-            source,
-            project_name,
-            source_third_party_item,
+        let context_id = destination::task_context(
+            &self.repository,
+            executor,
             user_id,
+            IntegrationProviderKind::Todoist,
+            &ProjectId(source.project_id.clone()),
         )
-        .await;
-        // Bound by id: the project id, never the name. Todoist owns the binding, so a move in
-        // Todoist rebinds the task; no context yet leaves the binding as it is, the next sync's
-        // backfill binds it.
-        let context_id = self
-            .repository
-            .get_mirrored_context_id(
-                executor,
-                user_id,
-                IntegrationProviderKind::Todoist,
-                &ProjectId(source.project_id.clone()),
-            )
-            .await?;
-        task_request.context_id = DefaultValue::new(context_id, context_id.map(Some));
-        Ok(task_request)
+        .await?;
+        Ok(TodoistService::build_task(source, context_id, source_third_party_item, user_id).await)
     }
 
     #[allow(clippy::blocks_in_conditions)]
