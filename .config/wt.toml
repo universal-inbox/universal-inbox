@@ -5,8 +5,9 @@ copy = "wt step copy-ignored"
 # makes every worktree build into the same directory and clobber each other.
 # Without it, mbx creates a per-worktree target on the first cargo run.
 # `.devenv` holds the main checkout's postgres/redis data and shell profile.
+# A copied `.beads` is a frozen database: without it, `bd` uses the main checkout's.
 [step.copy-ignored]
-exclude = ["/target", "/.devenv", "/.devenv.flake.nix"]
+exclude = ["/target", "/.devenv", "/.devenv.flake.nix", "/.beads"]
 
 [[pre-start]]
 env = """
