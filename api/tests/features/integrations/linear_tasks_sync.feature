@@ -33,6 +33,15 @@ Feature: Syncing Linear tasks
       Then the sync updated the task I already had
       And that task kept its project and its due date
 
+    Scenario: A default project that no longer exists does not block the sync of a task I already have
+      Given I am connected to Linear, with the stored default project "Gone project" of the unknown Todoist project "gone-id"
+      And I already have the task of that issue in the project Project1, mirrored by Todoist
+      And a second passes, so that what follows is dated after what exists
+      And Linear reports my assigned issue
+      When I sync my Linear tasks
+      Then the sync updated the task I already had
+      And that task kept its project and its due date
+
     Scenario: Retitling the issue changes neither the title of a mirrored task nor Todoist
       Given I am connected to Linear, syncing its tasks into the project Project2, due today
       And I already have the task of that issue in the project Project2, mirrored by Todoist

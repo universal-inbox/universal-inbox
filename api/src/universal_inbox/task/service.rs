@@ -597,6 +597,14 @@ impl TaskService {
             )));
         };
 
+        destination::inbox_context_id(
+            &self.repository,
+            executor,
+            user_id,
+            integration_provider_kind,
+        )
+        .await?;
+
         let third_party_task = third_party_task_service
             .create_task(
                 executor,
@@ -693,7 +701,13 @@ impl TaskService {
             .provider
             .get_task_creation_default_values(&third_party_item);
         let task_creation = self
-            .with_project_seed(executor, task_creation, project_seeds, user_id)
+            .with_project_seed(
+                executor,
+                &third_party_item,
+                task_creation,
+                project_seeds,
+                user_id,
+            )
             .await?;
 
         let upsert_task = self
@@ -1203,6 +1217,29 @@ impl TaskService {
                 { attr::USER_ID } = user_id.to_string(),
                 "Failed to synchronize the {integration_provider_kind} project contexts: {err}"
             );
+            let mut status_transaction = self.begin().await.context(format!(
+                "Failed to create new transaction while checking the {integration_provider_kind} inbox for user {user_id}"
+            ))?;
+            if self
+                .repository
+                .get_inbox_context_id(&mut status_transaction, user_id, integration_provider_kind)
+                .await?
+                .is_none()
+            {
+                integration_connection_service
+                    .error_tasks_sync_status(
+                        &mut status_transaction,
+                        integration_provider_kind,
+                        format!("Failed to synchronize the {integration_provider_kind} projects"),
+                        user_id,
+                    )
+                    .await?;
+                status_transaction.commit().await.context(format!(
+                    "Failed to commit while recording {integration_provider_kind} tasks sync status for user {user_id}"
+                ))?;
+                flush_events().await;
+                return Err(UniversalInboxError::Recoverable(err.into()));
+            }
         }
 
         // Phase 2 — the actual fetch + upsert, in its own transaction, committed
@@ -1360,10 +1397,12 @@ impl TaskService {
     }
 
     /// `config` with the project a new task starts in (`TaskCreationConfig::project`), from
-    /// `seeds` when already resolved for the same default project
+    /// `seeds` when already resolved for the same default project. A task that already exists
+    /// keeps its own context, so a stale default only fails a creation
     async fn with_project_seed(
         &self,
         executor: &mut Transaction<'_, Postgres>,
+        third_party_item: &ThirdPartyItem,
         config: Option<TaskCreationConfig>,
         seeds: &mut ProjectSeeds,
         user_id: UserId,
@@ -1392,16 +1431,31 @@ impl TaskService {
                     .target_project
                     .as_ref()
                     .map(|reference| DefaultProject::new(reference, task_manager));
-                let project = destination::seed_task_project(
+                match destination::seed_task_project(
                     &self.repository,
                     executor,
                     user_id,
                     default_project.as_ref(),
                     task_manager,
                 )
-                .await?;
-                seeds.0.insert(key, project.clone());
-                project
+                .await
+                {
+                    Ok(project) => {
+                        seeds.0.insert(key, project.clone());
+                        project
+                    }
+                    Err(err @ UniversalInboxError::UnresolvedTaskDestination(_)) => {
+                        let task = self
+                            .repository
+                            .get_task_for_source_item_id(executor, third_party_item.id.0, user_id)
+                            .await?
+                            .ok_or(err)?;
+                        TaskProject {
+                            context_id: task.context_id,
+                        }
+                    }
+                    Err(err) => return Err(err),
+                }
             }
         };
         config.project = Some(project);
@@ -1435,6 +1489,7 @@ impl TaskService {
         let task_creation_config = self
             .with_project_seed(
                 executor,
+                third_party_item,
                 task_creation_config,
                 &mut ProjectSeeds::default(),
                 user_id,
