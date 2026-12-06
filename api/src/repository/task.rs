@@ -38,7 +38,8 @@ use super::{
 pub struct TaskContextBackfill {
     /// Tasks bound by this run
     pub bound: u64,
-    /// Todoist tasks still without a context (project deleted upstream, or no context yet)
+    /// Tasks whose project has no mirrored context (deleted upstream, or not mirrored yet): they
+    /// keep the context they have
     pub unmatched: u64,
     /// Todoist tasks whose Todoist item could not be read
     pub unreadable: u64,
