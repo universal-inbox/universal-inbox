@@ -47,7 +47,7 @@ use crate::{
     world::ApiWorld,
 };
 
-const INBOX_PROJECT_ID: &str = "1111";
+pub(super) const INBOX_PROJECT_ID: &str = "1111";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SyncMode {

@@ -151,7 +151,7 @@ async fn mount_sync_resource(world: &mut ApiWorld, resource: &str, answer: Respo
 }
 
 #[derive(Clone, Copy)]
-enum SyncRun {
+pub(super) enum SyncRun {
     Requested,
     Forced,
 }
@@ -172,7 +172,7 @@ async fn todoist_moves_an_item(world: &mut ApiWorld, item_id: String, project_id
     sync_with_items(world, vec![item], ProjectsAnswer::Listed, SyncRun::Forced).await;
 }
 
-async fn sync_with_items(
+pub(super) async fn sync_with_items(
     world: &mut ApiWorld,
     items: Vec<TodoistItem>,
     projects: ProjectsAnswer,
@@ -243,7 +243,7 @@ async fn sync_with_items(
 }
 
 #[derive(Clone, Copy)]
-enum ProjectsAnswer {
+pub(super) enum ProjectsAnswer {
     Listed,
     Failing,
 }
