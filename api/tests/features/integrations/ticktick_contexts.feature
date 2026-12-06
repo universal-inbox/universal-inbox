@@ -131,7 +131,7 @@ Feature: Mirroring TickTick as contexts
     Scenario: A creation before the inbox is mirrored is refused
       Given I am connected to GitHub
       And I have a GitHub notification
-      And TickTick creates the item in the project Project2, as the Universal Inbox item, and then serves it
+      And TickTick is never asked to create a task
       When I try to create a TickTick task from that notification, in the project Project2
       Then the app answers 400, with the message "The TickTick inbox is not synchronized yet"
       And my GitHub notification, read again, is exactly as it was, with no task
