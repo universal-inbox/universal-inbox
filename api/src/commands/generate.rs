@@ -22,6 +22,7 @@ use universal_inbox::pii::Pii;
 use uuid::Uuid;
 
 use universal_inbox::{
+    context::{ContextId, MirroredProject},
     integration_connection::{
         IntegrationConnection, IntegrationConnectionId, IntegrationConnectionStatus,
         config::IntegrationConnectionConfig,
@@ -34,7 +35,7 @@ use universal_inbox::{
     notification::{
         Notification, NotificationSource, NotificationSourceKind, service::NotificationPatch,
     },
-    task::{Task, TaskSource, service::TaskPatch},
+    task::{ProjectId, Task, TaskSource, service::TaskPatch},
     third_party::{
         integrations::{
             api::WebPage,
@@ -50,7 +51,7 @@ use universal_inbox::{
                 SlackMessageDetails, SlackMessageSenderDetails, SlackReaction, SlackReactionItem,
                 SlackReactionState, SlackThread,
             },
-            ticktick::TickTickItem,
+            ticktick::{TickTickItem, TickTickList},
             todoist::TodoistItem,
         },
         item::{ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemFromSource},
@@ -734,6 +735,13 @@ async fn generate_linear_notifications_and_tasks(
     user_id: UserId,
     user_email: &str,
 ) -> Result<IntegrationConnection, UniversalInboxError> {
+    mirror_inbox_context(
+        executor,
+        &task_service,
+        user_id,
+        IntegrationProviderKind::Todoist,
+    )
+    .await?;
     let integration_connection = create_integration_connection(
         executor,
         integration_connection_service,
@@ -870,6 +878,13 @@ async fn generate_slack_notifications_and_tasks(
     user_id: UserId,
     user_email: &str,
 ) -> Result<IntegrationConnection, UniversalInboxError> {
+    mirror_inbox_context(
+        executor,
+        &task_service,
+        user_id,
+        IntegrationProviderKind::Todoist,
+    )
+    .await?;
     let integration_connection = create_integration_connection(
         executor,
         integration_connection_service,
@@ -1355,11 +1370,13 @@ async fn generate_todoist_notifications(
     .await?;
 
     let todoist_service = task_service.read().await.todoist_service.clone();
-    let context = task_service
-        .read()
-        .await
-        .create_context(executor, user_id, "Inbox", None)
-        .await?;
+    let context_id = mirror_inbox_context(
+        executor,
+        &task_service,
+        user_id,
+        IntegrationProviderKind::Todoist,
+    )
+    .await?;
 
     for fixture_name in ["todoist_item.json", "todoist_item_review.json"] {
         let todoist_item: TodoistItem = load_seed_fixture(fixture_name, user_email)?;
@@ -1378,7 +1395,7 @@ async fn generate_todoist_notifications(
         let third_party_item = notification.source_item;
         let task_request = TodoistService::build_task(
             &todoist_item,
-            DefaultValue::new(context.id, Some(context.id)),
+            DefaultValue::new(context_id, Some(context_id)),
             &third_party_item,
             user_id,
         )
@@ -1452,14 +1469,16 @@ async fn generate_ticktick_notifications(
     .await?;
 
     let third_party_item = notification.source_item;
-    let context = task_service
-        .read()
-        .await
-        .create_context(executor, user_id, "Inbox", None)
-        .await?;
+    let context_id = mirror_inbox_context(
+        executor,
+        &task_service,
+        user_id,
+        IntegrationProviderKind::TickTick,
+    )
+    .await?;
     let task_request = TickTickService::build_task(
         &ticktick_item,
-        DefaultValue::new(context.id, Some(context.id)),
+        DefaultValue::new(context_id, Some(context_id)),
         &third_party_item,
         user_id,
     )
@@ -1790,6 +1809,37 @@ pub fn load_json_fixture_file<T: for<'de> serde::de::Deserialize<'de>>(
     Ok(serde_json::from_str::<T>(&input_str).context(format!(
         "Failed to deserialize JSON from file {fixture_file_path}"
     ))?)
+}
+
+pub const TODOIST_SEED_INBOX_PROJECT_ID: &str = "1111";
+
+async fn mirror_inbox_context(
+    executor: &mut Transaction<'_, Postgres>,
+    task_service: &Arc<RwLock<TaskService>>,
+    user_id: UserId,
+    provider: IntegrationProviderKind,
+) -> Result<ContextId, UniversalInboxError> {
+    let source_id = match provider {
+        IntegrationProviderKind::TickTick => TickTickList::Inbox.source_id(),
+        _ => ProjectId(TODOIST_SEED_INBOX_PROJECT_ID.to_string()),
+    };
+    let upserts = task_service
+        .read()
+        .await
+        .upsert_mirrored_contexts(
+            executor,
+            user_id,
+            provider,
+            vec![MirroredProject {
+                source_id,
+                name: "Inbox".to_string(),
+                parent_source_id: None,
+                is_archived: false,
+                is_inbox: true,
+            }],
+        )
+        .await?;
+    Ok(upserts[0].value_ref().id)
 }
 
 #[cfg(test)]

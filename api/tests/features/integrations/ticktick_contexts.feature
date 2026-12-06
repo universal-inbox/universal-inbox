@@ -108,6 +108,34 @@ Feature: Mirroring TickTick as contexts
       When I search my Todoist contexts for ""
       Then I find no context
 
+  Rule: TickTick owns the list of a task, once its list is mirrored
+
+    Scenario: A task follows a move to a mirrored list, and keeps its context for a list not mirrored yet
+      Given TickTick has these tasks:
+        | id       | list | parent |
+        | t_errand | l1   |        |
+      When I sync my TickTick tasks, whatever the time since the last sync
+      Then the task of the TickTick item "t_errand" is in the context "Errands"
+      When TickTick now has these tasks:
+        | id       | list | parent |
+        | t_errand | l2   |        |
+      And I sync my TickTick tasks, whatever the time since the last sync
+      Then the task of the TickTick item "t_errand" is in the context "Universal Inbox"
+      When TickTick creates the list "Trips" as "l9" once its lists are mirrored, with the task "t_errand"
+      And I sync my TickTick tasks, whatever the time since the last sync
+      Then the sync brought back 1 task
+      And the task of the TickTick item "t_errand" is in the context "Universal Inbox"
+
+  Rule: A task is not stored without a context
+
+    Scenario: A creation before the inbox is mirrored is refused
+      Given I am connected to GitHub
+      And I have a GitHub notification
+      And TickTick creates the item in the project Project2, as the Universal Inbox item, and then serves it
+      When I try to create a TickTick task from that notification, in the project Project2
+      Then the app answers 400, with the message "The TickTick inbox is not synchronized yet"
+      And my GitHub notification, read again, is exactly as it was, with no task
+
   Rule: A list is created in a folder
 
     Background:

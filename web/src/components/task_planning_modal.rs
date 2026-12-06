@@ -635,4 +635,37 @@ mod tests {
             None
         );
     }
+
+    #[wasm_bindgen_test]
+    fn test_planning_an_existing_ticktick_task_moves_it_only_when_its_project_is_changed() {
+        let preselected = ProjectReference::Context {
+            context_id: ContextId(Uuid::nil()),
+        };
+        assert_eq!(
+            build_planning(
+                Some(preselected.clone()),
+                Some(preselected.clone()),
+                Some(IntegrationProviderKind::TickTick),
+                "",
+                Some(TaskPriority::P4),
+                None,
+            )
+            .unwrap()
+            .destination,
+            None
+        );
+        assert_eq!(
+            build_planning(
+                Some(legacy_todoist_default()),
+                Some(preselected),
+                Some(IntegrationProviderKind::TickTick),
+                "",
+                Some(TaskPriority::P4),
+                None,
+            )
+            .unwrap()
+            .destination,
+            Some(TaskDestination::TickTickProject("2222".into()))
+        );
+    }
 }
