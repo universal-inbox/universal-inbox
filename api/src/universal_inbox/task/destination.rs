@@ -223,9 +223,9 @@ pub async fn inbox_context_id(
         })
 }
 
-/// Where to create the sink item of `task` in `task_manager`: the context the task is bound to
-/// for Todoist, else its integration's default project. `None`: the task manager's inbox. A
-/// default that does not resolve is an error, never the inbox.
+/// Where to create the sink item of `task` in `task_manager`: the context the task is bound to,
+/// when it is a Todoist one, else its integration's default project. `None`: the task manager's
+/// inbox. A default that does not resolve is an error, never the inbox.
 pub async fn sink_destination(
     repository: &Repository,
     executor: &mut Transaction<'_, Postgres>,
@@ -233,8 +233,11 @@ pub async fn sink_destination(
     task_manager: IntegrationProviderKind,
     default_project: Option<&DefaultProject>,
 ) -> Result<Option<TaskDestination>, UniversalInboxError> {
-    if task_manager == IntegrationProviderKind::Todoist {
-        return Ok(Some(TaskDestination::Context(task.context_id)));
+    if task_manager == IntegrationProviderKind::Todoist
+        && let Some(context) = repository.get_context(executor, task.context_id).await?
+        && context.is_todoist_bound()
+    {
+        return Ok(Some(TaskDestination::Context(context.id)));
     }
     resolve_default_destination(repository, executor, task.user_id, default_project).await
 }

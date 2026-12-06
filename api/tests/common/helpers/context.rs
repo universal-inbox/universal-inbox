@@ -56,8 +56,8 @@ pub async fn create_context(
     create_context_with(app, user_id, name, binding, parent_id, false).await
 }
 
-/// The context of `provider`'s project `source_id`, mirrored as the sync would, unless it is
-/// already
+/// The context of `provider`'s project `source_id`, mirrored as the sync would. The existing
+/// context is returned when the project is already mirrored.
 pub async fn mirror_project_context(
     app: &TestedApp,
     user_id: UserId,

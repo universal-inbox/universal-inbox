@@ -18,6 +18,7 @@ use universal_inbox::{
 };
 
 use universal_inbox_api::{
+    commands::generate::TODOIST_SEED_INBOX_PROJECT_ID,
     integrations::task::ThirdPartyTaskService,
     repository::{task::TaskRepository, third_party::ThirdPartyItemRepository},
 };
@@ -39,7 +40,7 @@ pub async fn create_linear_task(
         IntegrationProviderKind::Todoist,
         &project.name,
         &project.source_id.0,
-        false,
+        project.source_id.0 == TODOIST_SEED_INBOX_PROJECT_ID,
     )
     .await;
     let mut transaction = app.repository.begin().await.unwrap();

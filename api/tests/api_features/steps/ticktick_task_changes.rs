@@ -759,3 +759,74 @@ async fn the_patched_task_is_in_the_project_named(world: &mut ApiWorld, name: St
     let context_names = context_names(world.app.get().await, user_id).await;
     assert_eq!(context_names[&patched.context_id.0], name);
 }
+
+#[when(expr = "I try to move that TickTick task to the project {string}")]
+async fn i_try_to_move_the_task(world: &mut ApiWorld, project_id: String) {
+    let id = the_task(world).id;
+    let client = world.client();
+    let app = world.app.get().await;
+    let patch = TaskPatch {
+        destination: Some(TaskDestination::TickTickProject(project_id.into())),
+        ..Default::default()
+    };
+    let response = crate::helpers::rest::patch_resource_response(
+        &client,
+        &app.api_address,
+        "tasks",
+        id.into(),
+        &patch,
+    )
+    .await;
+    world
+        .http
+        .record(crate::world::Response::read(response).await);
+}
+
+#[given("TickTick lists its projects")]
+async fn ticktick_lists_its_projects(world: &mut ApiWorld) {
+    let app = world.app.get().await;
+    mock_ticktick_list_projects_service(&app.ticktick_mock_server, &ticktick_projects_response())
+        .await;
+}
+
+#[when("I try to create a TickTick task from that notification, in the project Project2")]
+async fn i_try_to_create_a_task(world: &mut ApiWorld) {
+    let notification_id = world.integrations.github_notification.as_ref().unwrap().id;
+    let item = ticktick_item();
+    let creation = TaskCreation {
+        title: item.title.clone(),
+        body: the_body_link(world),
+        destination: Some(TaskDestination::TickTickProject(PROJECT2_ID.into())),
+        parent_id: None,
+        due_at: item.get_due_date(),
+        priority: item.priority.into(),
+        task_provider_kind: Some(IntegrationProviderKind::TickTick),
+        time_config: None,
+    };
+    let client = world.client();
+    let app = world.app.get().await;
+    let response = crate::helpers::notification::create_task_from_notification_response(
+        &client,
+        &app.api_address,
+        notification_id,
+        Some(creation),
+    )
+    .await;
+    world
+        .http
+        .record(crate::world::Response::read(response).await);
+}
+
+#[then(expr = "the task that I created is in my context {string}")]
+async fn the_created_task_is_in(world: &mut ApiWorld, name: String) {
+    let user_id = world.user().id;
+    let context_names = context_names(world.app.get().await, user_id).await;
+    let task = world
+        .ticktick_task_changes
+        .created
+        .as_ref()
+        .and_then(Option::as_ref)
+        .and_then(|created| created.task.as_ref())
+        .expect("No task was created");
+    assert_eq!(context_names[&task.context_id.0], name);
+}
