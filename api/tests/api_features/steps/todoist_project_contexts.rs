@@ -314,10 +314,64 @@ async fn i_sync_again_with_no_item(world: &mut ApiWorld) {
 }
 
 #[when(
-    "I sync the tasks of my Todoist connection, which reports no item and cannot list the projects"
+    "I sync the tasks of my Todoist connection again, which reports no item and cannot list the projects"
 )]
-async fn i_sync_with_no_item_and_no_projects(world: &mut ApiWorld) {
-    sync_with_no_item(world, ProjectsAnswer::Failing, SyncRun::Requested).await;
+async fn i_sync_again_with_no_item_and_no_projects(world: &mut ApiWorld) {
+    sync_with_no_item(world, ProjectsAnswer::Failing, SyncRun::Forced).await;
+}
+
+#[when(
+    "I try to sync the tasks of my Todoist connection, which cannot list the projects and is never asked for its items"
+)]
+async fn i_try_to_sync_without_projects_nor_items(world: &mut ApiWorld) {
+    let app = world.app.get().await;
+    app.todoist_mock_server.reset().await;
+    mount_sync_resource(world, "projects", ResponseTemplate::new(400)).await;
+    let app = world.app.get().await;
+    Mock::given(method("POST"))
+        .and(path("/sync"))
+        .and(body_partial_json(json!({ "resource_types": ["items"] })))
+        .respond_with(ResponseTemplate::new(500))
+        .expect(0)
+        .mount(&app.todoist_mock_server)
+        .await;
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    world.todoist_tasks.sync_error = app
+        .task_service
+        .read()
+        .await
+        .sync_tasks_with_transaction(TaskSyncSourceKind::Todoist, user_id, true)
+        .await
+        .err()
+        .map(|error| error.to_string());
+}
+
+#[when("the backoff of my Todoist tasks sync has elapsed")]
+async fn the_backoff_has_elapsed(world: &mut ApiWorld) {
+    let id = world.integrations.todoist_connection.as_ref().unwrap().id;
+    let app = world.app.get().await;
+    sqlx::query(
+        "UPDATE integration_connection SET last_tasks_sync_failed_at = last_tasks_sync_failed_at - interval '1 day' WHERE id = $1",
+    )
+    .bind(id.0)
+    .execute(&*app.repository.pool)
+    .await
+    .unwrap();
+}
+
+#[when("I sync the tasks of my Todoist connection again, which reports its items")]
+async fn i_sync_again_with_its_items(world: &mut ApiWorld) {
+    let items = sync_todoist_items_response().items.unwrap();
+    sync_with_items(world, items, ProjectsAnswer::Listed, SyncRun::Forced).await;
+}
+
+#[then(expr = "the sync failed with {string}")]
+fn the_sync_failed_with(world: &mut ApiWorld, message: String) {
+    assert_eq!(
+        world.todoist_tasks.sync_error.as_deref(),
+        Some(message.as_str())
+    );
 }
 
 #[when("the cached list of Todoist projects expires")]
@@ -540,27 +594,45 @@ async fn every_task_is_bound_to_the_context_of_its_project(world: &mut ApiWorld)
     let user_id = world.user().id;
     let app = world.app.get().await;
     let contexts = contexts_with_notes(app, user_id).await;
-    let tasks = task_bindings(app, user_id).await;
-    assert!(!tasks.is_empty());
-    for (_, project, context_id) in &tasks {
-        let project_id = match project.as_str() {
-            "Inbox" => "1111",
-            "Project2" => "2222",
-            other => panic!("Unexpected project {other:?}"),
-        };
+    let stored: HashMap<Uuid, Uuid> = task_bindings(app, user_id)
+        .await
+        .into_iter()
+        .map(|(task_id, _, context_id)| (task_id, context_id))
+        .collect();
+    let reported = world
+        .todoist_tasks
+        .reported
+        .as_ref()
+        .and_then(|response| response.items.as_ref())
+        .expect("Todoist reported no item");
+    let results = &world.todoist_tasks.results;
+    assert!(!results.is_empty());
+    let mut upstream_projects = vec![];
+    for result in results {
+        let source_id = &result.task.source_item.source_id;
+        let project_id = &reported
+            .iter()
+            .find(|item| &item.id == source_id)
+            .unwrap_or_else(|| panic!("Todoist did not report the item {source_id}"))
+            .project_id;
         let (context, _) = contexts
             .iter()
             .find(|(context, _)| {
                 context
                     .binding
                     .as_ref()
-                    .is_some_and(|binding| binding.source_id.0 == project_id)
+                    .is_some_and(|binding| &binding.source_id.0 == project_id)
             })
             .unwrap_or_else(|| panic!("No context for the project {project_id}"));
-        assert_eq!(*context_id, context.id.0, "task of {project}");
+        assert_eq!(
+            stored[&result.task.id.0], context.id.0,
+            "task of the item {source_id} of the project {project_id}"
+        );
+        upstream_projects.push(project_id.clone());
     }
-    assert!(tasks.iter().any(|(_, project, _)| project == "Inbox"));
-    assert!(tasks.iter().any(|(_, project, _)| project == "Project2"));
+    upstream_projects.sort();
+    upstream_projects.dedup();
+    assert_eq!(upstream_projects, ["1111", "2222"]);
 }
 
 #[then("my tasks are bound to the same contexts as I remembered, and no task event was recorded")]
