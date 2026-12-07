@@ -393,6 +393,7 @@ pub async fn spawn_test_worker(
 pub async fn setup_test_env(settings: &Settings) -> (TcpListener, u16, Cache, MockServers) {
     // Use `let _ =` because `install_default` can only succeed once per process.
     // Subsequent calls (from other tests in the same binary) return Err, which is harmless.
+    #[allow(deprecated)] // ring stays the process provider, like reqwest (see Cargo.toml)
     let _ = rustls::crypto::ring::default_provider().install_default();
 
     let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");

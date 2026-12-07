@@ -89,7 +89,7 @@ async-stripe-shared = { version = "=1.0.0-rc.6", default-features = false, featu
   "deserialize",
 ] }
 async-stripe-webhook = { version = "=1.0.0-rc.6", default-features = false }
-base64 = { version = "0.22" }
+base64 = { version = "0.23" }
 chrono = { version = "0.4.0", default-features = false, features = [
   "clock",
   "std",
@@ -97,10 +97,10 @@ chrono = { version = "0.4.0", default-features = false, features = [
 chrono-tz = { version = "0.10" }
 clap = { version = "4.1.0", features = ["derive"] }
 email_address = { version = "0.2" }
-emojis = { version = "0.8.0" }
+emojis = { version = "0.9.0" }
 enum_derive = { version = "0.1.0" }
 http = { version = "1.1.0" }
-itertools = { version = "0.14.0" }
+itertools = { version = "0.15.0" }
 lazy_static = { version = "1.4.0" }
 log = { version = "0.4.0" }
 macro-attr = { version = "0.2.0" }
@@ -113,7 +113,7 @@ pretty_assertions = { version = "1.3.0" }
 regex = { version = "1.10.0" }
 reqwest = { version = "0.13", features = ["json", "cookies"] }
 rrule = { version = "0.14.0", features = ["serde"] }
-rstest = { version = "0.28.0" }
+rstest = { version = "0.29.0" }
 schemars = { version = "1.0", features = ["chrono04", "uuid1", "url2"] }
 secrecy = { version = "0.10.3", features = ["serde"] }
 serde = { version = "1.0", features = ["derive"] }
