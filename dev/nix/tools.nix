@@ -22,7 +22,7 @@ let
     };
 in
 {
-  wasm-bindgen-cli = pkgs.wasm-bindgen-cli_0_2_126;
+  wasm-bindgen-cli = pkgs.wasm-bindgen-cli_0_2_130;
   dioxus-cli = pkgs.dioxus-cli;
   sqlx-cli = pkgs.sqlx-cli;
   cargo-chef = pkgs.cargo-chef;
@@ -60,8 +60,8 @@ in
   };
   cargo-llvm-cov = fromCrate {
     pname = "cargo-llvm-cov";
-    version = "0.6.16";
-    hash = "sha256-As6fvgJKtcdMCBEbiNBL7fHxU2m2Ld8F7wmNbx4crsw=";
-    cargoHash = "sha256-PZp+3BO6RLqYtns+nM1sYKinlPGDYZd2L/wn8AoWuIk=";
+    version = "0.9.4";
+    hash = "sha256-arxQ/1n0f+sGfWW9PRpULJWmc9ZGNMnOwmAA6ScUIW0=";
+    cargoHash = "sha256-tzgHhnoIKtL4eF/M1pLnSHevFGeORF2PQ7n+WsPvkaY=";
   };
 }

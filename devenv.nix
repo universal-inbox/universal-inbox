@@ -26,7 +26,7 @@ in
 
   languages.javascript = {
     enable = true;
-    package = pkgs.nodejs_22;
+    package = pkgs.nodejs_24;
     npm.enable = true;
   };
 
@@ -93,7 +93,8 @@ in
     UNIVERSAL_INBOX__DATABASE__PORT = toString config.processes.postgres.ports.main.value;
     REDIS_URL = "redis://127.0.0.1:${toString config.processes.redis.ports.main.value}";
     CADDY_CONFIG = "${config.devenv.root}/dev/Caddyfile";
-    # Chromium 1248, the revision the playwright-rs driver (1.64) expects
+    # Sync point with playwright-rs: its bundled driver (1.64 for 0.20) must expect the
+    # Chromium revision nixpkgs' playwright-driver ships (1248 for 1.64.1)
     PLAYWRIGHT_BROWSERS_PATH = "${
       pkgs.playwright-driver.browsers.override {
         withFirefox = false;
@@ -102,7 +103,7 @@ in
     }";
     PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
     # The node bundled in the driver playwright-rs downloads cannot run on NixOS
-    PLAYWRIGHT_NODE_EXE = "${pkgs.nodejs_22}/bin/node";
+    PLAYWRIGHT_NODE_EXE = "${pkgs.nodejs_24}/bin/node";
   };
 
   enterShell = ''
