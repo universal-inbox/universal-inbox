@@ -14,24 +14,24 @@ Feature: Mirroring Todoist projects as contexts
       And Todoist reports its items
       When I sync the tasks of my Todoist connection
       Then every task names its Todoist project, "Inbox" or "Project2"
-      And my contexts are, each with an empty note, without a parent and active:
-        | name     | project | mirrored |
-        | Inbox    | 1111    | yes      |
-        | Project2 | 2222    | yes      |
+      And my contexts are, each with an empty note:
+        | name     | project | mirrored | parent | status |
+        | Inbox    | 1111    | yes      |        | Active |
+        | Project2 | 2222    | yes      |        | Active |
       And the context "Inbox" was created once, by the Todoist task sync, and not changed since
       And the context "Project2" was created once, by the Todoist task sync, and not changed since
 
-    Scenario: A deleted project gets no context, and an archived one gets an active context
+    Scenario: A deleted project gets no context, and an archived one gets an archived context
       Given Todoist lists these projects:
         | id   | name             | state    |
         | 1111 | Inbox            | active   |
         | 3333 | Deleted project  | deleted  |
         | 4444 | Archived project | archived |
       When I sync the tasks of my Todoist connection, which reports no item
-      Then my contexts are, each with an empty note, without a parent and active:
-        | name             | project | mirrored |
-        | Archived project | 4444    | yes      |
-        | Inbox            | 1111    | yes      |
+      Then my contexts are, each with an empty note:
+        | name             | project | mirrored | parent | status |
+        | Archived project | 4444    | yes      |        | Archived |
+        | Inbox            | 1111    | yes      |        | Active |
 
   Rule: Todoist owns the name of a mirrored context
 
@@ -62,11 +62,11 @@ Feature: Mirroring Todoist projects as contexts
         | 2222 | Project2 | active |
         | 3333 | Project2 | active |
       When I sync the tasks of my Todoist connection, which reports no item
-      Then my contexts are, each with an empty note, without a parent and active:
-        | name           | project | mirrored |
-        | My name for it | 2222    | no       |
-        | Project2       |         | no       |
-        | Project2       | 3333    | yes      |
+      Then my contexts are, each with an empty note:
+        | name           | project | mirrored | parent | status |
+        | My name for it | 2222    | no       |        | Active |
+        | Project2       |         | no       |        | Active |
+        | Project2       | 3333    | yes      |        | Active |
 
     Scenario: The contexts of another user are left alone, and the same project is mirrored for each
       Given another user is signed in
@@ -75,12 +75,12 @@ Feature: Mirroring Todoist projects as contexts
         | id   | name     | state  |
         | 2222 | Project2 | active |
       When I sync the tasks of my Todoist connection, which reports no item
-      Then my contexts are, each with an empty note, without a parent and active:
-        | name     | project | mirrored |
-        | Project2 | 2222    | yes      |
+      Then my contexts are, each with an empty note:
+        | name     | project | mirrored | parent | status |
+        | Project2 | 2222    | yes      |        | Active |
       And the contexts of that other user are still:
-        | name       | project | mirrored |
-        | Their name | 2222    | yes      |
+        | name       | project | mirrored | parent | status |
+        | Their name | 2222    | yes      |        | Active |
 
   Rule: A failing context step does not change the task sync
 
@@ -147,3 +147,143 @@ Feature: Mirroring Todoist projects as contexts
       And I remember my tasks, with their contexts
       And a task of mine is updated by a sync that gives it no context
       Then the update was stored, and my tasks are still bound as I remembered
+
+  Rule: A project tree is mirrored as a tree of contexts, resolved on project ids
+
+    Scenario: A tree is mirrored when the parents come before their children
+      Given Todoist lists these projects:
+        | id | name | state  | parent |
+        | A  | A    | active |        |
+        | B  | B    | active | A      |
+        | C  | C    | active | B      |
+        | D  | D    | active | C      |
+      When I sync the tasks of my Todoist connection, which reports no item
+      Then my contexts are, each with an empty note:
+        | name | project | mirrored | parent | status |
+        | A    | A       | yes      |        | Active |
+        | B    | B       | yes      | A      | Active |
+        | C    | C       | yes      | B      | Active |
+        | D    | D       | yes      | C      | Active |
+
+    Scenario: A tree is mirrored when the children come before their parents
+      Given Todoist lists these projects:
+        | id | name | state  | parent |
+        | D  | D    | active | C      |
+        | C  | C    | active | B      |
+        | B  | B    | active | A      |
+        | A  | A    | active |        |
+      When I sync the tasks of my Todoist connection, which reports no item
+      Then my contexts are, each with an empty note:
+        | name | project | mirrored | parent | status |
+        | A    | A       | yes      |        | Active |
+        | B    | B       | yes      | A      | Active |
+        | C    | C       | yes      | B      | Active |
+        | D    | D       | yes      | C      | Active |
+
+    Scenario: A project moved upstream moves its context, and a rerun writes nothing
+      Given Todoist lists these projects:
+        | id | name | state  | parent |
+        | A  | A    | active |        |
+        | B  | B    | active | A      |
+        | C  | C    | active | B      |
+        | D  | D    | active | C      |
+      When I sync the tasks of my Todoist connection, which reports no item
+      And Todoist now lists these projects:
+        | id | name | state  | parent |
+        | A  | A    | active |        |
+        | B  | B    | active | A      |
+        | C  | C    | active | A      |
+        | D  | D    | active | C      |
+      And the cached list of Todoist projects expires
+      And I sync the tasks of my Todoist connection again, which reports no item
+      Then my contexts are, each with an empty note:
+        | name | project | mirrored | parent | status |
+        | A    | A       | yes      |        | Active |
+        | B    | B       | yes      | A      | Active |
+        | C    | C       | yes      | A      | Active |
+        | D    | D       | yes      | C      | Active |
+      And the context "C" has the audit events "Created, Updated, Updated", all made by the Todoist task sync
+      When I remember my contexts
+      And the cached list of Todoist projects expires
+      And I sync the tasks of my Todoist connection again, which reports no item
+      Then my contexts are exactly as I remembered them
+      And the context "C" has the audit events "Created, Updated, Updated", all made by the Todoist task sync
+
+    Scenario: A project that is archived upstream is archived, and unarchived again
+      Given Todoist lists these projects:
+        | id   | name     | state  |
+        | 2222 | Project2 | active |
+      When I sync the tasks of my Todoist connection, which reports no item
+      And Todoist now lists these projects:
+        | id   | name     | state    |
+        | 2222 | Project2 | archived |
+      And the cached list of Todoist projects expires
+      And I sync the tasks of my Todoist connection again, which reports no item
+      Then my contexts are, each with an empty note:
+        | name     | project | mirrored | parent | status   |
+        | Project2 | 2222    | yes      |        | Archived |
+      When the cached list of Todoist projects expires
+      And I sync the tasks of my Todoist connection again, which reports no item
+      And Todoist now lists these projects:
+        | id   | name     | state  |
+        | 2222 | Project2 | active |
+      And the cached list of Todoist projects expires
+      And I sync the tasks of my Todoist connection again, which reports no item
+      Then my contexts are, each with an empty note:
+        | name     | project | mirrored | parent | status |
+        | Project2 | 2222    | yes      |        | Active |
+      And the context "Project2" has the audit events "Created, Updated, Updated", all made by the Todoist task sync
+
+    Scenario: A cycle and a parent that is not listed put their projects at the root
+      Given Todoist lists these projects:
+        | id | name   | state  | parent |
+        | X  | X      | active | Y      |
+        | Y  | Y      | active | X      |
+        | O  | Orphan | active | gone   |
+        | Z  | Z      | active | X      |
+      When I sync the tasks of my Todoist connection, which reports no item
+      Then my contexts are, each with an empty note:
+        | name   | project | mirrored | parent | status |
+        | X      | X       | yes      |        | Active |
+        | Y      | Y       | yes      |        | Active |
+        | Orphan | O       | yes      |        | Active |
+        | Z      | Z       | yes      | X      | Active |
+
+  Rule: Only a context that Todoist owns is written or taken as a parent
+
+    Scenario: A context I own under a mirrored one, and a tombstoned context, are left alone
+      Given Todoist lists these projects:
+        | id | name | state  | parent |
+        | A  | A    | active |        |
+        | T  | T    | active |        |
+      When I sync the tasks of my Todoist connection, which reports no item
+      And I own the context "Mine", under the context "A"
+      And the context "T" is tombstoned
+      And I remember my contexts
+      And Todoist now lists these projects:
+        | id | name    | state    | parent |
+        | A  | A       | active   |        |
+        | T  | Renamed | archived | A      |
+      And the cached list of Todoist projects expires
+      And I sync the tasks of my Todoist connection again, which reports no item
+      Then my contexts are exactly as I remembered them
+
+    Scenario: A project under a tombstoned context, or under one I own, is mirrored at the root
+      Given Todoist lists these projects:
+        | id | name | state  |
+        | T  | T    | active |
+      When I sync the tasks of my Todoist connection, which reports no item
+      And the context "T" is tombstoned
+      And I own the context "Mine", bound to the Todoist project "U" but not mirrored
+      And I remember my contexts
+      And Todoist now lists these projects:
+        | id | name | state  | parent |
+        | U  | U    | active |        |
+        | T  | T    | active |        |
+        | M  | M    | active | U      |
+        | N  | N    | active | T      |
+      And the cached list of Todoist projects expires
+      And I sync the tasks of my Todoist connection again, which reports no item
+      Then the context "M" has no parent
+      And the context "N" has no parent
+      And the context "Mine" is exactly as I remembered it
