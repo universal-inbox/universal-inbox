@@ -18,6 +18,15 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      # reqwest-tracing and tracing-actix-web must follow the same opentelemetry version
+      opentelemetry:
+        patterns:
+          - "opentelemetry*"
+          - "tracing-opentelemetry"
+      # the six crates must stay on the same release
+      async-stripe:
+        patterns:
+          - "async-stripe*"
       cargo-minor-patch:
         update-types:
           - minor
