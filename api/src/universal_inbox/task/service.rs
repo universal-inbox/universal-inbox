@@ -46,6 +46,7 @@ use crate::universal_inbox::task::destination;
 use crate::{
     integrations::{
         linear::LinearService,
+        notion::NotionService,
         slack::SlackService,
         task::{ContextMirrorSource, ThirdPartyTaskService, ThirdPartyTaskSourceService},
         third_party::ThirdPartyItemSourceService,
@@ -83,6 +84,7 @@ pub struct TaskService {
     pub linear_service: Arc<LinearService>,
     notification_service: Weak<RwLock<NotificationService>>,
     pub slack_service: Arc<SlackService>,
+    pub(super) notion_service: Arc<NotionService>,
     integration_connection_service: Arc<RwLock<IntegrationConnectionService>>,
     user_service: Arc<UserService>,
     pub(super) third_party_item_service: Weak<RwLock<ThirdPartyItemService>>,
@@ -102,6 +104,7 @@ impl TaskService {
         linear_service: Arc<LinearService>,
         notification_service: Weak<RwLock<NotificationService>>,
         slack_service: Arc<SlackService>,
+        notion_service: Arc<NotionService>,
         integration_connection_service: Arc<RwLock<IntegrationConnectionService>>,
         user_service: Arc<UserService>,
         third_party_item_service: Weak<RwLock<ThirdPartyItemService>>,
@@ -118,6 +121,7 @@ impl TaskService {
             linear_service,
             notification_service,
             slack_service,
+            notion_service,
             integration_connection_service,
             user_service,
             third_party_item_service,

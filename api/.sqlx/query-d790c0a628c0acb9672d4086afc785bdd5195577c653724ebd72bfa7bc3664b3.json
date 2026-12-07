@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n                INSERT INTO attachment\n                  (id, user_id, context_id, task_id, kind, url, title, provider, position, created_at, updated_at)\n                VALUES\n                  ($1, $2, $3, $4, $5::attachment_kind, $6, $7, $8::integration_provider_kind, $9, $10, $11)\n            ",
+  "query": "\n                INSERT INTO attachment\n                  (id, user_id, context_id, task_id, kind, url, title, provider, enrichment, position, created_at, updated_at)\n                VALUES\n                  ($1, $2, $3, $4, $5::attachment_kind, $6, $7, $8::integration_provider_kind, $9, $10, $11, $12)\n            ",
   "describe": {
     "columns": [],
     "parameters": {
@@ -41,6 +41,7 @@
             }
           }
         },
+        "Jsonb",
         "Int4",
         "Timestamp",
         "Timestamp"
@@ -48,5 +49,5 @@
     },
     "nullable": []
   },
-  "hash": "4f17bd0363b1d2725d340d0b893114827f63701ecb7f8ab0ea1dbe02392c9b8f"
+  "hash": "d790c0a628c0acb9672d4086afc785bdd5195577c653724ebd72bfa7bc3664b3"
 }

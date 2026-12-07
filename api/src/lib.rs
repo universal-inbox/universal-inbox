@@ -1366,6 +1366,7 @@ pub async fn build_services(
         linear_service.clone(),
         Arc::downgrade(&notification_service),
         slack_service.clone(),
+        notion_service.clone(),
         integration_connection_service.clone(),
         user_service.clone(),
         Arc::downgrade(&third_party_item_service),
