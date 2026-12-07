@@ -136,6 +136,14 @@ impl NotificationService {
         self.task_service = task_service;
     }
 
+    /// Enrich the Notion links the user attached. It runs after the sync is recorded and never
+    /// fails it: the attachments are retried on the next sync.
+    async fn refresh_notion_attachments(&self, user_id: UserId) {
+        if let Err(error) = self.notion_service.refresh_attachments(user_id).await {
+            error!("Failed to refresh the Notion attachments of user {user_id}: {error:?}");
+        }
+    }
+
     pub async fn begin(&self) -> Result<Transaction<'_, Postgres>, UniversalInboxError> {
         self.repository.begin().await
     }
@@ -1693,6 +1701,9 @@ impl NotificationService {
                     "Failed to commit while recording {integration_provider_kind} notifications sync status for user {user_id}"
                 ))?;
                 flush_events().await;
+                if integration_provider_kind == IntegrationProviderKind::Notion {
+                    self.refresh_notion_attachments(user_id).await;
+                }
                 notification_creation_results
             }
         };

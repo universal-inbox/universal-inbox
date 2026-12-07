@@ -48,6 +48,7 @@ use crate::{
     mailer::{EmailTemplate, Mailer},
     repository::{
         Repository,
+        context::ContextRepository,
         integration_connection::{
             IntegrationConnectionRepository, IntegrationConnectionSyncStatusUpdate,
             IntegrationConnectionSyncedBeforeFilter, OAUTH_INVALID_GRANT_ERROR_MESSAGE,
@@ -1516,6 +1517,16 @@ impl IntegrationConnectionService {
                 .await?;
             record_integration_connection_update(&disconnected_integration_connection);
             invalidate_cached_provider_lookups(&integration_connection).await;
+
+            // The links the user attached stay, as plain links: the next sync of a reconnected
+            // integration enriches them again.
+            self.repository
+                .degrade_attachments_of_provider(
+                    executor,
+                    for_user_id,
+                    integration_connection.provider.kind(),
+                )
+                .await?;
 
             // Disconnecting stops feeding the inbox just as muting does, so it
             // is no more destructive: the notifications leave the inbox and are

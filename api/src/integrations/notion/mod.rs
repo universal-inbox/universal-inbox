@@ -56,6 +56,7 @@ use crate::{
     utils::api::{ApiClient, ApiClientError},
 };
 
+mod attachment;
 pub mod oauth;
 pub mod webhook;
 
@@ -129,6 +130,8 @@ pub struct RawNotionPage {
     pub created_by: Option<RawNotionUserReference>,
     #[serde(default)]
     pub last_edited_time: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub parent: Option<RawNotionBlockParent>,
     #[serde(default)]
     pub properties: HashMap<String, Value>,
 }
