@@ -15,7 +15,7 @@ ignore = [
   # rsa: Marvin timing side channel on private-key decryption. No fixed release for 0.9; 0.10 exists but openidconnect 4.1 still requires ^0.9.
   # rsa is only used by openidconnect to verify ID token signatures with public keys.
   { id = "RUSTSEC-2023-0071", reason = "rsa only verifies signatures with public keys; no fixed 0.9 release and openidconnect 4.1 requires ^0.9" },
-  { id = "RUSTSEC-2026-0594", reason = "cookie 0.16 is the version of actix-web 4.x's `cookies` feature, which actix-session 0.12 uses too (no fixed 0.16 release); only affects processes that fork() before adding private cookies and this server never forks" },
+  { id = "RUSTSEC-2026-0594", reason = "cookie 0.16 is the version of actix-web 4.x's `cookies` feature, which actix-session 0.12 uses too (no fixed 0.16 release; actix-web 4.21's `cookies-0_18` feature adds 0.18 alongside 0.16 and actix-session does not use it); only affects private cookies sealed after fork(), and this server never forks and uses Signed session cookies" },
   { id = "RUSTSEC-2026-0542", reason = "humantime unmaintained, no replacement upgrade available" },
   { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no replacement upgrade available; used across the whole workspace" },
   { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained, follows chrono; no replacement upgrade available" },
