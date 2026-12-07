@@ -1,0 +1,162 @@
+//! What Notion knows of the links a user attached to a context or a task: the title, the last
+//! edit and the parent pages of a page, read with the user's own Notion connection.
+
+use anyhow::Context as _;
+use sqlx::{Postgres, Transaction};
+use tracing::warn;
+use url::Url;
+
+use universal_inbox::{
+    context::{AttachmentEnrichment, AttachmentLink, attachment_provider, notion_page_id},
+    integration_connection::provider::IntegrationProviderKind,
+    user::UserId,
+};
+
+use crate::{
+    integrations::oauth2::AccessToken, observability::attr, repository::context::ContextRepository,
+    universal_inbox::UniversalInboxError,
+};
+
+use super::{NotionService, RawNotionBlockParent, is_access_denied, webhook};
+
+/// How many parent pages are read to build the breadcrumb of an attached page.
+const MAX_BREADCRUMB_HOPS: usize = 3;
+
+impl NotionService {
+    /// What the user's Notion integration reads of the page `url` opens. `None` when the user has
+    /// no validated Notion connection, `url` opens no page, or the page is not shared with the
+    /// integration: the attachment then stays a plain link.
+    pub async fn enrich_attachment(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        url: &Url,
+    ) -> Result<Option<AttachmentEnrichment>, UniversalInboxError> {
+        let Some((access_token, _)) = self
+            .integration_connection_service
+            .read()
+            .await
+            .find_access_token(executor, IntegrationProviderKind::Notion, user_id)
+            .await?
+        else {
+            return Ok(None);
+        };
+        self.fetch_attachment_enrichment(&access_token, url).await
+    }
+
+    async fn fetch_attachment_enrichment(
+        &self,
+        access_token: &AccessToken,
+        url: &Url,
+    ) -> Result<Option<AttachmentEnrichment>, UniversalInboxError> {
+        let Some(page_id) = notion_page_id(url) else {
+            return Ok(None);
+        };
+        let page = match self.get_page(access_token, &page_id).await {
+            Ok(page) => page,
+            Err(error) if is_access_denied(&error) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+
+        let mut breadcrumb = vec![];
+        let mut parent = page.parent.clone();
+        for _ in 0..MAX_BREADCRUMB_HOPS {
+            let Some(RawNotionBlockParent::PageId { page_id }) = parent else {
+                break;
+            };
+            if !webhook::is_notion_id(&page_id) {
+                break;
+            }
+            // A parent the integration cannot read ends the breadcrumb, not the enrichment
+            let Ok(parent_page) = self.get_page(access_token, &page_id).await else {
+                break;
+            };
+            breadcrumb.push(parent_page.title());
+            parent = parent_page.parent;
+        }
+        breadcrumb.reverse();
+
+        Ok(Some(AttachmentEnrichment {
+            title: page.title(),
+            last_edited_at: page.last_edited_time,
+            breadcrumb,
+        }))
+    }
+
+    /// Enrich the Notion links the user attached, now that the integration is syncing: a plain
+    /// link the integration can read becomes a `ThirdPartyItem`, an enriched one is refreshed,
+    /// and one the integration cannot read any more goes back to a plain link. A link whose
+    /// provider fails (an outage, a rate limit) is left as it is.
+    ///
+    /// Notion is read with no transaction open. The writes are made under a shared lock on the
+    /// connection, which holds back a disconnect, and only if the connection is still `Validated`:
+    /// a disconnect that came in between is never undone.
+    pub async fn refresh_attachments(&self, user_id: UserId) -> Result<(), UniversalInboxError> {
+        let mut transaction = self.repository.begin().await?;
+        let token = self
+            .integration_connection_service
+            .read()
+            .await
+            .find_access_token(&mut transaction, IntegrationProviderKind::Notion, user_id)
+            .await?;
+        let attachments = self
+            .repository
+            .list_user_attachments(&mut transaction, user_id)
+            .await?;
+        transaction
+            .commit()
+            .await
+            .context("Failed to commit the read of the attachments to refresh")?;
+        let Some((access_token, _)) = token else {
+            return Ok(());
+        };
+
+        let mut changes = vec![];
+        for attachment in attachments {
+            if attachment_provider(attachment.url()) != Some(IntegrationProviderKind::Notion) {
+                continue;
+            }
+            let link = match self
+                .fetch_attachment_enrichment(&access_token, attachment.url())
+                .await
+            {
+                Ok(Some(enrichment)) => AttachmentLink::ThirdPartyItem {
+                    provider: IntegrationProviderKind::Notion,
+                    enrichment,
+                },
+                Ok(None) => AttachmentLink::Url,
+                Err(error) => {
+                    warn!(
+                        { attr::ATTACHMENT_ID } = attachment.id.to_string(),
+                        "Failed to enrich a Notion attachment, left as it is: {error:?}"
+                    );
+                    continue;
+                }
+            };
+            if link != attachment.link {
+                changes.push((attachment.id, link));
+            }
+        }
+        if changes.is_empty() {
+            return Ok(());
+        }
+
+        let mut transaction = self.repository.begin().await?;
+        if self
+            .repository
+            .lock_validated_connection(&mut transaction, user_id, IntegrationProviderKind::Notion)
+            .await?
+        {
+            for (id, link) in &changes {
+                self.repository
+                    .update_attachment_link(&mut transaction, *id, link)
+                    .await?;
+            }
+        }
+        transaction
+            .commit()
+            .await
+            .context("Failed to commit the refreshed attachments")?;
+        Ok(())
+    }
+}
