@@ -27,7 +27,10 @@ use crate::{
             create_context, task_audit_events_count, task_bindings, tombstone_context,
             unbind_all_tasks, update_a_task_without_context,
         },
-        task::{sync_tasks, todoist::sync_todoist_projects_response},
+        task::{
+            sync_tasks,
+            todoist::{mock_todoist_sync_resources_service, sync_todoist_projects_response},
+        },
     },
     world::ApiWorld,
 };
@@ -114,6 +117,7 @@ fn project(row: &[String]) -> TodoistProject {
     project.is_deleted = row[2] == "deleted";
     project.is_archived = row[2] == "archived";
     project.parent_id = row.get(3).filter(|cell| !cell.is_empty()).cloned();
+    project.inbox_project = row.get(4).is_some_and(|cell| cell == "yes");
     project
 }
 
@@ -221,6 +225,15 @@ enum ProjectsAnswer {
 #[when("Todoist now lists these projects:")]
 fn todoist_lists_these_projects(world: &mut ApiWorld, step: &Step) {
     world.todoist_contexts.projects = table_rows(step).iter().map(|row| project(row)).collect();
+}
+
+#[given("Todoist can list these projects:")]
+async fn todoist_can_list_these_projects(world: &mut ApiWorld, step: &Step) {
+    todoist_lists_these_projects(world, step);
+    let response = projects_response(world.todoist_contexts.projects.clone());
+    let app = world.app.get().await;
+    mock_todoist_sync_resources_service(&app.todoist_mock_server, "projects", &response, None)
+        .await;
 }
 
 #[given(

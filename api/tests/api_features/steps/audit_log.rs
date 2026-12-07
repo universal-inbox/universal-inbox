@@ -13,7 +13,7 @@ use universal_inbox::{
     },
     integration_connection::provider::IntegrationProviderKind,
     notification::{NotificationSourceKind, NotificationStatus, service::NotificationPatch},
-    task::{DueDate, TaskCreation, TaskSourceKind},
+    task::{DueDate, TaskCreation, TaskDestination, TaskSourceKind},
     third_party::integrations::todoist::TodoistItem,
 };
 
@@ -24,8 +24,9 @@ use crate::{
         task::{
             sync_tasks,
             todoist::{
-                mock_todoist_get_item_service, mock_todoist_item_add_service,
-                mock_todoist_sync_resources_service, sync_todoist_items_response, todoist_item,
+                mirror_fixture_todoist_projects, mock_todoist_get_item_service,
+                mock_todoist_item_add_service, mock_todoist_sync_resources_service,
+                sync_todoist_items_response, todoist_item,
             },
         },
     },
@@ -335,7 +336,7 @@ async fn todoist_accepts_a_task(world: &mut ApiWorld, name: String, project_name
 }
 
 #[when(expr = "I create the task from the notification {string} in the project {string}")]
-async fn i_create_the_task(world: &mut ApiWorld, name: String, project_name: String) {
+async fn i_create_the_task(world: &mut ApiWorld, name: String, _project_name: String) {
     let notification = world.notifications.named(&name).clone();
     let item = TodoistItem {
         project_id: "2222".to_string(),
@@ -348,8 +349,10 @@ async fn i_create_the_task(world: &mut ApiWorld, name: String, project_name: Str
         notification.title,
         notification.get_html_url().as_ref()
     );
+    let user_id = world.user().id;
     let client = world.client();
     let app = world.app.get().await;
+    let contexts = mirror_fixture_todoist_projects(app, user_id).await;
     let notification_with_task = create_task_from_notification(
         &client,
         &app.api_address,
@@ -357,7 +360,7 @@ async fn i_create_the_task(world: &mut ApiWorld, name: String, project_name: Str
         Some(TaskCreation {
             title: item.content.clone(),
             body: Some(body),
-            project_name: Some(project_name),
+            destination: Some(TaskDestination::Context(contexts["2222"])),
             due_at,
             priority: item.priority.into(),
             task_provider_kind: None,

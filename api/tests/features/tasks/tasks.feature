@@ -94,7 +94,10 @@ Feature: The tasks
         | title        | empty    |
         | title        | too-long |
         | body         | too-long |
-        | project-name | too-long |
+
+    Scenario: A patch that names a project instead of giving a destination is refused
+      When I send a patch with the project name "Project2" to a task that does not exist
+      Then the app answers 400
 
     Scenario: A patch with a field that does not exist is refused
       When I send a patch with the unknown field "user_id" to a task that does not exist
@@ -141,12 +144,14 @@ Feature: The tasks
 
   Rule: Searching projects
 
-    Scenario: Projects are found by part of their name
+    Scenario: Todoist projects are mirrored as contexts, so they are never searched upstream
       Given I am connected to Todoist
-      And Todoist can list my projects
-      When I search my projects for "in"
-      Then I find only the project "Inbox" with the id "1111"
-      When I search my projects for "box"
-      Then I find only the project "Inbox" with the id "1111"
-      When I search my projects for "jec"
-      Then I find only the project "Project2" with the id "2222"
+      When I search my Todoist projects for "in"
+      Then the app answers 400
+
+    Scenario: TickTick projects are found by part of their name, which is never a pattern
+      Given I am connected to TickTick
+      When I search my TickTick projects for "JEC"
+      Then I find only the project "Project2" with the id "tt_proj_2222"
+      When I search my TickTick projects for ".*"
+      Then I find no project

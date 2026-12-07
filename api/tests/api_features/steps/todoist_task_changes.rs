@@ -8,6 +8,7 @@ use wiremock::{
     matchers::{method, path},
 };
 
+use universal_inbox::task::ProjectReference;
 use universal_inbox::{
     HasHtmlUrl,
     integration_connection::{
@@ -15,8 +16,8 @@ use universal_inbox::{
     },
     notification::{NotificationStatus, NotificationWithTask, service::NotificationPatch},
     task::{
-        DueDate, PresetDueDate, ProjectSummary, Task, TaskCreation, TaskPriority, TaskStatus,
-        service::TaskPatch,
+        DueDate, PresetDueDate, ProjectSummary, Task, TaskCreation, TaskDestination, TaskPriority,
+        TaskStatus, service::TaskPatch,
     },
     third_party::{
         integrations::todoist::{TodoistItem, TodoistItemDue, TodoistItemPriority},
@@ -32,16 +33,18 @@ use universal_inbox_api::integrations::todoist::{
 use crate::{
     common::settings,
     helpers::{
+        context::contexts_with_notes,
         integration_connection::{
             create_and_mock_integration_connection, todoist_oauth_credential,
         },
         notification::create_task_from_notification,
         rest::{get_resource, patch_resource, patch_resource_response},
         task::todoist::{
-            TodoistSyncPartialCommand, mock_todoist_get_item_service,
-            mock_todoist_item_add_service, mock_todoist_item_add_service_expecting_one_call,
-            mock_todoist_no_sync_call, mock_todoist_sync_project_add,
-            mock_todoist_sync_service_expecting_one_call, todoist_item,
+            TodoistSyncPartialCommand, mirror_fixture_todoist_projects, mirror_todoist_projects,
+            mock_todoist_get_item_service, mock_todoist_item_add_service,
+            mock_todoist_item_add_service_expecting_one_call, mock_todoist_no_project_add,
+            mock_todoist_no_sync_call, mock_todoist_sync_service_expecting_one_call, todoist_item,
+            todoist_project, todoist_projects_with,
         },
         third_party::create_task_third_party_item,
     },
@@ -182,14 +185,16 @@ async fn connected_with_defaults(world: &mut ApiWorld) {
     let user_id = world.user().id;
     let item = todoist_item();
     let app = world.app.get().await;
+    // A legacy default not migrated yet resolves by its project id, through its context
+    mirror_fixture_todoist_projects(app, user_id).await;
     let connection = create_and_mock_integration_connection(
         app,
         user_id,
         IntegrationConnectionConfig::Todoist(TodoistConfig {
-            default_project: Some(ProjectSummary {
+            default_project: Some(ProjectReference::Project(ProjectSummary {
                 source_id: "2222".to_string().into(),
                 name: "Project2".to_string(),
-            }),
+            })),
             default_due_at: Some(PresetDueDate::Today),
             default_priority: Some(TaskPriority::from(item.priority)),
             ..TodoistConfig::enabled()
@@ -229,11 +234,41 @@ async fn todoist_completes(world: &mut ApiWorld) {
     .await;
 }
 
-#[given(expr = "Todoist creates the project {string} with the id {string}")]
-async fn todoist_creates_a_project(world: &mut ApiWorld, name: String, id: String) {
+#[given(
+    expr = "the Todoist project {string} with the id {string} is mirrored as a context, and Todoist is never asked to create a project"
+)]
+async fn the_project_is_mirrored(world: &mut ApiWorld, name: String, id: String) {
+    let user_id = world.user().id;
     let app = world.app.get().await;
-    mock_todoist_sync_project_add(&app.todoist_mock_server, &name, &id).await;
+    mirror_todoist_projects(
+        app,
+        user_id,
+        &todoist_projects_with(vec![todoist_project(&id, &name, None)])
+            .projects
+            .unwrap(),
+    )
+    .await;
+    mock_todoist_no_project_add(&app.todoist_mock_server).await;
     world.todoist_task_changes.new_project_id = Some(id);
+}
+
+async fn context_of_the_project(
+    world: &mut ApiWorld,
+    project_id: &str,
+) -> universal_inbox::context::Context {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    contexts_with_notes(app, user_id)
+        .await
+        .into_iter()
+        .map(|(context, _)| context)
+        .find(|context| {
+            context
+                .binding
+                .as_ref()
+                .is_some_and(|binding| binding.source_id.0 == project_id)
+        })
+        .unwrap_or_else(|| panic!("No context for the Todoist project {project_id:?}"))
 }
 
 #[given(
@@ -438,10 +473,17 @@ async fn i_mark_the_task(world: &mut ApiWorld, state: TaskState) {
     expr = "I move that task to the project {string}, with the due date {string} and the priority {priority}, and keep it active"
 )]
 async fn i_replan_the_task(world: &mut ApiWorld, project: String, due: String, priority: Priority) {
+    let project_id = world
+        .todoist_task_changes
+        .new_project_id
+        .clone()
+        .expect("No new project");
+    let context = context_of_the_project(world, &project_id).await;
+    assert_eq!(context.name, project);
     patch_task_ok(
         world,
         TaskPatch {
-            project_name: Some(project),
+            destination: Some(TaskDestination::Context(context.id)),
             due_at: Some(Some(DueDate::Date(due.parse().unwrap()))),
             priority: Some(priority.0.into()),
             status: Some(TaskStatus::Active),
@@ -525,8 +567,10 @@ async fn i_create_a_task_with_details(world: &mut ApiWorld) {
     ));
     let notification_id = notification.id;
     let item = todoist_item();
+    let user_id = world.user().id;
     let client = world.client();
     let app = world.app.get().await;
+    let contexts = mirror_fixture_todoist_projects(app, user_id).await;
     let created = create_task_from_notification(
         &client,
         &app.api_address,
@@ -534,7 +578,7 @@ async fn i_create_a_task_with_details(world: &mut ApiWorld) {
         Some(TaskCreation {
             title: item.content.clone(),
             body,
-            project_name: Some("Project2".to_string()),
+            destination: Some(TaskDestination::Context(contexts["2222"])),
             due_at: item.due.as_ref().map(|due| due.into()),
             priority: item.priority.into(),
             task_provider_kind: None,
@@ -651,7 +695,14 @@ async fn the_patched_task_is_planned(
     priority: Priority,
 ) {
     let task = world.todoist_task_changes.patched.clone().unwrap();
+    let project_id = world
+        .todoist_task_changes
+        .new_project_id
+        .clone()
+        .expect("No new project");
+    let context = context_of_the_project(world, &project_id).await;
     assert_eq!(task.project, project);
+    assert_eq!(task.context_id, Some(context.id));
     assert_eq!(task.due_at, Some(DueDate::Date(due.parse().unwrap())));
     assert_eq!(task.priority, TaskPriority::from(priority.0));
     assert_the_task_is_stored(world, *task).await;
@@ -691,7 +742,8 @@ async fn the_patched_task_is_titled(world: &mut ApiWorld, title: String) {
 #[then(
     "the task that I created is the Todoist item in the project Project2, and its notification is deleted and was read just now"
 )]
-fn the_created_task(world: &mut ApiWorld) {
+async fn the_created_task(world: &mut ApiWorld) {
+    let context = context_of_the_project(world, "2222").await;
     let created = world
         .todoist_task_changes
         .created
@@ -702,6 +754,7 @@ fn the_created_task(world: &mut ApiWorld) {
     assert_eq!(created.status, NotificationStatus::Deleted);
     assert!(Utc::now() - created.last_read_at.unwrap() < chrono::Duration::minutes(1));
     assert_eq!(task.project, "Project2");
+    assert_eq!(task.context_id, Some(context.id));
     assert_eq!(task.source_item.source_id, todoist_item().id);
 }
 
