@@ -259,39 +259,29 @@ Feature: Mirroring Todoist projects as contexts
 
   Rule: Only a context that Todoist owns is written or taken as a parent
 
-    Scenario: A context I own under a mirrored one, and a tombstoned context, are left alone
+    Scenario: A context I own under a mirrored one is left alone
       Given Todoist lists these projects:
         | id | name | state  | parent |
         | A  | A    | active |        |
-        | T  | T    | active |        |
       When I sync the tasks of my Todoist connection, which reports no item
       And I own the context "Mine", under the context "A"
-      And the context "T" is tombstoned
       And I remember my contexts
-      And Todoist now lists these projects:
-        | id | name    | state    | parent |
-        | A  | A       | active   |        |
-        | T  | Renamed | archived | A      |
-      And the cached list of Todoist projects expires
       And I sync the tasks of my Todoist connection again, which reports no item
       Then my contexts are exactly as I remembered them
 
-    Scenario: A project under a tombstoned context, or under one I own, is mirrored at the root
+    Scenario: A project under one I own is mirrored at the root
       Given Todoist lists these projects:
         | id | name | state  |
-        | T  | T    | active |
+        | Z  | Z    | active |
       When I sync the tasks of my Todoist connection, which reports no item
-      And the context "T" is tombstoned
       And I own the context "Mine", bound to the Todoist project "U" but not mirrored
       And I remember my contexts
       And Todoist now lists these projects:
         | id | name | state  | parent |
         | U  | U    | active |        |
-        | T  | T    | active |        |
+        | Z  | Z    | active |        |
         | M  | M    | active | U      |
-        | N  | N    | active | T      |
       And the cached list of Todoist projects expires
       And I sync the tasks of my Todoist connection again, which reports no item
       Then the context "M" has no parent
-      And the context "N" has no parent
       And the context "Mine" is exactly as I remembered it

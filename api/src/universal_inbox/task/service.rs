@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fmt::Debug,
     panic::AssertUnwindSafe,
     sync::{Arc, Weak},
@@ -15,8 +15,8 @@ use tracing::{debug, error, info, warn};
 use universal_inbox::{
     HasHtmlUrl, Page,
     context::{
-        Context as UiContext, ContextId, ContextStatus, ContextSummary, MirroredProject,
-        RootedParent, resolve_mirrored_parents, summarize_contexts,
+        Context as UiContext, ContextId, ContextStatus, ContextStatusChange, ContextSummary,
+        MirroredProject, RootedParent, resolve_mirrored_parents, summarize_contexts,
     },
     integration_connection::provider::{IntegrationProviderKind, IntegrationProviderSource},
     notification::{
@@ -24,9 +24,9 @@ use universal_inbox::{
     },
     realtime::RealtimeEventKind,
     task::{
-        CreateOrUpdateTaskRequest, DefaultProject, ProjectReference, ProjectSummary, Task,
-        TaskCreation, TaskCreationConfig, TaskCreationResult, TaskDestination, TaskId, TaskProject,
-        TaskSource, TaskSourceKind, TaskStatus, TaskSummary, TaskSyncSourceKind,
+        CreateOrUpdateTaskRequest, DefaultProject, ProjectId, ProjectReference, ProjectSummary,
+        Task, TaskCreation, TaskCreationConfig, TaskCreationResult, TaskDestination, TaskId,
+        TaskProject, TaskSource, TaskSourceKind, TaskStatus, TaskSummary, TaskSyncSourceKind,
         service::TaskPatch,
     },
     third_party::{
@@ -840,9 +840,20 @@ impl TaskService {
         let projects = source
             .list_mirrored_projects(&mut transaction, user_id, &mirrored)
             .await?;
-        let upserts = self
+        let listed: HashSet<ProjectId> = projects
+            .iter()
+            .map(|project| project.source_id.clone())
+            .collect();
+        let mut upserts = self
             .upsert_mirrored_contexts(&mut transaction, user_id, provider, projects)
             .await?;
+        // TickTick is not swept: nothing shows that its list endpoint returns the closed lists
+        if provider == IntegrationProviderKind::Todoist && !listed.is_empty() {
+            upserts.extend(
+                self.tombstone_unlisted_contexts(&mut transaction, &mirrored, &listed)
+                    .await?,
+            );
+        }
         // Tasks synced before their context existed (first sync, new project) are bound by id
         // now, in the same transaction as the contexts.
         let backfill = self
@@ -870,6 +881,34 @@ impl TaskService {
             "Failed to commit while syncing {provider} contexts for user {user_id}"
         ))?;
         Ok(upserts)
+    }
+
+    /// Move to `Tombstoned` the `mirrored` contexts whose project is not among the `listed` ones.
+    /// Nothing is removed and the binding is kept: the project may come back.
+    async fn tombstone_unlisted_contexts(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        mirrored: &[UiContext],
+        listed: &HashSet<ProjectId>,
+    ) -> Result<Vec<UpsertStatus<Box<UiContext>>>, UniversalInboxError> {
+        let mut tombstoned = vec![];
+        for context in mirrored.iter().filter(|context| {
+            context.status != ContextStatus::Tombstoned
+                && context
+                    .binding
+                    .as_ref()
+                    .is_some_and(|binding| !listed.contains(&binding.source_id))
+        }) {
+            let new = self
+                .repository
+                .update_context_status(executor, context.id, ContextStatusChange::Tombstone)
+                .await?;
+            tombstoned.push(UpsertStatus::Updated {
+                old: Box::new(context.clone()),
+                new: Box::new(new),
+            });
+        }
+        Ok(tombstoned)
     }
 
     /// Nest each of the user's `tasks` under the parent its upstream item names, matched on the
@@ -969,18 +1008,17 @@ impl TaskService {
             );
         }
 
-        // Only a context upstream owns can be an upstream parent: a context the UI owns, or a
-        // tombstone, keeps its own parent, so a mirrored child under it could close a cycle
+        // Only a context upstream owns can be an upstream parent: a context the UI owns keeps its
+        // own parent, so a mirrored child under it could close a cycle
         let context_ids: HashMap<_, ContextId> = projects
             .iter()
             .zip(&upserts)
             .filter(|(_, upsert)| {
-                let context = upsert.value_ref();
-                context
+                upsert
+                    .value_ref()
                     .binding
                     .as_ref()
                     .is_some_and(|binding| binding.mirrored)
-                    && context.status != ContextStatus::Tombstoned
             })
             .map(|(project, upsert)| (project.source_id.clone(), upsert.value_ref().id))
             .collect();
