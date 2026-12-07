@@ -10,6 +10,7 @@ mod billing_support;
 mod billing_webhook;
 mod connection_config;
 mod context_ownership;
+mod context_tombstones;
 mod cron;
 mod data_encryption;
 mod export;

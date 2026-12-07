@@ -77,6 +77,18 @@ Feature: Mirroring TickTick as contexts
       Then the sync brought back 1 task
       And my contexts are exactly as I remembered them
 
+    Scenario: A list that TickTick no longer returns is not tombstoned
+      Given TickTick has these tasks:
+        | id       | list | parent |
+        | t_errand | l1   |        |
+      When I sync my TickTick tasks, whatever the time since the last sync
+      And I remember my contexts
+      And TickTick now has these lists:
+        | id | name            | folder |
+        | l2 | Universal Inbox |        |
+      And I sync my TickTick tasks, whatever the time since the last sync
+      Then my contexts are exactly as I remembered them
+
     Scenario: When TickTick fails to list its folders on the very first sync, the lists are mirrored flat
       Given TickTick fails to list its folders, with the status 500
       When I sync my TickTick tasks, whatever the time since the last sync
