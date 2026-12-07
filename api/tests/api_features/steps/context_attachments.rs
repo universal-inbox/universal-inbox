@@ -1,0 +1,394 @@
+use cucumber::{gherkin::Step, given, then, when};
+use pretty_assertions::assert_eq;
+use serde_json::json;
+use url::Url;
+use uuid::Uuid;
+use wiremock::{
+    Mock, ResponseTemplate,
+    matchers::{header, method, path},
+};
+
+use universal_inbox::{
+    context::{AttachableKind, Attachment, AttachmentId},
+    integration_connection::{IntegrationConnection, IntegrationConnectionStatus},
+    notification::NotificationSyncSourceKind,
+    user::UserId,
+};
+
+use crate::{
+    helpers::{
+        notion::{MY_TOKEN, mock_notion_search},
+        rest::delete_resource,
+    },
+    steps::todoist_project_contexts::context_named,
+    world::ApiWorld,
+};
+
+const PAGE_ID: &str = "0123456789abcdef0123456789abcdef";
+const PARENT_PAGE_ID: &str = "fedcba9876543210fedcba9876543210";
+
+fn notion_url() -> String {
+    format!("https://www.notion.so/Roadmap-{PAGE_ID}")
+}
+
+fn page_title(title: &str) -> serde_json::Value {
+    json!({
+        "title": {
+            "id": "title",
+            "type": "title",
+            "title": [{ "type": "text", "plain_text": title, "text": { "content": title } }]
+        }
+    })
+}
+
+async fn mount_page(world: &mut ApiWorld, id: &str, response: ResponseTemplate) {
+    let app = world.app.get().await;
+    Mock::given(method("GET"))
+        .and(path(format!("/v1/pages/{id}")))
+        .and(header(
+            "authorization",
+            format!("Bearer {MY_TOKEN}").as_str(),
+        ))
+        .respond_with(response)
+        .mount(&app.notion_mock_server)
+        .await;
+}
+
+#[given(expr = "Notion shares the page {string}, under the page {string}")]
+async fn notion_shares_a_page(world: &mut ApiWorld, title: String, parent_title: String) {
+    mount_page(
+        world,
+        PAGE_ID,
+        ResponseTemplate::new(200).set_body_json(json!({
+            "object": "page",
+            "id": PAGE_ID,
+            "url": notion_url(),
+            "last_edited_time": "2026-12-01T10:00:00Z",
+            "parent": { "type": "page_id", "page_id": PARENT_PAGE_ID },
+            "properties": page_title(&title)
+        })),
+    )
+    .await;
+    mount_page(
+        world,
+        PARENT_PAGE_ID,
+        ResponseTemplate::new(200).set_body_json(json!({
+            "object": "page",
+            "id": PARENT_PAGE_ID,
+            "url": format!("https://www.notion.so/Team-{PARENT_PAGE_ID}"),
+            "parent": { "type": "workspace", "workspace": true },
+            "properties": page_title(&parent_title)
+        })),
+    )
+    .await;
+}
+
+#[given("Notion does not share that page with my integration")]
+async fn notion_does_not_share_the_page(world: &mut ApiWorld) {
+    world.app.get().await.notion_mock_server.reset().await;
+    mount_page(
+        world,
+        PAGE_ID,
+        ResponseTemplate::new(404).set_body_json(json!({
+            "object": "error",
+            "status": 404,
+            "code": "object_not_found",
+            "message": "Could not find page"
+        })),
+    )
+    .await;
+}
+
+#[given("Notion has no other page")]
+async fn notion_has_no_other_page(world: &mut ApiWorld) {
+    let app = world.app.get().await;
+    mock_notion_search(&app.notion_mock_server, MY_TOKEN, vec![], None).await;
+}
+
+async fn add_attachment(
+    world: &mut ApiWorld,
+    attached_to: (AttachableKind, Uuid),
+    link: &str,
+    title: Option<String>,
+) -> Result<Attachment, universal_inbox_api::universal_inbox::UniversalInboxError> {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    let mut transaction = app.repository.begin().await.unwrap();
+    let result = app
+        .task_service
+        .read()
+        .await
+        .add_attachment(
+            &mut transaction,
+            user_id,
+            attached_to,
+            Url::parse(link).unwrap(),
+            title,
+        )
+        .await;
+    transaction.commit().await.unwrap();
+    result
+}
+
+#[given(expr = "I add the link {string} to the context {string}")]
+#[when(expr = "I add the link {string} to the context {string}")]
+async fn i_add_a_link(world: &mut ApiWorld, link: String, name: String) {
+    let context = context_named(world, &name).await;
+    add_attachment(world, (AttachableKind::Context, context.id.0), &link, None)
+        .await
+        .unwrap();
+}
+
+#[given(expr = "I add the link {string} to the context {string}, titled {string}")]
+#[when(expr = "I add the link {string} to the context {string}, titled {string}")]
+async fn i_add_a_titled_link(world: &mut ApiWorld, link: String, name: String, title: String) {
+    let context = context_named(world, &name).await;
+    add_attachment(
+        world,
+        (AttachableKind::Context, context.id.0),
+        &link,
+        Some(title),
+    )
+    .await
+    .unwrap();
+}
+
+#[given(expr = "I add the Notion page link to the context {string}")]
+#[when(expr = "I add the Notion page link to the context {string}")]
+async fn i_add_the_notion_link(world: &mut ApiWorld, name: String) {
+    let context = context_named(world, &name).await;
+    add_attachment(
+        world,
+        (AttachableKind::Context, context.id.0),
+        &notion_url(),
+        None,
+    )
+    .await
+    .unwrap();
+}
+
+#[given(expr = "I add the Notion page link to the context {string}, titled {string}")]
+async fn i_add_the_titled_notion_link(world: &mut ApiWorld, name: String, title: String) {
+    let context = context_named(world, &name).await;
+    add_attachment(
+        world,
+        (AttachableKind::Context, context.id.0),
+        &notion_url(),
+        Some(title),
+    )
+    .await
+    .unwrap();
+}
+
+#[then(expr = "adding the link {string} to the context {string} is refused")]
+async fn adding_a_link_is_refused(world: &mut ApiWorld, link: String, name: String) {
+    let context = context_named(world, &name).await;
+    let error = add_attachment(world, (AttachableKind::Context, context.id.0), &link, None)
+        .await
+        .expect_err("The link was accepted");
+    assert!(
+        matches!(
+            error,
+            universal_inbox_api::universal_inbox::UniversalInboxError::InvalidInputData { .. }
+        ),
+        "{error:?}"
+    );
+}
+
+#[when("I sync my Notion notifications, which finds no page")]
+async fn i_sync_notion(world: &mut ApiWorld) {
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    app.notification_service
+        .read()
+        .await
+        .sync_notifications_with_transaction(NotificationSyncSourceKind::Notion, user_id, true)
+        .await
+        .unwrap();
+}
+
+#[when("I disconnect Notion")]
+async fn i_disconnect_notion(world: &mut ApiWorld) {
+    let id = world.notion_sync.connection.as_ref().unwrap().id;
+    let client = world.client();
+    let app = world.app.get().await;
+    let disconnected: Box<IntegrationConnection> = delete_resource(
+        &client,
+        &app.api_address,
+        "integration-connections",
+        id.into(),
+    )
+    .await;
+    assert_eq!(disconnected.status, IntegrationConnectionStatus::Created);
+}
+
+async fn attachments_of(world: &mut ApiWorld, name: &str) -> Vec<Attachment> {
+    let context = context_named(world, name).await;
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    let mut transaction = app.repository.begin().await.unwrap();
+    app.task_service
+        .read()
+        .await
+        .list_attachments(
+            &mut transaction,
+            user_id,
+            (AttachableKind::Context, context.id.0),
+        )
+        .await
+        .unwrap()
+}
+
+#[then(expr = "the context {string} lists these attachments, in this order:")]
+async fn the_context_lists_attachments(world: &mut ApiWorld, name: String, step: &Step) {
+    let attachments = attachments_of(world, &name).await;
+    let actual: Vec<Vec<String>> = attachments
+        .iter()
+        .map(|attachment| {
+            vec![
+                attachment.display_title(),
+                attachment.kind().to_string(),
+                attachment
+                    .enrichment()
+                    .map(|enrichment| enrichment.breadcrumb.join(" / "))
+                    .unwrap_or_default(),
+                attachment.url().to_string(),
+            ]
+        })
+        .collect();
+    let expected: Vec<Vec<String>> = step
+        .table
+        .as_ref()
+        .expect("The step needs a table")
+        .rows
+        .iter()
+        .skip(1)
+        .map(|row| {
+            row.iter()
+                .map(|cell| cell.replace("{notion}", &notion_url()))
+                .collect()
+        })
+        .collect();
+    assert_eq!(actual, expected);
+}
+
+async fn attachment_id_of(world: &mut ApiWorld, name: &str, url: &str) -> AttachmentId {
+    attachments_of(world, name)
+        .await
+        .iter()
+        .find(|attachment| attachment.url().as_str() == url)
+        .unwrap_or_else(|| panic!("No attachment of {url}"))
+        .id
+}
+
+#[when(expr = "I put the attachments of the context {string} in this order: {string}")]
+async fn i_reorder_the_attachments(world: &mut ApiWorld, name: String, urls: String) {
+    let context = context_named(world, &name).await;
+    let mut ordered_ids: Vec<AttachmentId> = vec![];
+    for url in urls.split(", ") {
+        ordered_ids.push(attachment_id_of(world, &name, url).await);
+    }
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    let mut transaction = app.repository.begin().await.unwrap();
+    app.task_service
+        .read()
+        .await
+        .reorder_attachments(
+            &mut transaction,
+            user_id,
+            (AttachableKind::Context, context.id.0),
+            &ordered_ids,
+        )
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+}
+
+#[then(expr = "putting only the first attachment of the context {string} in an order is refused")]
+async fn a_partial_order_is_refused(world: &mut ApiWorld, name: String) {
+    let context = context_named(world, &name).await;
+    let current = attachments_of(world, &name).await;
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    let mut transaction = app.repository.begin().await.unwrap();
+    let result = app
+        .task_service
+        .read()
+        .await
+        .reorder_attachments(
+            &mut transaction,
+            user_id,
+            (AttachableKind::Context, context.id.0),
+            &[current[0].id],
+        )
+        .await;
+    assert!(result.is_err());
+}
+
+#[when(expr = "I remove the link {string} from the context {string}")]
+async fn i_remove_a_link(world: &mut ApiWorld, link: String, name: String) {
+    let id = attachment_id_of(world, &name, &link).await;
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    let mut transaction = app.repository.begin().await.unwrap();
+    app.task_service
+        .read()
+        .await
+        .remove_attachment(&mut transaction, user_id, id)
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+}
+
+#[then(expr = "another user is refused every operation on the attachments of the context {string}")]
+async fn another_user_is_refused(world: &mut ApiWorld, name: String) {
+    let context = context_named(world, &name).await;
+    let attached_to = (AttachableKind::Context, context.id.0);
+    let attachment = attachments_of(world, &name)
+        .await
+        .into_iter()
+        .next()
+        .expect("The context has no attachment");
+    let stranger: UserId = Uuid::new_v4().into();
+    let app = world.app.get().await;
+    let mut transaction = app.repository.begin().await.unwrap();
+    let service = app.task_service.read().await;
+
+    assert!(
+        service
+            .list_attachments(&mut transaction, stranger, attached_to)
+            .await
+            .is_err()
+    );
+    assert!(
+        service
+            .add_attachment(
+                &mut transaction,
+                stranger,
+                attached_to,
+                Url::parse("https://example.com/intruder").unwrap(),
+                None,
+            )
+            .await
+            .is_err()
+    );
+    assert!(
+        service
+            .reorder_attachments(&mut transaction, stranger, attached_to, &[attachment.id])
+            .await
+            .is_err()
+    );
+    assert!(matches!(
+        service
+            .remove_attachment(&mut transaction, stranger, attachment.id)
+            .await,
+        Err(universal_inbox_api::universal_inbox::UniversalInboxError::ItemNotFound(_))
+    ));
+}
+
+#[given("Notion fails with a server error on that page")]
+async fn notion_fails_on_the_page(world: &mut ApiWorld) {
+    world.app.get().await.notion_mock_server.reset().await;
+    mount_page(world, PAGE_ID, ResponseTemplate::new(500)).await;
+}

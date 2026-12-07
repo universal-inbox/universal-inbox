@@ -7,9 +7,10 @@ use uuid::Uuid;
 
 use universal_inbox::{
     context::{
-        AttachableKind, Attachment, AttachmentId, AttachmentKind, Context, ContextBinding,
-        ContextError, ContextId, ContextStatus, ContextStatusChange, MirroredProject,
-        NOTE_BACKEND_LOCAL, Note, NoteBackend, NoteBackendBinding, NoteId,
+        AttachableKind, Attachment, AttachmentEnrichment, AttachmentId, AttachmentKind,
+        AttachmentLink, Context, ContextBinding, ContextError, ContextId, ContextStatus,
+        ContextStatusChange, MirroredProject, NOTE_BACKEND_LOCAL, Note, NoteBackend,
+        NoteBackendBinding, NoteId,
     },
     integration_connection::provider::IntegrationProviderKind,
     task::ProjectId,
@@ -127,11 +128,65 @@ pub trait ContextRepository {
         executor: &mut Transaction<'_, Postgres>,
         attachment: Box<Attachment>,
     ) -> Result<Box<Attachment>, UniversalInboxError>;
+    /// Whether the context or the task belongs to the user
+    async fn attachable_belongs_to_user(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        attached_to: (AttachableKind, Uuid),
+    ) -> Result<bool, UniversalInboxError>;
+    /// The attachments the user has on the context or the task: none when it is not theirs
     async fn list_attachments(
         &self,
         executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
         attached_to: (AttachableKind, Uuid),
     ) -> Result<Vec<Attachment>, UniversalInboxError>;
+    /// Every attachment of the user, whatever it is attached to
+    async fn list_user_attachments(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<Vec<Attachment>, UniversalInboxError>;
+    /// Make the attachment a `ThirdPartyItem` of its provider, rendered with the enrichment, or
+    /// the plain `Url` it started as. The title the user typed is never touched.
+    async fn update_attachment_link(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        id: AttachmentId,
+        link: &AttachmentLink,
+    ) -> Result<(), UniversalInboxError>;
+    /// Take a shared lock on the user's `Validated` connection to the provider, which holds back
+    /// a disconnect until the transaction ends. Returns whether there is such a connection.
+    async fn lock_validated_connection(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        provider: IntegrationProviderKind,
+    ) -> Result<bool, UniversalInboxError>;
+    /// Degrade every `ThirdPartyItem` of the provider to a `Url`. Returns how many were degraded.
+    async fn degrade_attachments_of_provider(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        provider: IntegrationProviderKind,
+    ) -> Result<u64, UniversalInboxError>;
+    /// Give the attachments of the context or the task the order `ordered_ids`, which must list
+    /// each of them exactly once
+    async fn reorder_attachments(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        attached_to: (AttachableKind, Uuid),
+        ordered_ids: &[AttachmentId],
+    ) -> Result<(), UniversalInboxError>;
+    /// Returns whether the attachment of the user existed
+    async fn delete_attachment(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        id: AttachmentId,
+        user_id: UserId,
+    ) -> Result<bool, UniversalInboxError>;
 }
 
 #[async_trait]
@@ -751,36 +806,33 @@ impl ContextRepository for Repository {
             AttachableKind::Context => (Some(attached_id), None),
             AttachableKind::Task => (None, Some(attached_id)),
         };
-        let target_belongs_to_user = match attached_kind {
-            AttachableKind::Context => {
-                context_belongs_to_user(executor, attached_id, attachment.user_id).await?
-            }
-            AttachableKind::Task => {
-                task_belongs_to_user(executor, attached_id, attachment.user_id).await?
-            }
-        };
-        if !target_belongs_to_user {
+        if !self
+            .attachable_belongs_to_user(executor, attachment.user_id, attachment.attached_to)
+            .await?
+        {
             return Err(UniversalInboxError::InvalidInputData {
                 source: None,
                 user_error: format!("{attached_kind} {attached_id} not found"),
             });
         }
 
+        let enrichment = enrichment_to_json(attachment.enrichment())?;
         sqlx::query!(
             r#"
                 INSERT INTO attachment
-                  (id, user_id, context_id, task_id, kind, url, title, provider, position, created_at, updated_at)
+                  (id, user_id, context_id, task_id, kind, url, title, provider, enrichment, position, created_at, updated_at)
                 VALUES
-                  ($1, $2, $3, $4, $5::attachment_kind, $6, $7, $8::integration_provider_kind, $9, $10, $11)
+                  ($1, $2, $3, $4, $5::attachment_kind, $6, $7, $8::integration_provider_kind, $9, $10, $11, $12)
             "#,
             attachment.id.0,
             attachment.user_id.0,
             context_id,
             task_id,
-            attachment.kind.to_string() as _,
-            attachment.url.as_str(),
-            attachment.title,
-            attachment.provider.map(|provider| provider.to_string()) as Option<String>,
+            attachment.kind().to_string() as _,
+            attachment.url().as_str(),
+            attachment.title(),
+            attachment.provider().map(|provider| provider.to_string()) as Option<String>,
+            enrichment,
             attachment.position,
             attachment.created_at.naive_utc(),
             attachment.updated_at.naive_utc(),
@@ -793,68 +845,255 @@ impl ContextRepository for Repository {
     }
 
     #[tracing::instrument(level = "debug", skip_all)]
+    async fn attachable_belongs_to_user(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        attached_to: (AttachableKind, Uuid),
+    ) -> Result<bool, UniversalInboxError> {
+        let (attached_kind, attached_id) = attached_to;
+        match attached_kind {
+            AttachableKind::Context => {
+                context_belongs_to_user(executor, attached_id, user_id).await
+            }
+            AttachableKind::Task => task_belongs_to_user(executor, attached_id, user_id).await,
+        }
+    }
+
+    #[tracing::instrument(level = "debug", skip_all)]
     async fn list_attachments(
         &self,
         executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
         attached_to: (AttachableKind, Uuid),
     ) -> Result<Vec<Attachment>, UniversalInboxError> {
         let (attached_kind, attached_id) = attached_to;
-        let rows = match attached_kind {
-            AttachableKind::Context => {
-                sqlx::query_as!(
-                    AttachmentRow,
-                    r#"
-                        SELECT
-                          id,
-                          user_id,
-                          context_id,
-                          task_id,
-                          kind::TEXT as "kind!",
-                          url,
-                          title,
-                          provider::TEXT as "provider?",
-                          position,
-                          created_at,
-                          updated_at
-                        FROM attachment
-                        WHERE context_id = $1
-                        ORDER BY position ASC, id ASC
-                    "#,
-                    attached_id
-                )
-                .fetch_all(&mut **executor)
-                .await
-            }
-            AttachableKind::Task => {
-                sqlx::query_as!(
-                    AttachmentRow,
-                    r#"
-                        SELECT
-                          id,
-                          user_id,
-                          context_id,
-                          task_id,
-                          kind::TEXT as "kind!",
-                          url,
-                          title,
-                          provider::TEXT as "provider?",
-                          position,
-                          created_at,
-                          updated_at
-                        FROM attachment
-                        WHERE task_id = $1
-                        ORDER BY position ASC, id ASC
-                    "#,
-                    attached_id
-                )
-                .fetch_all(&mut **executor)
-                .await
-            }
-        }
+        let (context_id, task_id) = match attached_kind {
+            AttachableKind::Context => (Some(attached_id), None),
+            AttachableKind::Task => (None, Some(attached_id)),
+        };
+        let rows = sqlx::query_as!(
+            AttachmentRow,
+            r#"
+                SELECT
+                  id,
+                  user_id,
+                  context_id,
+                  task_id,
+                  kind::TEXT as "kind!",
+                  url,
+                  title,
+                  provider::TEXT as "provider?",
+                  enrichment,
+                  position,
+                  created_at,
+                  updated_at
+                FROM attachment
+                WHERE user_id = $1 AND (context_id = $2 OR task_id = $3)
+                ORDER BY position ASC, id ASC
+            "#,
+            user_id.0,
+            context_id,
+            task_id
+        )
+        .fetch_all(&mut **executor)
+        .await
         .context("Failed to fetch attachments from storage")?;
 
         rows.into_iter().map(Attachment::try_from).collect()
     }
+
+    #[tracing::instrument(level = "debug", skip_all)]
+    async fn list_user_attachments(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<Vec<Attachment>, UniversalInboxError> {
+        let rows = sqlx::query_as!(
+            AttachmentRow,
+            r#"
+                SELECT
+                  id,
+                  user_id,
+                  context_id,
+                  task_id,
+                  kind::TEXT as "kind!",
+                  url,
+                  title,
+                  provider::TEXT as "provider?",
+                  enrichment,
+                  position,
+                  created_at,
+                  updated_at
+                FROM attachment
+                WHERE user_id = $1
+                ORDER BY created_at ASC, id ASC
+            "#,
+            user_id.0
+        )
+        .fetch_all(&mut **executor)
+        .await
+        .context("Failed to fetch the attachments of the user from storage")?;
+
+        rows.into_iter().map(Attachment::try_from).collect()
+    }
+
+    #[tracing::instrument(level = "debug", skip_all)]
+    async fn update_attachment_link(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        id: AttachmentId,
+        link: &AttachmentLink,
+    ) -> Result<(), UniversalInboxError> {
+        let (kind, provider, enrichment) = match link {
+            AttachmentLink::ThirdPartyItem {
+                provider,
+                enrichment,
+            } => (
+                AttachmentKind::ThirdPartyItem,
+                Some(provider.to_string()),
+                enrichment_to_json(Some(enrichment))?,
+            ),
+            AttachmentLink::Url => (AttachmentKind::Url, None, None),
+        };
+        sqlx::query!(
+            r#"
+                UPDATE attachment
+                SET
+                  kind = $2::attachment_kind,
+                  provider = $3::integration_provider_kind,
+                  enrichment = $4,
+                  updated_at = $5
+                WHERE id = $1
+            "#,
+            id.0,
+            kind.to_string() as _,
+            provider as Option<String>,
+            enrichment,
+            Utc::now().naive_utc(),
+        )
+        .execute(&mut **executor)
+        .await
+        .context("Failed to update the enrichment of the attachment in storage")?;
+
+        Ok(())
+    }
+
+    #[tracing::instrument(level = "debug", skip_all)]
+    async fn lock_validated_connection(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        provider: IntegrationProviderKind,
+    ) -> Result<bool, UniversalInboxError> {
+        Ok(sqlx::query_scalar!(
+            r#"
+                SELECT id
+                FROM integration_connection
+                WHERE user_id = $1
+                  AND provider_kind = $2::integration_provider_kind
+                  AND status = 'Validated'
+                FOR SHARE
+            "#,
+            user_id.0,
+            provider.to_string() as _,
+        )
+        .fetch_optional(&mut **executor)
+        .await
+        .context("Failed to lock the integration connection of the provider")?
+        .is_some())
+    }
+
+    #[tracing::instrument(level = "debug", skip_all)]
+    async fn degrade_attachments_of_provider(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        provider: IntegrationProviderKind,
+    ) -> Result<u64, UniversalInboxError> {
+        Ok(sqlx::query!(
+            r#"
+                UPDATE attachment
+                SET kind = 'Url', provider = NULL, enrichment = NULL, updated_at = $3
+                WHERE user_id = $1 AND provider = $2::integration_provider_kind
+            "#,
+            user_id.0,
+            provider.to_string() as _,
+            Utc::now().naive_utc(),
+        )
+        .execute(&mut **executor)
+        .await
+        .context("Failed to degrade the attachments of a provider in storage")?
+        .rows_affected())
+    }
+
+    #[tracing::instrument(level = "debug", skip_all)]
+    async fn reorder_attachments(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        attached_to: (AttachableKind, Uuid),
+        ordered_ids: &[AttachmentId],
+    ) -> Result<(), UniversalInboxError> {
+        let current: Vec<AttachmentId> = self
+            .list_attachments(executor, user_id, attached_to)
+            .await?
+            .into_iter()
+            .map(|attachment| attachment.id)
+            .collect();
+        let mut expected = current.iter().map(|id| id.0).collect::<Vec<_>>();
+        let mut requested = ordered_ids.iter().map(|id| id.0).collect::<Vec<_>>();
+        expected.sort();
+        requested.sort();
+        if expected != requested {
+            return Err(UniversalInboxError::InvalidInputData {
+                source: None,
+                user_error: "The new order must list every attachment exactly once".to_string(),
+            });
+        }
+
+        for (position, id) in ordered_ids.iter().enumerate() {
+            sqlx::query!(
+                "UPDATE attachment SET position = $2 WHERE id = $1 AND user_id = $3",
+                id.0,
+                position as i32,
+                user_id.0,
+            )
+            .execute(&mut **executor)
+            .await
+            .context("Failed to reorder the attachments in storage")?;
+        }
+
+        Ok(())
+    }
+
+    #[tracing::instrument(level = "debug", skip_all)]
+    async fn delete_attachment(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        id: AttachmentId,
+        user_id: UserId,
+    ) -> Result<bool, UniversalInboxError> {
+        Ok(sqlx::query!(
+            "DELETE FROM attachment WHERE id = $1 AND user_id = $2",
+            id.0,
+            user_id.0
+        )
+        .execute(&mut **executor)
+        .await
+        .context("Failed to delete the attachment from storage")?
+        .rows_affected()
+            > 0)
+    }
+}
+
+fn enrichment_to_json(
+    enrichment: Option<&AttachmentEnrichment>,
+) -> Result<Option<serde_json::Value>, UniversalInboxError> {
+    Ok(enrichment
+        .map(serde_json::to_value)
+        .transpose()
+        .context("Failed to serialize the enrichment of an attachment")?)
 }
 
 /// The database does not tie the `user_id` of a row to the one of the context or task it points
@@ -1009,6 +1248,7 @@ struct AttachmentRow {
     url: String,
     title: Option<String>,
     provider: Option<String>,
+    enrichment: Option<serde_json::Value>,
     position: i32,
     created_at: NaiveDateTime,
     updated_at: NaiveDateTime,
@@ -1040,17 +1280,45 @@ impl TryFrom<AttachmentRow> for Attachment {
             output: row.url.clone(),
         })?;
 
-        Ok(Attachment {
-            id: AttachmentId(row.id),
-            user_id: row.user_id.into(),
+        let enrichment = row
+            .enrichment
+            .map(serde_json::from_value::<AttachmentEnrichment>)
+            .transpose()
+            .context("Failed to parse the enrichment of an attachment")?;
+
+        let provider = row.provider.as_deref().map(parse_provider).transpose()?;
+        let link = match (kind, provider, enrichment) {
+            (AttachmentKind::Url, None, None) => AttachmentLink::Url,
+            (AttachmentKind::ThirdPartyItem, Some(provider), Some(enrichment)) => {
+                AttachmentLink::ThirdPartyItem {
+                    provider,
+                    enrichment,
+                }
+            }
+            _ => {
+                return Err(UniversalInboxError::Unexpected(anyhow!(
+                    "Attachment {} has an inconsistent kind, provider and enrichment in storage",
+                    row.id
+                )));
+            }
+        };
+
+        Attachment::from_parts(
+            AttachmentId(row.id),
+            row.user_id.into(),
             attached_to,
-            kind,
             url,
-            title: row.title,
-            provider: row.provider.as_deref().map(parse_provider).transpose()?,
-            position: row.position,
-            created_at: DateTime::<Utc>::from_naive_utc_and_offset(row.created_at, Utc),
-            updated_at: DateTime::<Utc>::from_naive_utc_and_offset(row.updated_at, Utc),
+            row.title,
+            link,
+            row.position,
+            DateTime::<Utc>::from_naive_utc_and_offset(row.created_at, Utc),
+            DateTime::<Utc>::from_naive_utc_and_offset(row.updated_at, Utc),
+        )
+        .map_err(|err| {
+            UniversalInboxError::Unexpected(anyhow!(
+                "Attachment {} is invalid in storage: {err}",
+                row.id
+            ))
         })
     }
 }

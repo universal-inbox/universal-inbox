@@ -8,7 +8,6 @@ use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumIter, EnumString, IntoStaticStr};
-use url::Url;
 use uuid::Uuid;
 
 use crate::{
@@ -16,8 +15,10 @@ use crate::{
     third_party::integrations::ticktick::is_ticktick_folder_source_id, user::UserId,
 };
 
+mod attachment;
 mod ownership;
 
+pub use attachment::*;
 pub use ownership::*;
 
 /// A named place work belongs to. Contexts form a tree and each has exactly one [`Note`].
@@ -164,6 +165,7 @@ pub enum ContextError {
         change: ContextStatusChange,
     },
     InvalidNoteBackendKind,
+    InvalidAttachmentUrl(String),
 }
 
 impl fmt::Display for ContextError {
@@ -180,6 +182,9 @@ impl fmt::Display for ContextError {
             }
             ContextError::InvalidNoteBackendKind => {
                 write!(f, "An external note backend cannot be of kind Local")
+            }
+            ContextError::InvalidAttachmentUrl(reason) => {
+                write!(f, "An attachment must be an http(s) link: {reason}")
             }
         }
     }
@@ -444,59 +449,6 @@ impl NoteBackendBinding {
 
 /// Value of `note.backend_kind` for a local note
 pub const NOTE_BACKEND_LOCAL: &str = "Local";
-
-/// A link attached to a context or to a task.
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
-pub struct Attachment {
-    pub id: AttachmentId,
-    pub user_id: UserId,
-    pub attached_to: (AttachableKind, Uuid),
-    pub kind: AttachmentKind,
-    pub url: Url,
-    pub title: Option<String>,
-    pub provider: Option<IntegrationProviderKind>,
-    pub position: i32,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-#[derive(
-    Debug,
-    Serialize,
-    Deserialize,
-    PartialEq,
-    Clone,
-    Copy,
-    Eq,
-    Hash,
-    EnumString,
-    EnumIter,
-    IntoStaticStr,
-    Display,
-)]
-pub enum AttachableKind {
-    Context,
-    Task,
-}
-
-#[derive(
-    Debug,
-    Serialize,
-    Deserialize,
-    PartialEq,
-    Clone,
-    Copy,
-    Eq,
-    Hash,
-    EnumString,
-    EnumIter,
-    IntoStaticStr,
-    Display,
-)]
-pub enum AttachmentKind {
-    Url,
-    ThirdPartyItem,
-}
 
 macro_rules! uuid_newtype {
     ($(#[$meta:meta])* $name:ident) => {
