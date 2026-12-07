@@ -95,7 +95,7 @@ jobs:
         uses: actions/checkout@v6
       - name: Setup devenv
         uses: ./.github/actions/setup-devenv
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           shared-key: ci
       - name: Clippy check
@@ -113,7 +113,7 @@ jobs:
         uses: actions/checkout@v6
       - name: Setup devenv
         uses: ./.github/actions/setup-devenv
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           shared-key: ci
       - name: Collect shared package coverage data
@@ -144,7 +144,7 @@ jobs:
         uses: actions/checkout@v6
       - name: Setup devenv
         uses: ./.github/actions/setup-devenv
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           shared-key: ci
       - name: Collect web coverage data
@@ -192,7 +192,7 @@ jobs:
         uses: actions/checkout@v6
       - name: Setup devenv
         uses: ./.github/actions/setup-devenv
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           shared-key: ci
       - name: Install web dependencies and build WASM frontend
