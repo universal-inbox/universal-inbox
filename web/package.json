@@ -2,10 +2,10 @@
   "devDependencies": {
     "@iconify-json/logos": "^1.2.21",
     "@iconify-json/mdi": "^1.2.3",
-    "@iconify-json/tabler": "^1.2.48",
+    "@iconify-json/tabler": "^1.2.49",
     "@iconify/tailwind4": "^1.2.3",
-    "@rspack/cli": "^2.3.4",
-    "@rspack/core": "^2.3.4",
+    "@rspack/cli": "^2.3.6",
+    "@rspack/core": "^2.3.6",
     "@tailwindcss/typography": "^0.5.20",
     "flatpickr": "^4.6.13",
     "flyonui": "^2.4.1",
@@ -14,7 +14,7 @@
     "typescript": "7.0.2"
   },
   "dependencies": {
-    "@iconify-json/lucide": "^1.2.162",
+    "@iconify-json/lucide": "^1.2.165",
     "crisp-sdk-web": "^1.2.1"
   },
   "overrides": {
