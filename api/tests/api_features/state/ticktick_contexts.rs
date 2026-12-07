@@ -10,6 +10,7 @@ pub struct TickTickContexts {
     pub folders: Vec<TickTickProjectGroup>,
     pub lists: Vec<TickTickProject>,
     pub tasks: Vec<TickTickItem>,
+    pub lists_created_after_the_mirroring: Vec<TickTickProject>,
     /// `None`: TickTick lists its folders; `Some(status)`: it answers that status instead
     pub folders_failure: Option<u16>,
     pub results: Vec<TaskCreationResult>,

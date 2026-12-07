@@ -84,11 +84,28 @@ Feature: Mirroring Todoist projects as contexts
 
   Rule: A failing context step does not change the task sync
 
-    Scenario: Todoist fails to list the projects after the items were synced
-      When I sync the tasks of my Todoist connection, which reports no item and cannot list the projects
+    Scenario: Todoist fails to list the projects after the items were synced, with the inbox mirrored
+      Given Todoist lists these projects:
+        | id   | name  | state  | parent | inbox |
+        | 1111 | Inbox | active |        | yes   |
+      When I sync the tasks of my Todoist connection, which reports no item
+      And I sync the tasks of my Todoist connection again, which reports no item and cannot list the projects
       Then the sync created no task
-      And I have no context
       And my Todoist connection recorded a completed tasks sync, without failure
+
+  Rule: A sync that cannot mirror the projects, with no inbox yet, is retried whole
+
+    Scenario: The first sync fails before fetching the items, and the next one brings every task
+      When I try to sync the tasks of my Todoist connection, which cannot list the projects and is never asked for its items
+      Then the sync failed with "Recoverable error: Failed to sync Todoist resources"
+      And my Todoist connection recorded the failure "Failed to synchronize the Todoist projects"
+      And I have no context
+      Given Todoist lists these projects:
+        | id   | name  | state  | parent | inbox |
+        | 1111 | Inbox | active |        | yes   |
+      When the backoff of my Todoist tasks sync has elapsed
+      And I sync the tasks of my Todoist connection again, which reports its items
+      Then every task of mine is bound to the context "Inbox"
 
   Rule: A task is bound to the context of its Todoist project, by project id
 
@@ -97,6 +114,14 @@ Feature: Mirroring Todoist projects as contexts
       And Todoist reports its items
       When I sync the tasks of my Todoist connection
       Then every task of mine is bound to the context of its Todoist project, by project id
+
+    Scenario: A task whose project is not mirrored yet is bound to the inbox
+      Given Todoist can list these projects:
+        | id   | name  | state  | parent | inbox |
+        | 1111 | Inbox | active |        | yes   |
+      And Todoist reports its items
+      When I sync the tasks of my Todoist connection
+      Then every task of mine is bound to the context "Inbox"
 
     Scenario: A project rename keeps the bound tasks, and a rerun of the backfill changes nothing
       Given Todoist can list my projects
@@ -118,14 +143,14 @@ Feature: Mirroring Todoist projects as contexts
       And Todoist reports its items
       When I sync the tasks of my Todoist connection
       And I remember my tasks, with their contexts
-      And my tasks lose their context
+      And my tasks are all bound to the context "Project2"
       And the context "Project2" is bound to the Todoist project "5555" instead
       And the contexts of my Todoist tasks are backfilled
       Then the backfill bound the tasks of "Inbox", left the tasks of "Project2" unmatched, and found none unreadable
-      And my tasks of "Inbox" are bound to the context "Inbox", and my tasks of "Project2" to none
+      And my tasks of "Inbox" are bound to the context "Inbox", and my tasks of "Project2" to the context "Project2"
       When the contexts of my Todoist tasks are backfilled again
       Then the backfill bound no task, and still left the tasks of "Project2" unmatched
-      And my tasks of "Inbox" are bound to the context "Inbox", and my tasks of "Project2" to none
+      And my tasks of "Inbox" are bound to the context "Inbox", and my tasks of "Project2" to the context "Project2"
 
     Scenario: The backfill corrects a stale binding, and a rerun changes nothing
       Given Todoist can list my projects

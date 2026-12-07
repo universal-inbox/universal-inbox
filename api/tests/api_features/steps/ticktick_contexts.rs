@@ -122,6 +122,19 @@ fn ticktick_now_has_these_tasks(world: &mut ApiWorld, step: &Step) {
     world.ticktick_contexts.tasks = tasks_from(step);
 }
 
+#[when(
+    expr = "TickTick creates the list {string} as {string} once its lists are mirrored, with the task {string}"
+)]
+fn ticktick_creates_a_list_after_the_mirroring(
+    world: &mut ApiWorld,
+    name: String,
+    list_id: String,
+    task_id: String,
+) {
+    world.ticktick_contexts.lists_created_after_the_mirroring = vec![list(&list_id, &name, None)];
+    world.ticktick_contexts.tasks = vec![item(&task_id, &list_id, None)];
+}
+
 #[given(expr = "TickTick fails to list its folders, with the status {int}")]
 #[when(expr = "TickTick now fails to list its folders, with the status {int}")]
 fn ticktick_fails_to_list_its_folders(world: &mut ApiWorld, status: u16) {
@@ -130,6 +143,7 @@ fn ticktick_fails_to_list_its_folders(world: &mut ApiWorld, status: u16) {
 
 async fn serve_ticktick(world: &mut ApiWorld) {
     let state = &world.ticktick_contexts;
+    let late_lists = state.lists_created_after_the_mirroring.clone();
     let (lists, folders, tasks, failure) = (
         state.lists.clone(),
         state.folders.clone(),
@@ -139,7 +153,17 @@ async fn serve_ticktick(world: &mut ApiWorld) {
     let app = world.app.get().await;
     let server = &app.ticktick_mock_server;
     server.reset().await;
-    mock_ticktick_list_projects_service(server, &lists).await;
+    let all_lists = [lists.clone(), late_lists.clone()].concat();
+    if !late_lists.is_empty() {
+        Mock::given(method("GET"))
+            .and(path("/project"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&lists))
+            .up_to_n_times(1)
+            .expect(1)
+            .mount(server)
+            .await;
+    }
+    mock_ticktick_list_projects_service(server, &all_lists).await;
     let answer = match failure {
         Some(status) => ResponseTemplate::new(status),
         None => ResponseTemplate::new(200).set_body_json(&folders),
@@ -157,7 +181,7 @@ async fn serve_ticktick(world: &mut ApiWorld) {
             .collect()
     };
     mock_ticktick_inbox_data_service(server, &of_project(INBOX_PROJECT_ID)).await;
-    for list in &lists {
+    for list in &all_lists {
         mock_ticktick_list_tasks_service(server, &list.id, &of_project(&list.id)).await;
     }
 }
@@ -218,7 +242,7 @@ fn known_task(world: &ApiWorld, source_id: &str) -> TaskId {
 async fn the_task_is_in_the_context(world: &mut ApiWorld, source_id: String, name: String) {
     let context = context_named(world, &name).await;
     let task = read_task(world, known_task(world, &source_id)).await;
-    assert_eq!(task.context_id, Some(context.id));
+    assert_eq!(task.context_id, context.id);
 }
 
 #[derive(Clone, Copy)]
@@ -598,7 +622,7 @@ async fn i_create_a_task_under_a_task(world: &mut ApiWorld, parent_source_id: St
 async fn the_created_task_is_in_the_context(world: &mut ApiWorld, name: String) {
     let context = context_named(world, &name).await;
     let task = world.ticktick_contexts.created_task.clone().unwrap();
-    assert_eq!(task.context_id, Some(context.id));
+    assert_eq!(task.context_id, context.id);
 }
 
 #[then(

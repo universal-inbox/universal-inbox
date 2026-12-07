@@ -83,6 +83,7 @@ mod status;
 mod sync_scheduling;
 mod task_contexts;
 mod task_manager_choice;
+mod task_migration;
 mod tasks;
 mod third_party;
 mod throttle;

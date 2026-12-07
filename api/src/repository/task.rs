@@ -38,7 +38,8 @@ use super::{
 pub struct TaskContextBackfill {
     /// Tasks bound by this run
     pub bound: u64,
-    /// Todoist tasks still without a context (project deleted upstream, or no context yet)
+    /// Tasks whose project has no mirrored context (deleted upstream, or not mirrored yet): they
+    /// keep the context they have
     pub unmatched: u64,
     /// Todoist tasks whose Todoist item could not be read
     pub unreadable: u64,
@@ -153,8 +154,7 @@ impl Repository {
         tasks: impl IntoIterator<Item = &'a mut Task>,
     ) -> Result<(), UniversalInboxError> {
         let tasks: Vec<&mut Task> = tasks.into_iter().collect();
-        let mut context_ids: Vec<ContextId> =
-            tasks.iter().filter_map(|task| task.context_id).collect();
+        let mut context_ids: Vec<ContextId> = tasks.iter().map(|task| task.context_id).collect();
         if context_ids.is_empty() {
             return Ok(());
         }
@@ -170,8 +170,7 @@ impl Repository {
             .map(|context| (context.id, context.user_id))
             .collect();
         for task in tasks {
-            task.context = task
-                .context_id
+            task.context = Some(task.context_id)
                 .filter(|id| owners.get(id) == Some(&task.user_id))
                 .and_then(|id| summaries.get(&id).cloned());
         }
@@ -212,7 +211,6 @@ impl TaskRepository for Repository {
                   task.due_at as task__due_at,
                   task.tags as task__tags,
                   task.parent_id as task__parent_id,
-                  task.project as task__project,
                   task.context_id as task__context_id,
                   task.is_recurring as task__is_recurring,
                   task.created_at as task__created_at,
@@ -304,7 +302,6 @@ impl TaskRepository for Repository {
                   task.due_at as task__due_at,
                   task.tags as task__tags,
                   task.parent_id as task__parent_id,
-                  task.project as task__project,
                   task.context_id as task__context_id,
                   task.is_recurring as task__is_recurring,
                   task.created_at as task__created_at,
@@ -416,7 +413,6 @@ impl TaskRepository for Repository {
                   task.due_at as task__due_at,
                   task.tags as task__tags,
                   task.parent_id as task__parent_id,
-                  task.project as task__project,
                   task.context_id as task__context_id,
                   task.is_recurring as task__is_recurring,
                   task.created_at as task__created_at,
@@ -503,7 +499,6 @@ impl TaskRepository for Repository {
                   task.due_at as task__due_at,
                   task.tags as task__tags,
                   task.parent_id as task__parent_id,
-                  task.project as task__project,
                   task.context_id as task__context_id,
                   task.is_recurring as task__is_recurring,
                   task.created_at as task__created_at,
@@ -653,7 +648,6 @@ impl TaskRepository for Repository {
                     due_at,
                     tags,
                     parent_id,
-                    project,
                     context_id,
                     is_recurring,
                     created_at,
@@ -664,7 +658,7 @@ impl TaskRepository for Repository {
                     user_id
                   )
                 VALUES
-                  ($1, $2, $3, $4::task_status, $5, $6, $7, $8, $9, $10, $18, $11, $12, $13, $14::task_kind, $15, $16, $17)
+                  ($1, $2, $3, $4::task_status, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::task_kind, $15, $16, $17)
             "#,
             task.id.0,
             task.title,
@@ -676,7 +670,7 @@ impl TaskRepository for Repository {
             Json(task.due_at.clone()) as Json<Option<DueDate>>,
             &task.tags,
             task.parent_id.map(|id| id.0),
-            task.project,
+            task.context_id.0,
             task.is_recurring,
             task.created_at.naive_utc(),
             task.updated_at.naive_utc(),
@@ -685,8 +679,7 @@ impl TaskRepository for Repository {
             task.sink_item
                 .as_ref()
                 .map(|item| item.id.0),
-            task.user_id.0,
-            task.context_id.map(|id| id.0)
+            task.user_id.0
         )
         .execute(&mut **executor)
         .await
@@ -785,7 +778,6 @@ impl TaskRepository for Repository {
                   task.due_at as task__due_at,
                   task.tags as task__tags,
                   task.parent_id as task__parent_id,
-                  task.project as task__project,
                   task.context_id as task__context_id,
                   task.is_recurring as task__is_recurring,
                   task.created_at as task__created_at,
@@ -855,7 +847,6 @@ impl TaskRepository for Repository {
                 task.due_at as task__due_at,
                 task.tags as task__tags,
                 task.parent_id as task__parent_id,
-                task.project as task__project,
                 task.context_id as task__context_id,
                 task.is_recurring as task__is_recurring,
                 task.created_at as task__created_at,
@@ -925,7 +916,7 @@ impl TaskRepository for Repository {
 
         if let Some(existing_task) = existing_task {
             // The request only *asserts* the fields the integration owns. For the
-            // declinable ones (`title`, `due_at`, `project`) an absent value means
+            // declinable ones (`title`, `due_at`, `context_id`) an absent value means
             // "keep what is stored", so the comparison target — and the `new` task
             // reported back — resolve against `existing_task` rather than against
             // the request's seed. This keeps the equality check in agreement with
@@ -939,10 +930,6 @@ impl TaskRepository for Repository {
                     .due_at
                     .clone()
                     .value_or(existing_task.due_at.clone()),
-                project: task_request
-                    .project
-                    .clone()
-                    .value_or(existing_task.project.clone()),
                 // Only the integration owning the binding changes it
                 context_id: task_request
                     .context_id
@@ -1015,15 +1002,10 @@ impl TaskRepository for Repository {
             separated
                 .push("tags = ")
                 .push_bind_unseparated(&task_request.tags);
-            if task_request.project.has_value() {
-                separated
-                    .push("project = ")
-                    .push_bind_unseparated(task_request.project.clone().into_value());
-            }
             if let Some(context_id) = &task_request.context_id.value {
                 separated
                     .push("context_id = ")
-                    .push_bind_unseparated(context_id.map(|id| id.0));
+                    .push_bind_unseparated(context_id.0);
             }
             separated
                 .push("is_recurring = ")
@@ -1085,7 +1067,6 @@ impl TaskRepository for Repository {
                     due_at,
                     tags,
                     parent_id,
-                    project,
                     context_id,
                     is_recurring,
                     created_at,
@@ -1096,7 +1077,7 @@ impl TaskRepository for Repository {
                     user_id
                   )
                 VALUES
-                  ($1, $2, $3, $4::task_status, $5, $6, $7, $8, $9, $10, $18, $11, $12, $13, $14::task_kind, $15, $16, $17)
+                  ($1, $2, $3, $4::task_status, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::task_kind, $15, $16, $17)
                 RETURNING
                   id
             "#,
@@ -1111,15 +1092,14 @@ impl TaskRepository for Repository {
                     &task_request.tags,
                     // A new task starts at the top level: the nest pass of the sync sets its parent
                     None::<Uuid>,
-                    task_request.project.clone().into_value(),
+                    task_request.context_id.clone().into_value().0,
                     task_request.is_recurring,
                     task_request.created_at.naive_utc(),
                     task_request.updated_at.naive_utc(),
                     task_request.kind.to_string() as _,
                     task_request.source_item.id.0,
                     task_request.sink_item.as_ref().map(|item| item.id.0),
-                    task_request.user_id.0,
-                    task_request.context_id.clone().into_value().map(|id| id.0)
+                    task_request.user_id.0
                 )
                 .fetch_one(&mut **executor)
                 .await
@@ -1229,8 +1209,8 @@ impl TaskRepository for Repository {
                 };
             // Never clears a binding: no context for the project leaves the task as it is
             let resolved = project_id.and_then(|id| contexts.get(&id));
-            match (resolved, candidate.context_id) {
-                (Some(context_id), current) if current != Some(*context_id) => {
+            match resolved {
+                Some(context_id) if *context_id != candidate.context_id => {
                     backfill.bound += sqlx::query!(
                         "UPDATE task SET context_id = $1 WHERE id = $2",
                         context_id,
@@ -1243,7 +1223,7 @@ impl TaskRepository for Repository {
                     })?
                     .rows_affected();
                 }
-                (None, None) => backfill.unmatched += 1,
+                None => backfill.unmatched += 1,
                 _ => {}
             }
         }
@@ -1251,7 +1231,7 @@ impl TaskRepository for Repository {
         if backfill.unmatched > 0 {
             warn!(
                 { attr::USER_ID } = user_id.to_string(),
-                "{} {task_manager} task(s) have no context for their project and stay unbound",
+                "{} {task_manager} task(s) have no context for their project and keep their current one",
                 backfill.unmatched
             );
         }
@@ -1385,11 +1365,7 @@ impl TaskRepository for Repository {
         if let Some(project) = project {
             separated
                 .push(" context_id = ")
-                .push_bind_unseparated(project.context_id.map(|id| id.0));
-            // Deprecated column, kept filled until it is dropped
-            separated
-                .push(" project = ")
-                .push_bind_unseparated(project.project_name.clone());
+                .push_bind_unseparated(project.context_id.0);
         }
 
         if let Some(due_at) = &patch.due_at {
@@ -1451,7 +1427,6 @@ impl TaskRepository for Repository {
                   task.due_at as task__due_at,
                   task.tags as task__tags,
                   task.parent_id as task__parent_id,
-                  task.project as task__project,
                   task.context_id as task__context_id,
                   task.is_recurring as task__is_recurring,
                   task.created_at as task__created_at,
@@ -1485,10 +1460,7 @@ impl TaskRepository for Repository {
         if let Some(project) = project {
             separated
                 .push(" context_id IS DISTINCT FROM ")
-                .push_bind_unseparated(project.context_id.map(|id| id.0));
-            separated
-                .push(" project != ")
-                .push_bind_unseparated(project.project_name.clone());
+                .push_bind_unseparated(project.context_id.0);
         }
 
         if let Some(sink_item_id) = &patch.sink_item_id {
@@ -1580,7 +1552,6 @@ impl TaskRepository for Repository {
                   task.due_at as task__due_at,
                   task.tags as task__tags,
                   task.parent_id as task__parent_id,
-                  task.project as task__project,
                   task.context_id as task__context_id,
                   task.is_recurring as task__is_recurring,
                   task.created_at as task__created_at,
@@ -1660,8 +1631,7 @@ pub struct TaskRow {
     due_at: Json<Option<DueDate>>,
     tags: Vec<String>,
     parent_id: Option<Uuid>,
-    project: String,
-    context_id: Option<Uuid>,
+    context_id: Uuid,
     is_recurring: bool,
     created_at: NaiveDateTime,
     updated_at: NaiveDateTime,
@@ -1693,7 +1663,6 @@ impl FromRowWithPrefix<'_, PgRow> for TaskRow {
             due_at: row.try_get(format!("{prefix}due_at").as_str())?,
             tags: row.try_get(format!("{prefix}tags").as_str())?,
             parent_id: row.try_get(format!("{prefix}parent_id").as_str())?,
-            project: row.try_get(format!("{prefix}project").as_str())?,
             context_id: row.try_get(format!("{prefix}context_id").as_str())?,
             is_recurring: row.try_get(format!("{prefix}is_recurring").as_str())?,
             created_at: row.try_get(format!("{prefix}created_at").as_str())?,
@@ -1773,8 +1742,7 @@ impl TryFrom<&TaskRow> for Task {
             due_at: row.due_at.0.clone(),
             tags: row.tags.clone(),
             parent_id: row.parent_id.map(|id| id.into()),
-            project: row.project.to_string(),
-            context_id: row.context_id.map(|id| id.into()),
+            context_id: row.context_id.into(),
             // Filled by `Repository::hydrate_task_contexts`
             context: None,
             is_recurring: row.is_recurring,
@@ -1801,7 +1769,7 @@ pub struct TaskSummaryRow {
     priority: i32,
     due_at: Json<Option<DueDate>>,
     tags: Vec<String>,
-    context_id: Option<Uuid>,
+    context_id: Uuid,
     context_name: Option<String>,
 }
 
@@ -1820,7 +1788,7 @@ impl TryFrom<&TaskSummaryRow> for TaskSummary {
             priority,
             due_at: row.due_at.0.clone(),
             tags: row.tags.clone(),
-            context_id: row.context_id.map(Into::into),
+            context_id: row.context_id.into(),
             context_name: row.context_name.clone(),
         })
     }

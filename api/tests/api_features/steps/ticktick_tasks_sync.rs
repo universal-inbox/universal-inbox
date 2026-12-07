@@ -22,6 +22,7 @@ use universal_inbox_api::repository::integration_connection::IntegrationConnecti
 use crate::{
     common::settings,
     helpers::{
+        context::context_names,
         integration_connection::create_ticktick_integration_connection,
         notification::{linear::sync_linear_tasks_response, list_notifications_with_tasks},
         rest::get_resource,
@@ -239,11 +240,17 @@ async fn ticktick_received_no_request(world: &mut ApiWorld) {
 }
 
 #[then("every TickTick task became a task")]
-fn every_task_became_a_task(world: &mut ApiWorld) {
+async fn every_task_became_a_task(world: &mut ApiWorld) {
     let user_id = world.user().id;
+    let context_names = context_names(world.app.get().await, user_id).await;
     let items = world.ticktick_tasks.reported.clone().unwrap();
     assert_eq!(world.ticktick_tasks.results.len(), items.len());
-    assert_sync_ticktick_items(&world.ticktick_tasks.results, &items, user_id);
+    assert_sync_ticktick_items(
+        &world.ticktick_tasks.results,
+        &items,
+        user_id,
+        &context_names,
+    );
 }
 
 #[then("the task I already had was updated from the second TickTick task")]
@@ -270,7 +277,7 @@ async fn the_known_task_was_updated(world: &mut ApiWorld) {
             .map(|tag| tag.name.to_string())
             .collect::<Vec<_>>()
     );
-    assert_eq!(task.project, project.name);
+    assert_eq!(task.context.as_ref().unwrap().name, project.name);
     assert_eq!(
         task.source_item.data,
         ThirdPartyItemData::TickTickItem(Box::new(second))

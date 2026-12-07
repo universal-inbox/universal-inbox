@@ -51,6 +51,7 @@ pub mod context;
 pub mod integration_connection;
 pub mod jobs;
 pub mod mailer;
+pub mod migration;
 pub mod notification;
 pub mod notion;
 pub mod oauth2_cimd;
