@@ -84,7 +84,6 @@ pub fn build_sentry_layer<S>() -> impl Layer<S>
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
 {
-    // Breadcrumbs first, so that a warning is attached to the error after it.
     BreadcrumbLayer::new()
         .with_filter(breadcrumb_filter())
         .and_then(ErrorLayer::new().with_filter(error_filter()))

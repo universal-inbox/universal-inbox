@@ -61,12 +61,7 @@ pub fn split_creation_challenge(body: &str) -> (CreationChallengeResponse, Strin
 /// `RegisterPublicKeyCredential` (or `PublicKeyCredential`) and splice
 /// in the `nonce` field at the top level.
 pub fn finish_body_with_nonce<T: serde::Serialize>(credential: &T, nonce: &str) -> Value {
-    // Through a string: `to_value` is not human readable, so it would write the
-    // credential ids as arrays of bytes instead of base64 strings.
-    let mut value: Value = serde_json::from_str(
-        &serde_json::to_string(credential).expect("Credential serializes to JSON"),
-    )
-    .expect("Credential serializes to a JSON object");
+    let mut value = serde_json::to_value(credential).expect("Credential serializes to JSON object");
     if let Some(obj) = value.as_object_mut() {
         obj.insert("nonce".to_string(), Value::String(nonce.to_string()));
     }
