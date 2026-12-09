@@ -4,6 +4,7 @@ mod common;
 #[allow(dead_code)]
 #[path = "../common/helpers/mod.rs"]
 mod helpers;
+mod test_api_client;
 mod test_cache;
 mod test_cimd_settings;
 mod test_cron;

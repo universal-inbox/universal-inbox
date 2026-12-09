@@ -122,6 +122,21 @@ Feature: Handling a Notion page content event
       When the Notion job handles an update of 60 blocks, visible to me only
       Then Notion was asked to read 50 blocks
 
+    Scenario: The blocks of an update are read concurrently
+      Given I am connected to Notion, in a workspace of its own
+      And Notion serves 10 blocks without any mention, each answering after 300 ms
+      When the Notion job handles an update of 10 blocks, visible to me only
+      Then Notion was asked to read 10 blocks
+      And the job took less than 1500 ms
+
+    Scenario: The blocks that mention me are read concurrently, then saved
+      Given I am connected to Notion, in a workspace of its own
+      And Notion serves 10 blocks that mention me, each answering after 300 ms
+      When the Notion job handles an update of 10 blocks, visible to me only
+      And I look at my unread Notion notifications
+      Then I have 10 Notion notifications listed
+      And the job took less than 2500 ms
+
   Rule: Switching the mention sync off stops the blocks that the user already follows
 
     Scenario: A new edit of a block that I follow changes my notification, until I disable the mention sync

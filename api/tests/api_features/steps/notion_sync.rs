@@ -22,6 +22,7 @@ use universal_inbox::{
 use universal_inbox_api::{
     integrations::notion::{NotionService, webhook::NotionWebhookEvent},
     jobs::notion::handle_notion_page_content_event,
+    universal_inbox::audit::actor_context::with_actor,
 };
 
 use crate::{
@@ -38,7 +39,6 @@ use crate::{
             notion_page_content_event, notion_search_page, notion_webhook_actor, text_segment,
             user_mention_segment,
         },
-        set_audit_actor,
     },
     state::WorkspacePage,
     steps::{
@@ -509,21 +509,19 @@ async fn the_webhook_reported_the_mention(world: &mut ApiWorld) {
         &[ME],
     ))
     .unwrap();
-    let service = app.notification_service.read().await;
-    let mut transaction = service.begin().await.unwrap();
-    set_audit_actor(&mut transaction, &notion_webhook_actor()).await;
-    handle_notion_page_content_event(
-        &mut transaction,
-        &event,
-        app.notification_service.clone(),
-        app.integration_connection_service.clone(),
-        app.third_party_item_service.clone(),
+    with_actor(
+        notion_webhook_actor(),
+        handle_notion_page_content_event(
+            &event,
+            app.notification_service.clone(),
+            app.integration_connection_service.clone(),
+            app.third_party_item_service.clone(),
+        ),
     )
     .await
     .unwrap()
     .into_result()
     .unwrap();
-    transaction.commit().await.unwrap();
 }
 
 #[given(expr = "I have {int} Notion notification(s)")]

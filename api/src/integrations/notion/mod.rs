@@ -1,8 +1,13 @@
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+    time::Duration,
+};
 
 use anyhow::{Context, anyhow};
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, Utc};
+use futures::{StreamExt, TryStreamExt, stream};
 use http::{HeaderMap, HeaderValue};
 use serde::Deserialize;
 use serde_json::Value;
@@ -53,7 +58,7 @@ use crate::{
         UniversalInboxError, integration_connection::service::IntegrationConnectionService,
         realtime::record_event,
     },
-    utils::api::{ApiClient, ApiClientError},
+    utils::api::{ApiClient, ApiClientError, HttpClient, build_http_client},
 };
 
 pub mod oauth;
@@ -79,11 +84,15 @@ const COMMENTS_RECONCILIATION_INTERVAL_MINUTES: i64 = 60;
 /// Only discussions active in this window are re-read.
 const RECONCILED_DISCUSSIONS_MAX_AGE_DAYS: i64 = 14;
 const MAX_RECONCILED_DISCUSSIONS: usize = 30;
+/// How many Notion objects are read at the same time for one event: Notion
+/// allows 3 requests per second on average, with bursts.
+const MAX_CONCURRENT_READS: usize = 8;
 
 #[derive(Clone)]
 pub struct NotionService {
     notion_base_url: String,
     notion_base_path: String,
+    http_client: HttpClient,
     repository: Arc<Repository>,
     integration_connection_service: Arc<RwLock<IntegrationConnectionService>>,
     max_retry_duration: Duration,
@@ -353,9 +362,12 @@ impl NotionService {
             .path()
             .trim_end_matches('/')
             .to_string();
+        let mut headers = HeaderMap::new();
+        headers.insert("Notion-Version", HeaderValue::from_static(NOTION_VERSION));
         Ok(NotionService {
             notion_base_url: notion_base_url.trim_end_matches('/').to_string(),
             notion_base_path,
+            http_client: build_http_client(headers)?,
             repository,
             integration_connection_service,
             max_retry_duration,
@@ -371,9 +383,9 @@ impl NotionService {
             format!("Bearer {}", access_token.as_str()).parse().unwrap();
         auth_header_value.set_sensitive(true);
         headers.insert("Authorization", auth_header_value);
-        headers.insert("Notion-Version", HeaderValue::from_static(NOTION_VERSION));
 
-        ApiClient::build(
+        ApiClient::with_http_client(
+            self.http_client.clone(),
             headers,
             otel_known_paths(&self.notion_base_path),
             self.max_retry_duration,
@@ -512,39 +524,116 @@ impl NotionService {
         Ok(None)
     }
 
-    /// Read a block that may mention a user, with the user's token. `None`
-    /// when the block was deleted, archived or is no longer shared with the
+    /// Read each block, a few at a time.
+    pub async fn get_blocks(
+        &self,
+        access_token: &AccessToken,
+        block_ids: &[String],
+    ) -> Vec<(String, Result<RawNotionBlock, UniversalInboxError>)> {
+        stream::iter(block_ids.to_vec())
+            .map(|block_id| async move {
+                let block = self.get_block(access_token, &block_id).await;
+                (block_id, block)
+            })
+            .buffer_unordered(MAX_CONCURRENT_READS)
+            .collect()
+            .await
+    }
+
+    /// Read blocks that may mention a user, with the user's token. A block is
+    /// `None` when it was deleted, archived or is no longer shared with the
     /// integration.
-    pub async fn fetch_mention_block(
+    pub async fn fetch_mention_blocks(
+        &self,
+        access_token: &AccessToken,
+        block_ids: &[String],
+        user_notion_id: &str,
+    ) -> Result<HashMap<String, Option<NotionBlock>>, UniversalInboxError> {
+        let located_blocks: Vec<(String, Option<(RawNotionBlock, String)>)> =
+            stream::iter(block_ids.to_vec())
+                .map(|block_id| async move {
+                    let located = self.locate_mention_block(access_token, &block_id).await?;
+                    Ok::<_, UniversalInboxError>((block_id, located))
+                })
+                .buffer_unordered(MAX_CONCURRENT_READS)
+                .try_collect()
+                .await?;
+
+        let page_ids: HashSet<String> = located_blocks
+            .iter()
+            .filter_map(|(_, located)| located.as_ref().map(|(_, page_id)| page_id.clone()))
+            .collect();
+        let pages: HashMap<String, Option<NotionPage>> = stream::iter(page_ids)
+            .map(|page_id| async move {
+                match self.get_page(access_token, &page_id).await {
+                    Ok(page) => Ok((page_id, Some(page.into()))),
+                    Err(error) if is_access_denied(&error) => Ok((page_id, None)),
+                    Err(error) => Err(error),
+                }
+            })
+            .buffer_unordered(MAX_CONCURRENT_READS)
+            .try_collect()
+            .await?;
+
+        let user_ids: HashSet<String> = located_blocks
+            .iter()
+            .filter_map(|(_, located)| located.as_ref())
+            .filter(|(_, page_id)| pages.get(page_id).is_some_and(Option::is_some))
+            .filter_map(|(block, _)| block.last_edited_by.as_ref().map(|user| user.id.clone()))
+            .collect();
+        let users: HashMap<String, NotionUser> = stream::iter(user_ids)
+            .map(|user_id| async move {
+                let user = self.get_user(access_token, &user_id).await;
+                (user_id, user)
+            })
+            .buffer_unordered(MAX_CONCURRENT_READS)
+            .collect()
+            .await;
+
+        let mut cache = NotionObjectCache {
+            users,
+            ..Default::default()
+        };
+        let mut blocks = HashMap::new();
+        for (block_id, located) in located_blocks {
+            let page = located
+                .as_ref()
+                .and_then(|(_, page_id)| pages.get(page_id).cloned().flatten());
+            let block = match (located, page) {
+                (Some((block, _)), Some(page)) => Some(
+                    self.build_mention_block(access_token, block, page, user_notion_id, &mut cache)
+                        .await,
+                ),
+                _ => None,
+            };
+            blocks.insert(block_id, block);
+        }
+        Ok(blocks)
+    }
+
+    /// The block and the id of its page. `None` when the block was deleted,
+    /// archived, is no longer shared with the integration or is not under a
+    /// page.
+    async fn locate_mention_block(
         &self,
         access_token: &AccessToken,
         block_id: &str,
-        user_notion_id: &str,
-        cache: &mut NotionObjectCache,
-    ) -> Result<Option<NotionBlock>, UniversalInboxError> {
+    ) -> Result<Option<(RawNotionBlock, String)>, UniversalInboxError> {
         let block = match self.get_block(access_token, block_id).await {
             Ok(block) if !block.is_removed() => block,
             Ok(_) => return Ok(None),
             Err(error) if is_access_denied(&error) => return Ok(None),
             Err(error) => return Err(error),
         };
-        let page = match self.find_block_page_id(access_token, &block).await {
-            Ok(Some(page_id)) => self.get_cached_page(access_token, &page_id, cache).await,
+        match self.find_block_page_id(access_token, &block).await {
+            Ok(Some(page_id)) => Ok(Some((block, page_id))),
             Ok(None) => {
                 debug!("Notion block {block_id} is not under a page, ignoring it");
-                return Ok(None);
+                Ok(None)
             }
+            Err(error) if is_access_denied(&error) => Ok(None),
             Err(error) => Err(error),
-        };
-        let page = match page {
-            Ok(page) => page,
-            Err(error) if is_access_denied(&error) => return Ok(None),
-            Err(error) => return Err(error),
-        };
-        Ok(Some(
-            self.build_mention_block(access_token, block, page, user_notion_id, cache)
-                .await,
-        ))
+        }
     }
 
     async fn build_mention_block(

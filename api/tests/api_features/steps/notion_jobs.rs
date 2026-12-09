@@ -1,4 +1,8 @@
-use std::{str::FromStr, sync::Arc};
+use std::{
+    str::FromStr,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use apalis::prelude::Data;
 use cucumber::{Parameter, gherkin::Step, given, then, when};
@@ -32,10 +36,10 @@ use crate::{
             BLOCK_ID, DISCUSSION_ID, ME, MY_TOKEN, PAGE_ID, SOMEONE,
             create_notion_integration_connection, mock_notion_blocks, mock_notion_deleted_block,
             mock_notion_discussion, mock_notion_failure_after_triage, mock_notion_not_accessible,
-            notion_comment, notion_comment_event, notion_page_content_event,
-            notion_paragraph_block, notion_webhook_actor, text_segment, user_mention_segment,
+            mock_notion_slow_blocks, notion_comment, notion_comment_event,
+            notion_page_content_event, notion_paragraph_block, notion_webhook_actor, text_segment,
+            user_mention_segment,
         },
-        set_audit_actor,
     },
     steps::slack_message_jobs::Who,
     steps::status::UserStatus,
@@ -421,6 +425,48 @@ async fn notion_serves_many_blocks(world: &mut ApiWorld, count: usize) {
     serve_blocks(world, blocks).await;
 }
 
+#[given(expr = "Notion serves {int} blocks without any mention, each answering after {int} ms")]
+async fn notion_serves_many_slow_blocks(world: &mut ApiWorld, count: usize, delay_in_ms: u64) {
+    serve_slow_blocks(world, count, delay_in_ms, vec![text_segment("x")]).await;
+}
+
+#[given(expr = "Notion serves {int} blocks that mention me, each answering after {int} ms")]
+async fn notion_serves_many_slow_mentioning_blocks(
+    world: &mut ApiWorld,
+    count: usize,
+    delay_in_ms: u64,
+) {
+    serve_slow_blocks(
+        world,
+        count,
+        delay_in_ms,
+        vec![text_segment("x "), user_mention_segment(ME, "Me")],
+    )
+    .await;
+}
+
+async fn serve_slow_blocks(
+    world: &mut ApiWorld,
+    count: usize,
+    delay_in_ms: u64,
+    rich_text: Vec<Value>,
+) {
+    let blocks = block_ids(count)
+        .iter()
+        .map(|block_id| notion_paragraph_block(block_id, in_page(), SOMEONE, 5, rich_text.clone()))
+        .collect();
+    let app = world.app.get().await;
+    app.notion_mock_server.reset().await;
+    mock_notion_slow_blocks(
+        &app.notion_mock_server,
+        MY_TOKEN,
+        PAGE_ID,
+        blocks,
+        Duration::from_millis(delay_in_ms),
+    )
+    .await;
+}
+
 #[when("Notion now reports that block as deleted")]
 async fn notion_reports_the_block_deleted(world: &mut ApiWorld) {
     let app = world.app.get().await;
@@ -462,24 +508,19 @@ fn comment_event_of(
 async fn handle_comment(world: &mut ApiWorld, event: Value) {
     let event: NotionWebhookEvent = serde_json::from_value(event).unwrap();
     let app = world.app.get().await;
-    let service = app.notification_service.read().await;
-    let mut transaction = service.begin().await.unwrap();
-    set_audit_actor(&mut transaction, &notion_webhook_actor()).await;
-    handle_notion_comment_event(
-        &mut transaction,
-        &event,
-        app.notification_service.clone(),
-        app.integration_connection_service.clone(),
-        app.third_party_item_service.clone(),
+    with_actor(
+        notion_webhook_actor(),
+        handle_notion_comment_event(
+            &event,
+            app.notification_service.clone(),
+            app.integration_connection_service.clone(),
+            app.third_party_item_service.clone(),
+        ),
     )
     .await
     .unwrap()
     .into_result()
     .unwrap();
-    transaction
-        .commit()
-        .await
-        .expect("Failed to commit transaction");
 }
 
 #[when(
@@ -544,24 +585,21 @@ async fn handle_blocks(
     ))
     .unwrap();
     let app = world.app.get().await;
-    let service = app.notification_service.read().await;
-    let mut transaction = service.begin().await.unwrap();
-    set_audit_actor(&mut transaction, &notion_webhook_actor()).await;
-    handle_notion_page_content_event(
-        &mut transaction,
-        &event,
-        app.notification_service.clone(),
-        app.integration_connection_service.clone(),
-        app.third_party_item_service.clone(),
+    let started_at = Instant::now();
+    with_actor(
+        notion_webhook_actor(),
+        handle_notion_page_content_event(
+            &event,
+            app.notification_service.clone(),
+            app.integration_connection_service.clone(),
+            app.third_party_item_service.clone(),
+        ),
     )
     .await
     .unwrap()
     .into_result()
     .unwrap();
-    transaction
-        .commit()
-        .await
-        .expect("Failed to commit transaction");
+    world.notion_webhook.job_duration = Some(started_at.elapsed());
 }
 
 #[when(expr = "the Notion job handles an update of the block, visible to {audience}")]
@@ -799,6 +837,15 @@ async fn notion_was_asked_for_blocks(world: &mut ApiWorld, count: usize) {
         .filter(|request| request.url.path().starts_with("/v1/blocks/"))
         .count();
     assert_eq!(reads, count);
+}
+
+#[then(expr = "the job took less than {int} ms")]
+fn the_job_took_less_than(world: &mut ApiWorld, limit_in_ms: u64) {
+    let duration = world.notion_webhook.job_duration.unwrap();
+    assert!(
+        duration < Duration::from_millis(limit_in_ms),
+        "the job took {duration:?}"
+    );
 }
 
 #[then(expr = "the job fails, mentioning {string}")]

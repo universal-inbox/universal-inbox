@@ -5,6 +5,7 @@ use std::{
 
 use anyhow::{Context, anyhow};
 use apalis::prelude::Data;
+use futures::future::join_all;
 use serde::{Deserialize, Serialize};
 use sqlx::{Acquire, Postgres, Transaction};
 use tokio::sync::RwLock;
@@ -65,15 +66,10 @@ pub async fn handle_notion_webhook_event(
             return Ok(());
         }
 
-        let service = notification_service.read().await;
-        let mut transaction = service
-            .begin()
-            .await
-            .context("Failed to create new transaction while handling a Notion event")?;
-
+        // The connections that worked keep their notification, the job is
+        // then retried for the others
         let failures = if event.event_type == NotionWebhookEventType::PageContentUpdated {
             handle_notion_page_content_event(
-                &mut transaction,
                 &event,
                 (*notification_service).clone(),
                 (*integration_connection_service).clone(),
@@ -82,7 +78,6 @@ pub async fn handle_notion_webhook_event(
             .await?
         } else {
             handle_notion_comment_event(
-                &mut transaction,
                 &event,
                 (*notification_service).clone(),
                 (*integration_connection_service).clone(),
@@ -90,13 +85,6 @@ pub async fn handle_notion_webhook_event(
             )
             .await?
         };
-
-        // The connections that worked keep their notification, the job is
-        // then retried for the others
-        transaction
-            .commit()
-            .await
-            .context("Failed to commit while handling a Notion event")?;
         failures.into_result()
     }
     .await;
@@ -152,15 +140,43 @@ struct CommentTriage {
     parent_block_created_by: Option<String>,
 }
 
+/// A connection the event concerns, with the token to read Notion with. A
+/// failure to find the token is the connection's, like a failure to read.
+struct ConcernedConnection {
+    connection: IntegrationConnection,
+    provider_user_id: String,
+    access_token: Result<Option<AccessToken>, UniversalInboxError>,
+}
+
+struct FetchedDiscussion {
+    connection: IntegrationConnection,
+    provider_user_id: String,
+    discussion: Result<Option<NotionComment>, UniversalInboxError>,
+}
+
+struct MentionConnection {
+    concerned: ConcernedConnection,
+    block_ids: Vec<String>,
+}
+
+struct FetchedMentions {
+    connection: IntegrationConnection,
+    provider_user_id: String,
+    block_ids: Vec<String>,
+    blocks: Result<HashMap<String, Option<NotionBlock>>, UniversalInboxError>,
+}
+
 /// Handle a `comment.*` event: find the Universal Inbox users it concerns,
 /// then store the discussion and its notification for each of them.
+///
+/// No transaction is open while Notion is read: the database is read, then
+/// Notion, then the results are written.
 #[tracing::instrument(
     level = "debug",
     skip_all,
     fields(event_id = event.id.as_str())
 )]
 pub async fn handle_notion_comment_event(
-    executor: &mut Transaction<'_, Postgres>,
     event: &NotionWebhookEvent,
     notification_service: Arc<RwLock<NotificationService>>,
     integration_connection_service: Arc<RwLock<IntegrationConnectionService>>,
@@ -172,15 +188,12 @@ pub async fn handle_notion_comment_event(
     };
     let notion_service = notification_service.read().await.notion_service.clone();
 
-    let triage = triage_comment(
-        executor,
-        event,
-        page_id,
-        parent,
-        &notion_service,
-        &integration_connection_service,
-    )
-    .await?;
+    let triage_access_tokens = {
+        let service = notification_service.read().await;
+        let mut transaction = begin_read_transaction(&service).await?;
+        find_triage_access_tokens(&mut transaction, event, &integration_connection_service).await?
+    };
+    let triage = triage_comment(page_id, parent, &notion_service, triage_access_tokens).await?;
 
     let Some(discussion_id) = event.data.discussion_id.clone().or_else(|| {
         triage.as_ref().and_then(|triage| {
@@ -215,6 +228,300 @@ pub async fn handle_notion_comment_event(
         candidate_user_ids.extend(triage.page.created_by.iter().map(|user| user.id.clone()));
         candidate_user_ids.extend(triage.parent_block_created_by.clone());
     }
+
+    let concerned_connections = {
+        let service = notification_service.read().await;
+        let mut transaction = begin_read_transaction(&service).await?;
+        find_comment_connections(
+            &mut transaction,
+            event,
+            &discussion_id,
+            candidate_user_ids,
+            &integration_connection_service,
+            &third_party_item_service,
+        )
+        .await?
+    };
+
+    let fetched_discussions = join_all(concerned_connections.into_iter().map(|concerned| async {
+        let ConcernedConnection {
+            connection,
+            provider_user_id,
+            access_token,
+        } = concerned;
+        let discussion = match access_token {
+            Ok(Some(access_token)) => {
+                notion_service
+                    .fetch_discussion(
+                        &access_token,
+                        page_id,
+                        &parent.id,
+                        &discussion_id,
+                        &provider_user_id,
+                        &mut NotionObjectCache::default(),
+                    )
+                    .await
+            }
+            Ok(None) => return None,
+            Err(error) => Err(error),
+        };
+        Some(FetchedDiscussion {
+            connection,
+            provider_user_id,
+            discussion,
+        })
+    }))
+    .await;
+
+    let service = notification_service.read().await;
+    let mut transaction = service
+        .begin()
+        .await
+        .context("Failed to create new transaction while handling a Notion event")?;
+    let mut failures = NotionEventFailures::default();
+    for fetched in fetched_discussions.into_iter().flatten() {
+        let connection_id = fetched.connection.id;
+        // A failing connection must not leave half-saved rows
+        let mut savepoint = begin_savepoint(&mut transaction).await?;
+        let result = save_discussion_for_connection(
+            &mut savepoint,
+            fetched,
+            &discussion_id,
+            &notion_service,
+            &notification_service,
+            &third_party_item_service,
+        )
+        .await;
+        end_savepoint(savepoint, result.is_ok()).await?;
+        if let Err(error) = result {
+            failures.record(connection_id, "discussion", error);
+        }
+    }
+    transaction
+        .commit()
+        .await
+        .context("Failed to commit while handling a Notion event")?;
+
+    Ok(failures)
+}
+
+/// Handle a `page.content_updated` event: find the users mentioned in the
+/// changed blocks, or who were, then store each mentioning block and its
+/// notification for them.
+///
+/// No transaction is open while Notion is read: the database is read, then
+/// Notion, then the results are written.
+#[tracing::instrument(
+    level = "debug",
+    skip_all,
+    fields(
+        event_id = event.id.as_str(),
+        { attr::NOTION_UPDATED_BLOCKS_COUNT } = tracing::field::Empty,
+        { attr::NOTION_MENTION_CANDIDATES_COUNT } = tracing::field::Empty
+    )
+)]
+pub async fn handle_notion_page_content_event(
+    event: &NotionWebhookEvent,
+    notification_service: Arc<RwLock<NotificationService>>,
+    integration_connection_service: Arc<RwLock<IntegrationConnectionService>>,
+    third_party_item_service: Arc<RwLock<ThirdPartyItemService>>,
+) -> Result<NotionEventFailures, UniversalInboxError> {
+    let current_span = tracing::Span::current();
+    // The same block can be listed several times
+    let mut seen_block_ids = HashSet::new();
+    let mut block_ids: Vec<String> = event
+        .data
+        .updated_blocks
+        .iter()
+        .map(|block| block.id.clone())
+        .filter(|block_id| seen_block_ids.insert(block_id.clone()))
+        .collect();
+    if block_ids.len() > MAX_UPDATED_BLOCKS {
+        info!(
+            "Notion event {} updated {} blocks, only the first {MAX_UPDATED_BLOCKS} are read",
+            event.id,
+            block_ids.len()
+        );
+        block_ids.truncate(MAX_UPDATED_BLOCKS);
+    }
+    current_span.set_attribute(attr::NOTION_UPDATED_BLOCKS_COUNT, block_ids.len() as i64);
+    if block_ids.is_empty() {
+        return Ok(NotionEventFailures::default());
+    }
+    let notion_service = notification_service.read().await.notion_service.clone();
+
+    let triage_access_tokens = {
+        let service = notification_service.read().await;
+        let mut transaction = begin_read_transaction(&service).await?;
+        find_triage_access_tokens(&mut transaction, event, &integration_connection_service).await?
+    };
+    let mentioned_user_ids_per_block =
+        triage_blocks(&block_ids, &notion_service, triage_access_tokens).await?;
+
+    let (mention_candidates_count, mention_connections) = {
+        let service = notification_service.read().await;
+        let mut transaction = begin_read_transaction(&service).await?;
+        find_mention_connections(
+            &mut transaction,
+            event,
+            &block_ids,
+            &mentioned_user_ids_per_block,
+            &integration_connection_service,
+            &third_party_item_service,
+        )
+        .await?
+    };
+    current_span.set_attribute(
+        attr::NOTION_MENTION_CANDIDATES_COUNT,
+        mention_candidates_count as i64,
+    );
+
+    let fetched_mentions = join_all(mention_connections.into_iter().map(|mention_connection| {
+        let notion_service = &notion_service;
+        async move {
+            let MentionConnection {
+                concerned:
+                    ConcernedConnection {
+                        connection,
+                        provider_user_id,
+                        access_token,
+                    },
+                block_ids,
+            } = mention_connection;
+            let blocks = match access_token {
+                Ok(Some(access_token)) => {
+                    notion_service
+                        .fetch_mention_blocks(&access_token, &block_ids, &provider_user_id)
+                        .await
+                }
+                Ok(None) => return None,
+                Err(error) => Err(error),
+            };
+            Some(FetchedMentions {
+                connection,
+                provider_user_id,
+                block_ids,
+                blocks,
+            })
+        }
+    }))
+    .await;
+
+    let service = notification_service.read().await;
+    let mut transaction = service
+        .begin()
+        .await
+        .context("Failed to create new transaction while handling a Notion event")?;
+    let mut failures = NotionEventFailures::default();
+    for fetched in fetched_mentions.into_iter().flatten() {
+        let connection_id = fetched.connection.id;
+        let mut savepoint = begin_savepoint(&mut transaction).await?;
+        let result = save_mentions_for_connection(
+            &mut savepoint,
+            fetched,
+            &notion_service,
+            &notification_service,
+            &third_party_item_service,
+        )
+        .await;
+        end_savepoint(savepoint, result.is_ok()).await?;
+        if let Err(error) = result {
+            failures.record(connection_id, "mentions", error);
+        }
+    }
+    transaction
+        .commit()
+        .await
+        .context("Failed to commit while handling a Notion event")?;
+
+    Ok(failures)
+}
+
+/// A transaction for reading only: it is dropped, so rolled back, once the
+/// reads are done, and holds no database connection while Notion is read.
+async fn begin_read_transaction(
+    service: &NotificationService,
+) -> Result<Transaction<'_, Postgres>, UniversalInboxError> {
+    Ok(service
+        .begin()
+        .await
+        .context("Failed to create new transaction while handling a Notion event")?)
+}
+
+async fn begin_savepoint<'a>(
+    executor: &'a mut Transaction<'_, Postgres>,
+) -> Result<Transaction<'a, Postgres>, UniversalInboxError> {
+    Ok((&mut **executor)
+        .begin()
+        .await
+        .context("Failed to create a savepoint while handling a Notion event")?)
+}
+
+/// Keep the savepoint's writes when `keep`, roll them back otherwise.
+async fn end_savepoint(
+    savepoint: Transaction<'_, Postgres>,
+    keep: bool,
+) -> Result<(), UniversalInboxError> {
+    if keep {
+        savepoint.commit().await
+    } else {
+        savepoint.rollback().await
+    }
+    .context("Failed to end a savepoint while handling a Notion event")?;
+    Ok(())
+}
+
+/// The raw user mentions of each changed block, read with the tokens of a few
+/// connections of the event's workspace: a block one cannot see is tried
+/// with the next one. A block no token can see has no mention.
+async fn triage_blocks(
+    block_ids: &[String],
+    notion_service: &NotionService,
+    triage_access_tokens: Vec<(IntegrationConnectionId, AccessToken)>,
+) -> Result<HashMap<String, Vec<String>>, UniversalInboxError> {
+    let mut mentioned_user_ids_per_block = HashMap::new();
+    let mut remaining_block_ids = block_ids.to_vec();
+    for (connection_id, access_token) in triage_access_tokens {
+        let mut unreadable_block_ids = vec![];
+        for (block_id, block) in notion_service
+            .get_blocks(&access_token, &remaining_block_ids)
+            .await
+        {
+            match block {
+                Ok(block) => {
+                    mentioned_user_ids_per_block.insert(
+                        block_id,
+                        mentioned_user_ids_in_raw_rich_text(&block.rich_text()),
+                    );
+                }
+                Err(error) if is_access_denied(&error) => {
+                    debug!(
+                        { attr::INTEGRATION_CONNECTION_ID } = connection_id.to_string(),
+                        "Notion block triage cannot read block {block_id}: {error}"
+                    );
+                    unreadable_block_ids.push(block_id);
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        remaining_block_ids = unreadable_block_ids;
+        if remaining_block_ids.is_empty() {
+            break;
+        }
+    }
+    Ok(mentioned_user_ids_per_block)
+}
+
+/// The connections concerned by a comment: users that could have been
+/// notified of it, or that already follow its discussion.
+async fn find_comment_connections(
+    executor: &mut Transaction<'_, Postgres>,
+    event: &NotionWebhookEvent,
+    discussion_id: &str,
+    candidate_user_ids: Vec<String>,
+    integration_connection_service: &Arc<RwLock<IntegrationConnectionService>>,
+    third_party_item_service: &Arc<RwLock<ThirdPartyItemService>>,
+) -> Result<Vec<ConcernedConnection>, UniversalInboxError> {
     let mut kept_user_ids = vec![];
     for user_id in candidate_user_ids.into_iter().collect::<HashSet<_>>() {
         let config = integration_connection_service
@@ -254,7 +561,7 @@ pub async fn handle_notion_comment_event(
         .find_third_party_items_for_source_id(
             executor,
             ThirdPartyItemKind::NotionComment,
-            &discussion_id,
+            discussion_id,
             None,
         )
         .await?;
@@ -276,7 +583,7 @@ pub async fn handle_notion_comment_event(
     }
 
     let accessible_person_ids = event.accessible_person_ids();
-    let mut failures = NotionEventFailures::default();
+    let mut concerned_connections = vec![];
     for connection in connections {
         if !is_concerned_connection(
             &connection,
@@ -286,82 +593,32 @@ pub async fn handle_notion_comment_event(
         ) {
             continue;
         }
-        let connection_id = connection.id;
-        // A failing connection must not leave half-saved rows
-        let mut savepoint = begin_savepoint(executor).await?;
-        let result = save_discussion_for_connection(
-            &mut savepoint,
+        let Some(provider_user_id) = connection.provider_user_id.clone() else {
+            continue;
+        };
+        let access_token =
+            find_access_token(executor, &connection, integration_connection_service).await;
+        concerned_connections.push(ConcernedConnection {
             connection,
-            page_id,
-            &parent.id,
-            &discussion_id,
-            &notion_service,
-            &notification_service,
-            &integration_connection_service,
-            &third_party_item_service,
-        )
-        .await;
-        end_savepoint(savepoint, result.is_ok()).await?;
-        if let Err(error) = result {
-            failures.record(connection_id, "discussion", error);
-        }
+            provider_user_id,
+            access_token,
+        });
     }
-
-    Ok(failures)
+    Ok(concerned_connections)
 }
 
-/// Handle a `page.content_updated` event: find the users mentioned in the
-/// changed blocks, or who were, then store each mentioning block and its
-/// notification for them.
-#[tracing::instrument(
-    level = "debug",
-    skip_all,
-    fields(
-        event_id = event.id.as_str(),
-        { attr::NOTION_UPDATED_BLOCKS_COUNT } = tracing::field::Empty,
-        { attr::NOTION_MENTION_CANDIDATES_COUNT } = tracing::field::Empty
-    )
-)]
-pub async fn handle_notion_page_content_event(
+/// The connections concerned by the changed blocks: users mentioned in a
+/// block, or already notified about one in case the mention was removed, with
+/// the blocks that concern each of them, and the number of mentioned users
+/// syncing their mentions.
+async fn find_mention_connections(
     executor: &mut Transaction<'_, Postgres>,
     event: &NotionWebhookEvent,
-    notification_service: Arc<RwLock<NotificationService>>,
-    integration_connection_service: Arc<RwLock<IntegrationConnectionService>>,
-    third_party_item_service: Arc<RwLock<ThirdPartyItemService>>,
-) -> Result<NotionEventFailures, UniversalInboxError> {
-    let current_span = tracing::Span::current();
-    // The same block can be listed several times
-    let mut seen_block_ids = HashSet::new();
-    let mut block_ids: Vec<String> = event
-        .data
-        .updated_blocks
-        .iter()
-        .map(|block| block.id.clone())
-        .filter(|block_id| seen_block_ids.insert(block_id.clone()))
-        .collect();
-    if block_ids.len() > MAX_UPDATED_BLOCKS {
-        info!(
-            "Notion event {} updated {} blocks, only the first {MAX_UPDATED_BLOCKS} are read",
-            event.id,
-            block_ids.len()
-        );
-        block_ids.truncate(MAX_UPDATED_BLOCKS);
-    }
-    current_span.set_attribute(attr::NOTION_UPDATED_BLOCKS_COUNT, block_ids.len() as i64);
-    if block_ids.is_empty() {
-        return Ok(NotionEventFailures::default());
-    }
-    let notion_service = notification_service.read().await.notion_service.clone();
-
-    let mentioned_user_ids_per_block = triage_blocks(
-        executor,
-        event,
-        &block_ids,
-        &notion_service,
-        &integration_connection_service,
-    )
-    .await?;
-
+    block_ids: &[String],
+    mentioned_user_ids_per_block: &HashMap<String, Vec<String>>,
+    integration_connection_service: &Arc<RwLock<IntegrationConnectionService>>,
+    third_party_item_service: &Arc<RwLock<ThirdPartyItemService>>,
+) -> Result<(usize, Vec<MentionConnection>), UniversalInboxError> {
     // Users mentioned in a changed block...
     let mut kept_user_ids = vec![];
     for user_id in mentioned_user_ids_per_block
@@ -385,10 +642,7 @@ pub async fn handle_notion_page_content_event(
             kept_user_ids.push(user_id);
         }
     }
-    current_span.set_attribute(
-        attr::NOTION_MENTION_CANDIDATES_COUNT,
-        kept_user_ids.len() as i64,
-    );
+    let candidates_count = kept_user_ids.len();
 
     let mut connections = if kept_user_ids.is_empty() {
         vec![]
@@ -406,7 +660,7 @@ pub async fn handle_notion_page_content_event(
 
     // ...or already notified about one, in case the mention was removed.
     let mut followed_block_ids: HashMap<IntegrationConnectionId, Vec<String>> = HashMap::new();
-    for block_id in &block_ids {
+    for block_id in block_ids {
         let items = third_party_item_service
             .read()
             .await
@@ -440,7 +694,7 @@ pub async fn handle_notion_page_content_event(
     }
 
     let accessible_person_ids = event.accessible_person_ids();
-    let mut failures = NotionEventFailures::default();
+    let mut mention_connections = vec![];
     for connection in connections {
         if !is_concerned_connection(
             &connection,
@@ -457,7 +711,7 @@ pub async fn handle_notion_page_content_event(
             .get(&connection.id)
             .cloned()
             .unwrap_or_default();
-        let connection_block_ids: Vec<&String> = block_ids
+        let connection_block_ids: Vec<String> = block_ids
             .iter()
             .filter(|block_id| {
                 followed.contains(block_id)
@@ -465,123 +719,61 @@ pub async fn handle_notion_page_content_event(
                         .get(*block_id)
                         .is_some_and(|user_ids| user_ids.contains(&provider_user_id))
             })
+            .cloned()
             .collect();
         if connection_block_ids.is_empty() {
             continue;
         }
-
-        let connection_id = connection.id;
-        let mut savepoint = begin_savepoint(executor).await?;
-        let result = save_mentions_for_connection(
-            &mut savepoint,
-            &connection,
-            &provider_user_id,
-            &connection_block_ids,
-            &notion_service,
-            &notification_service,
-            &integration_connection_service,
-            &third_party_item_service,
-        )
-        .await;
-        end_savepoint(savepoint, result.is_ok()).await?;
-        if let Err(error) = result {
-            failures.record(connection_id, "mentions", error);
-        }
+        let access_token =
+            find_access_token(executor, &connection, integration_connection_service).await;
+        mention_connections.push(MentionConnection {
+            concerned: ConcernedConnection {
+                connection,
+                provider_user_id,
+                access_token,
+            },
+            block_ids: connection_block_ids,
+        });
     }
-
-    Ok(failures)
+    Ok((candidates_count, mention_connections))
 }
 
-async fn begin_savepoint<'a>(
-    executor: &'a mut Transaction<'_, Postgres>,
-) -> Result<Transaction<'a, Postgres>, UniversalInboxError> {
-    Ok((&mut **executor)
-        .begin()
-        .await
-        .context("Failed to create a savepoint while handling a Notion event")?)
-}
-
-/// Keep the savepoint's writes when `keep`, roll them back otherwise.
-async fn end_savepoint(
-    savepoint: Transaction<'_, Postgres>,
-    keep: bool,
-) -> Result<(), UniversalInboxError> {
-    if keep {
-        savepoint.commit().await
-    } else {
-        savepoint.rollback().await
-    }
-    .context("Failed to end a savepoint while handling a Notion event")?;
-    Ok(())
-}
-
-/// The raw user mentions of each changed block, read with the tokens of a few
-/// connections of the event's workspace: a block one cannot see is tried
-/// with the next one. A block no token can see has no mention.
-async fn triage_blocks(
-    executor: &mut Transaction<'_, Postgres>,
-    event: &NotionWebhookEvent,
-    block_ids: &[String],
-    notion_service: &NotionService,
-    integration_connection_service: &Arc<RwLock<IntegrationConnectionService>>,
-) -> Result<HashMap<String, Vec<String>>, UniversalInboxError> {
-    let mut mentioned_user_ids_per_block = HashMap::new();
-    let mut remaining_block_ids: Vec<&String> = block_ids.iter().collect();
-    for (connection_id, access_token) in
-        find_triage_access_tokens(executor, event, integration_connection_service).await?
-    {
-        let mut unreadable_block_ids = vec![];
-        for block_id in remaining_block_ids {
-            match notion_service.get_block(&access_token, block_id).await {
-                Ok(block) => {
-                    mentioned_user_ids_per_block.insert(
-                        block_id.clone(),
-                        mentioned_user_ids_in_raw_rich_text(&block.rich_text()),
-                    );
-                }
-                Err(error) if is_access_denied(&error) => {
-                    debug!(
-                        { attr::INTEGRATION_CONNECTION_ID } = connection_id.to_string(),
-                        "Notion block triage cannot read block {block_id}: {error}"
-                    );
-                    unreadable_block_ids.push(block_id);
-                }
-                Err(error) => return Err(error),
-            }
-        }
-        remaining_block_ids = unreadable_block_ids;
-        if remaining_block_ids.is_empty() {
-            break;
-        }
-    }
-    Ok(mentioned_user_ids_per_block)
-}
-
-/// Re-read the blocks with the user's token. A block mentioning the user is
-/// saved, and notified when the mention is new. A block that no longer
-/// mentions them (or is gone) deletes its notification.
-#[allow(clippy::too_many_arguments)]
-async fn save_mentions_for_connection(
+/// The token of the connection. Whatever the lookup writes is rolled back: it
+/// must not persist if the connection then fails.
+async fn find_access_token(
     executor: &mut Transaction<'_, Postgres>,
     connection: &IntegrationConnection,
-    provider_user_id: &str,
-    block_ids: &[&String],
-    notion_service: &Arc<NotionService>,
-    notification_service: &Arc<RwLock<NotificationService>>,
     integration_connection_service: &Arc<RwLock<IntegrationConnectionService>>,
-    third_party_item_service: &Arc<RwLock<ThirdPartyItemService>>,
-) -> Result<(), UniversalInboxError> {
-    let Some((access_token, _)) = integration_connection_service
+) -> Result<Option<AccessToken>, UniversalInboxError> {
+    let mut savepoint = begin_savepoint(executor).await?;
+    let access_token = integration_connection_service
         .read()
         .await
-        .find_access_token_for_connection(executor, connection.id, connection.user_id)
-        .await?
-    else {
-        return Ok(());
-    };
+        .find_access_token_for_connection(&mut savepoint, connection.id, connection.user_id)
+        .await
+        .map(|found| found.map(|(access_token, _)| access_token));
+    end_savepoint(savepoint, false).await?;
+    access_token
+}
 
-    let mut cache = NotionObjectCache::default();
-    for block_id in block_ids {
+/// Save the blocks read with the user's token. A block mentioning the user is
+/// saved, and notified when the mention is new. A block that no longer
+/// mentions them (or is gone) deletes its notification.
+async fn save_mentions_for_connection(
+    executor: &mut Transaction<'_, Postgres>,
+    fetched: FetchedMentions,
+    notion_service: &Arc<NotionService>,
+    notification_service: &Arc<RwLock<NotificationService>>,
+    third_party_item_service: &Arc<RwLock<ThirdPartyItemService>>,
+) -> Result<(), UniversalInboxError> {
+    let FetchedMentions {
+        connection,
+        provider_user_id,
+        block_ids,
+        blocks,
+    } = fetched;
+    let mut blocks = blocks?;
+    for block_id in &block_ids {
         let existing_block = third_party_item_service
             .read()
             .await
@@ -597,14 +789,12 @@ async fn save_mentions_for_connection(
             .map(NotionBlock::try_from)
             .transpose()?;
 
-        let block = notion_service
-            .fetch_mention_block(&access_token, block_id, provider_user_id, &mut cache)
-            .await?;
+        let block = blocks.remove(block_id).flatten();
         let mentioned_block = match &block {
             // Deleted, archived or no longer shared
             None => MentionedBlock::Removed,
             Some(block) => MentionedBlock::Present {
-                is_mentioned: block.mentions_user(provider_user_id),
+                is_mentioned: block.mentions_user(&provider_user_id),
                 is_edited_by_user: block
                     .last_edited_by
                     .as_ref()
@@ -613,7 +803,7 @@ async fn save_mentions_for_connection(
         };
         let was_mentioned = existing_block
             .as_ref()
-            .map(|existing_block| existing_block.mentions_user(provider_user_id));
+            .map(|existing_block| existing_block.mentions_user(&provider_user_id));
 
         // A removed block is only ever ignored or deleted
         match mention_change(mentioned_block, was_mentioned) {
@@ -625,7 +815,7 @@ async fn save_mentions_for_connection(
                     save_block_and_notify(
                         executor,
                         block,
-                        connection,
+                        &connection,
                         notion_service,
                         notification_service,
                         third_party_item_service,
@@ -636,14 +826,14 @@ async fn save_mentions_for_connection(
             MentionChange::Refresh => {
                 // An edit keeps the notification as the user left it
                 if let Some(block) = block {
-                    save_block(executor, block, connection, third_party_item_service).await?;
+                    save_block(executor, block, &connection, third_party_item_service).await?;
                 }
             }
             MentionChange::Delete => {
                 if let Some(block) = block {
-                    save_block(executor, block, connection, third_party_item_service).await?;
+                    save_block(executor, block, &connection, third_party_item_service).await?;
                 }
-                mark_notification_as_deleted(executor, block_id, connection, notification_service)
+                mark_notification_as_deleted(executor, block_id, &connection, notification_service)
                     .await?;
             }
         }
@@ -702,16 +892,12 @@ async fn save_block_and_notify(
 /// Read the comment, its page and its block with the token of a connection of
 /// the event's workspace. `None` when no connection can see them.
 async fn triage_comment(
-    executor: &mut Transaction<'_, Postgres>,
-    event: &NotionWebhookEvent,
     page_id: &str,
     parent: &NotionWebhookObject,
     notion_service: &NotionService,
-    integration_connection_service: &Arc<RwLock<IntegrationConnectionService>>,
+    triage_access_tokens: Vec<(IntegrationConnectionId, AccessToken)>,
 ) -> Result<Option<CommentTriage>, UniversalInboxError> {
-    for (connection_id, access_token) in
-        find_triage_access_tokens(executor, event, integration_connection_service).await?
-    {
+    for (connection_id, access_token) in triage_access_tokens {
         let triage: Result<CommentTriage, UniversalInboxError> = async {
             let comments = notion_service
                 .list_comments(&access_token, &parent.id)
@@ -809,29 +995,20 @@ fn is_concerned_connection(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 async fn save_discussion_for_connection(
     executor: &mut Transaction<'_, Postgres>,
-    connection: IntegrationConnection,
-    page_id: &str,
-    parent_id: &str,
+    fetched: FetchedDiscussion,
     discussion_id: &str,
     notion_service: &Arc<NotionService>,
     notification_service: &Arc<RwLock<NotificationService>>,
-    integration_connection_service: &Arc<RwLock<IntegrationConnectionService>>,
     third_party_item_service: &Arc<RwLock<ThirdPartyItemService>>,
 ) -> Result<(), UniversalInboxError> {
-    let Some(provider_user_id) = connection.provider_user_id.clone() else {
-        return Ok(());
-    };
-    let Some((access_token, _)) = integration_connection_service
-        .read()
-        .await
-        .find_access_token_for_connection(executor, connection.id, connection.user_id)
-        .await?
-    else {
-        return Ok(());
-    };
+    let FetchedDiscussion {
+        connection,
+        provider_user_id,
+        discussion,
+    } = fetched;
+    let discussion = discussion?;
 
     let existing_item = third_party_item_service
         .read()
@@ -845,17 +1022,6 @@ async fn save_discussion_for_connection(
         .await?
         .into_iter()
         .find(|item| item.integration_connection_id == connection.id);
-
-    let discussion = notion_service
-        .fetch_discussion(
-            &access_token,
-            page_id,
-            parent_id,
-            discussion_id,
-            &provider_user_id,
-            &mut NotionObjectCache::default(),
-        )
-        .await?;
 
     let Some(discussion) = discussion else {
         // Every comment was deleted: the notification has nothing left to show

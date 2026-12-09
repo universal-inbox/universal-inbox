@@ -1,15 +1,16 @@
 use std::{sync::Arc, time::Duration};
 
 use anyhow::Context;
+use async_trait::async_trait;
 use format_serde_error::SerdeError;
-use http::HeaderMap;
+use http::{Extensions, HeaderMap};
 use reqwest_middleware::{
-    ClientBuilder, ClientWithMiddleware, Error as MiddlewareError, Extension,
+    ClientBuilder, ClientWithMiddleware, Error as MiddlewareError, Extension, Middleware, Next,
 };
 // Use the reqwest version re-exported by reqwest-middleware (reqwest 0.13)
 // to ensure type compatibility with the middleware client.
 // The workspace `reqwest` dep is 0.12, used by openidconnect, opentelemetry, etc.
-use reqwest_middleware::reqwest::{IntoUrl, Response, StatusCode};
+use reqwest_middleware::reqwest::{IntoUrl, Request, Response, StatusCode};
 use reqwest_retry::{
     Jitter, RetryTransientMiddleware, Retryable, RetryableStrategy, default_on_request_failure,
     default_on_request_success, policies::ExponentialBackoff,
@@ -96,6 +97,31 @@ impl RetryableStrategy for RateLimitRetryableStrategy {
     }
 }
 
+pub type HttpClient = reqwest_middleware::reqwest::Client;
+
+pub fn build_http_client(default_headers: HeaderMap) -> Result<HttpClient, UniversalInboxError> {
+    Ok(HttpClient::builder()
+        .default_headers(default_headers)
+        .user_agent(APP_USER_AGENT)
+        .build()
+        .context("Cannot build client")?)
+}
+
+struct RequestHeadersMiddleware(HeaderMap);
+
+#[async_trait]
+impl Middleware for RequestHeadersMiddleware {
+    async fn handle(
+        &self,
+        mut req: Request,
+        extensions: &mut Extensions,
+        next: Next<'_>,
+    ) -> reqwest_middleware::Result<Response> {
+        req.headers_mut().extend(self.0.clone());
+        next.run(req, extensions).await
+    }
+}
+
 pub struct ApiClient {
     rate_limit_detector: Arc<dyn RateLimitDetector>,
     client: ClientWithMiddleware,
@@ -160,17 +186,57 @@ impl ApiClient {
         Paths: IntoIterator<Item = Path>,
         Path: Into<String>,
     {
-        let mut client_builder = ClientBuilder::new(
-            reqwest_middleware::reqwest::Client::builder()
-                .default_headers(default_headers)
-                .user_agent(APP_USER_AGENT)
-                .build()
-                .context("Cannot build client")?,
+        Self::from_http_client(
+            build_http_client(default_headers)?,
+            None,
+            known_paths,
+            max_retry_duration,
+            rate_limit_detector,
         )
-        .with_init(Extension(
-            OtelPathNames::known_paths(known_paths).context("Cannot build Otel path names")?,
-        ))
-        .with_init(Extension(DisableOtelPropagation));
+    }
+
+    /// Build a client on top of `http_client`, so that its connections are shared with the other
+    /// clients built on it. `request_headers` (typically credentials) are added to each request.
+    pub fn with_http_client<Paths, Path>(
+        http_client: HttpClient,
+        request_headers: HeaderMap,
+        known_paths: Paths,
+        max_retry_duration: Duration,
+    ) -> Result<Self, UniversalInboxError>
+    where
+        Paths: IntoIterator<Item = Path>,
+        Path: Into<String>,
+    {
+        Self::from_http_client(
+            http_client,
+            Some(request_headers),
+            known_paths,
+            max_retry_duration,
+            Arc::new(DefaultRateLimitDetector),
+        )
+    }
+
+    fn from_http_client<Paths, Path>(
+        http_client: HttpClient,
+        request_headers: Option<HeaderMap>,
+        known_paths: Paths,
+        max_retry_duration: Duration,
+        rate_limit_detector: Arc<dyn RateLimitDetector>,
+    ) -> Result<Self, UniversalInboxError>
+    where
+        Paths: IntoIterator<Item = Path>,
+        Path: Into<String>,
+    {
+        let mut client_builder = ClientBuilder::new(http_client)
+            .with_init(Extension(
+                OtelPathNames::known_paths(known_paths).context("Cannot build Otel path names")?,
+            ))
+            .with_init(Extension(DisableOtelPropagation));
+
+        // Before the retry middleware, so that a retried request keeps the headers
+        if let Some(request_headers) = request_headers {
+            client_builder = client_builder.with(RequestHeadersMiddleware(request_headers));
+        }
 
         if max_retry_duration.as_secs() > 0 {
             let rate_limit_retry_policy = ExponentialBackoff::builder()
