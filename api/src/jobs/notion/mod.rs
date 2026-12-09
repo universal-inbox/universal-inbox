@@ -279,7 +279,7 @@ pub async fn handle_notion_comment_event(
                 })
             }
         })
-        .buffered(MAX_CONCURRENT_CONNECTIONS)
+        .buffer_unordered(MAX_CONCURRENT_CONNECTIONS)
         .collect()
         .await;
 
@@ -417,7 +417,7 @@ pub async fn handle_notion_page_content_event(
                 })
             }
         })
-        .buffered(MAX_CONCURRENT_CONNECTIONS)
+        .buffer_unordered(MAX_CONCURRENT_CONNECTIONS)
         .collect()
         .await;
 
