@@ -151,6 +151,16 @@ Feature: Handling a Notion page content event
       Then my only Notion notification is read
       And that Notion notification is the block of the page, reading "Could you check @Me"
 
+    Scenario: An older read of a block does not replace a newer saved edit
+      Given I am connected to Notion, in a workspace of its own
+      And Notion now serves a block last edited by someone at minute 7, reading "Could you check ", with a mention of me
+      When the Notion job handles an update of the block, visible to me only
+      And Notion now serves a block last edited by someone at minute 5, reading "Can you check ", with a mention of me
+      And the Notion job handles an update of the block, visible to me only
+      And I look at my Notion notifications, whatever their status
+      Then my only Notion notification is unread
+      And that Notion notification is the block of the page, reading "Could you check @Me"
+
     Scenario: A new edit of a block that I follow leaves my notification alone once I disabled the mention sync
       Given I am connected to Notion, in a workspace of its own
       And Notion now serves a block last edited by someone at minute 5, reading "Can you check ", with a mention of me

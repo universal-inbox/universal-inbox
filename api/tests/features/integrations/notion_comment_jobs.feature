@@ -217,6 +217,42 @@ Feature: Handling a Notion comment event
       Then my only Notion notification is unread
       And that Notion notification was updated at "2026-10-10T09:15:00+00:00"
 
+    Scenario: Deleting the newest reply of a discussion updates the notification
+      Given I am connected to Notion, in a workspace of its own
+      And Notion now serves a discussion with these comments:
+        | comment   | author  | minute | text     |
+        | comment-1 | someone | 5      | Ping @me |
+        | comment-2 | someone | 15     | Any news |
+      When the Notion job handles the comment "comment-1" written by someone, visible to me only
+      And Notion now serves a discussion with these comments:
+        | comment   | author  | minute | text     |
+        | comment-1 | someone | 5      | Ping @me |
+      And the Notion job handles the deletion of the comment "comment-2"
+      And I look at my Notion notifications, whatever their status
+      Then my only Notion notification is unread
+      And that Notion notification holds 1 comment of the discussion
+
+    Scenario: An older read of a discussion does not replace a newer saved reply
+      Given I am connected to Notion, in a workspace of its own
+      And Notion now serves a discussion with these comments:
+        | comment   | author  | minute | text     |
+        | comment-1 | someone | 5      | Ping @me |
+      When the Notion job handles the comment "comment-1" written by someone, visible to me only
+      And I look at my unread Notion notifications
+      And I set that Notion notification as read
+      And Notion now serves a discussion with these comments:
+        | comment   | author  | minute | text     |
+        | comment-1 | someone | 5      | Ping @me |
+        | comment-2 | someone | 15     | Any news |
+      And the Notion job handles the comment "comment-2" written by someone, visible to me only
+      And Notion now serves a discussion with these comments:
+        | comment   | author  | minute | text     |
+        | comment-1 | someone | 5      | Ping @me |
+      And the Notion job handles the comment "comment-1" written by someone, visible to me only
+      And I look at my Notion notifications, whatever their status
+      Then my only Notion notification is unread
+      And that Notion notification was updated at "2026-10-10T09:15:00+00:00"
+
     Scenario: A new comment in a discussion that I follow leaves my notification alone once I disabled the comment sync
       Given I am connected to Notion, in a workspace of its own
       And Notion now serves a discussion with these comments:

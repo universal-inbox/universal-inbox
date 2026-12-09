@@ -805,6 +805,14 @@ fn that_is_the_comment(world: &mut ApiWorld) {
     assert!(comment.quoted_content.is_some());
 }
 
+#[then(expr = "that Notion notification holds {int} comment(s) of the discussion")]
+fn that_holds_comments(world: &mut ApiWorld, count: usize) {
+    let ThirdPartyItemData::NotionComment(comment) = &only(world).source_item.data else {
+        panic!("Expected a NotionComment item");
+    };
+    assert_eq!(comment.comments.len(), count);
+}
+
 #[then(expr = "that Notion notification is the block of the page, reading {string}")]
 fn that_is_the_block(world: &mut ApiWorld, text: String) {
     let ThirdPartyItemData::NotionBlock(block) = &only(world).source_item.data else {

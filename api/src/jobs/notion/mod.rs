@@ -5,7 +5,7 @@ use std::{
 
 use anyhow::{Context, anyhow};
 use apalis::prelude::Data;
-use futures::future::join_all;
+use futures::{StreamExt, stream};
 use serde::{Deserialize, Serialize};
 use sqlx::{Acquire, Postgres, Transaction};
 use tokio::sync::RwLock;
@@ -49,6 +49,9 @@ const MAX_TRIAGE_CONNECTIONS: usize = 3;
 /// How many changed blocks of a `page.content_updated` event are read. A
 /// paste into a big page must not fan out into hundreds of Notion calls.
 const MAX_UPDATED_BLOCKS: usize = 50;
+
+/// How many connections are read at the same time for one event.
+const MAX_CONCURRENT_CONNECTIONS: usize = 4;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct NotionWebhookEventJob(pub NotionWebhookEvent);
@@ -243,35 +246,42 @@ pub async fn handle_notion_comment_event(
         .await?
     };
 
-    let fetched_discussions = join_all(concerned_connections.into_iter().map(|concerned| async {
-        let ConcernedConnection {
-            connection,
-            provider_user_id,
-            access_token,
-        } = concerned;
-        let discussion = match access_token {
-            Ok(Some(access_token)) => {
-                notion_service
-                    .fetch_discussion(
-                        &access_token,
-                        page_id,
-                        &parent.id,
-                        &discussion_id,
-                        &provider_user_id,
-                        &mut NotionObjectCache::default(),
-                    )
-                    .await
+    let fetched_discussions: Vec<Option<FetchedDiscussion>> = stream::iter(concerned_connections)
+        .map(|concerned| {
+            let notion_service = &notion_service;
+            let discussion_id = &discussion_id;
+            async move {
+                let ConcernedConnection {
+                    connection,
+                    provider_user_id,
+                    access_token,
+                } = concerned;
+                let discussion = match access_token {
+                    Ok(Some(access_token)) => {
+                        notion_service
+                            .fetch_discussion(
+                                &access_token,
+                                page_id,
+                                &parent.id,
+                                discussion_id,
+                                &provider_user_id,
+                                &mut NotionObjectCache::default(),
+                            )
+                            .await
+                    }
+                    Ok(None) => return None,
+                    Err(error) => Err(error),
+                };
+                Some(FetchedDiscussion {
+                    connection,
+                    provider_user_id,
+                    discussion,
+                })
             }
-            Ok(None) => return None,
-            Err(error) => Err(error),
-        };
-        Some(FetchedDiscussion {
-            connection,
-            provider_user_id,
-            discussion,
         })
-    }))
-    .await;
+        .buffered(MAX_CONCURRENT_CONNECTIONS)
+        .collect()
+        .await;
 
     let service = notification_service.read().await;
     let mut transaction = service
@@ -287,6 +297,7 @@ pub async fn handle_notion_comment_event(
             &mut savepoint,
             fetched,
             &discussion_id,
+            event.event_type == NotionWebhookEventType::CommentDeleted,
             &notion_service,
             &notification_service,
             &third_party_item_service,
@@ -376,36 +387,39 @@ pub async fn handle_notion_page_content_event(
         mention_candidates_count as i64,
     );
 
-    let fetched_mentions = join_all(mention_connections.into_iter().map(|mention_connection| {
-        let notion_service = &notion_service;
-        async move {
-            let MentionConnection {
-                concerned:
-                    ConcernedConnection {
-                        connection,
-                        provider_user_id,
-                        access_token,
-                    },
-                block_ids,
-            } = mention_connection;
-            let blocks = match access_token {
-                Ok(Some(access_token)) => {
-                    notion_service
-                        .fetch_mention_blocks(&access_token, &block_ids, &provider_user_id)
-                        .await
-                }
-                Ok(None) => return None,
-                Err(error) => Err(error),
-            };
-            Some(FetchedMentions {
-                connection,
-                provider_user_id,
-                block_ids,
-                blocks,
-            })
-        }
-    }))
-    .await;
+    let fetched_mentions: Vec<Option<FetchedMentions>> = stream::iter(mention_connections)
+        .map(|mention_connection| {
+            let notion_service = &notion_service;
+            async move {
+                let MentionConnection {
+                    concerned:
+                        ConcernedConnection {
+                            connection,
+                            provider_user_id,
+                            access_token,
+                        },
+                    block_ids,
+                } = mention_connection;
+                let blocks = match access_token {
+                    Ok(Some(access_token)) => {
+                        notion_service
+                            .fetch_mention_blocks(&access_token, &block_ids, &provider_user_id)
+                            .await
+                    }
+                    Ok(None) => return None,
+                    Err(error) => Err(error),
+                };
+                Some(FetchedMentions {
+                    connection,
+                    provider_user_id,
+                    block_ids,
+                    blocks,
+                })
+            }
+        })
+        .buffered(MAX_CONCURRENT_CONNECTIONS)
+        .collect()
+        .await;
 
     let service = notification_service.read().await;
     let mut transaction = service
@@ -790,6 +804,12 @@ async fn save_mentions_for_connection(
             .transpose()?;
 
         let block = blocks.remove(block_id).flatten();
+        if let (Some(block), Some(existing_block)) = (&block, &existing_block)
+            && block.last_edited_time < existing_block.last_edited_time
+        {
+            debug!("Notion block {block_id} was saved with a newer edit meanwhile, ignoring it");
+            continue;
+        }
         let mentioned_block = match &block {
             // Deleted, archived or no longer shared
             None => MentionedBlock::Removed,
@@ -999,6 +1019,7 @@ async fn save_discussion_for_connection(
     executor: &mut Transaction<'_, Postgres>,
     fetched: FetchedDiscussion,
     discussion_id: &str,
+    is_deletion: bool,
     notion_service: &Arc<NotionService>,
     notification_service: &Arc<RwLock<NotificationService>>,
     third_party_item_service: &Arc<RwLock<ThirdPartyItemService>>,
@@ -1047,6 +1068,14 @@ async fn save_discussion_for_connection(
             .get_notification_for_source_id(executor, discussion_id, connection.user_id)
             .await?;
         let tracked = NotionComment::try_from(existing_item)?;
+        // A deletion event is expected to read an older latest comment
+        if !is_deletion
+            && discussion.latest_comment().last_edited_time
+                < tracked.latest_comment().last_edited_time
+        {
+            debug!("Notion discussion was saved with a newer reply meanwhile, ignoring it");
+            return Ok(());
+        }
         if is_unsubscribed_without_new_mention(
             existing_notification.as_ref(),
             &tracked,
