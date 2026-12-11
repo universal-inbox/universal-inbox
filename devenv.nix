@@ -112,6 +112,34 @@ in
     export DATABASE_URL="''${DATABASE_URL:-postgres://postgres:password@127.0.0.1:$PGPORT/universal-inbox}"
   '';
 
+  devcontainer = {
+    enable = true;
+    settings = {
+      onCreateCommand = "sudo apt-get update && sudo apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core";
+      postCreateCommand = "devenv shell --no-tui -- bash -c 'just web install && just web build-assets'";
+      postStartCommand = "devenv up --detach";
+      forwardPorts = [
+        8080
+        8000
+        8001
+        8800
+      ];
+      customizations.vscode = {
+        extensions = [
+          "rust-lang.rust-analyzer"
+          "tamasfe.even-better-toml"
+        ];
+        settings = {
+          "terminal.integrated.defaultProfile.linux" = "devenv";
+          "terminal.integrated.profiles.linux".devenv = {
+            path = "devenv";
+            args = [ "shell" ];
+          };
+        };
+      };
+    };
+  };
+
   services.postgres = {
     enable = true;
     package = pkgs.postgresql_17;

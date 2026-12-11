@@ -1,0 +1,36 @@
+{
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "rust-lang.rust-analyzer",
+        "tamasfe.even-better-toml"
+      ],
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "devenv",
+        "terminal.integrated.profiles.linux": {
+          "devenv": {
+            "args": [
+              "shell"
+            ],
+            "path": "devenv"
+          }
+        }
+      }
+    },
+    "zed": {
+      "extensions": []
+    }
+  },
+  "forwardPorts": [
+    8080,
+    8000,
+    8001,
+    8800
+  ],
+  "image": "ghcr.io/cachix/devenv/devcontainer:latest",
+  "onCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core",
+  "overrideCommand": false,
+  "postCreateCommand": "devenv shell --no-tui -- bash -c 'just web install && just web build-assets'",
+  "postStartCommand": "devenv up --detach",
+  "updateContentCommand": "devenv test"
+}
