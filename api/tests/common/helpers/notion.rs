@@ -1,4 +1,7 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::{
+    sync::atomic::{AtomicUsize, Ordering},
+    time::Duration,
+};
 
 use chrono::{DateTime, Utc};
 use redis_apalis::AsyncCommands;
@@ -467,13 +470,28 @@ pub async fn mock_notion_blocks(
     page_id: &str,
     blocks: Vec<Value>,
 ) {
+    mock_notion_slow_blocks(mock_server, access_token, page_id, blocks, Duration::ZERO).await;
+}
+
+/// Like [`mock_notion_blocks`], each block answering after `delay`.
+pub async fn mock_notion_slow_blocks(
+    mock_server: &MockServer,
+    access_token: &str,
+    page_id: &str,
+    blocks: Vec<Value>,
+    delay: Duration,
+) {
     let authorization = format!("Bearer {access_token}");
     for block in blocks {
         let block_id = block["id"].as_str().unwrap().to_string();
         Mock::given(method("GET"))
             .and(path(format!("/v1/blocks/{block_id}")))
             .and(header("authorization", authorization.as_str()))
-            .respond_with(ResponseTemplate::new(200).set_body_json(block))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(block)
+                    .set_delay(delay),
+            )
             .mount(mock_server)
             .await;
     }
