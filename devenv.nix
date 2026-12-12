@@ -22,6 +22,7 @@ in
       "llvm-tools"
     ];
     targets = [ "wasm32-unknown-unknown" ];
+    wild.enable = pkgs.stdenv.hostPlatform.isLinux;
   };
 
   languages.javascript = {
@@ -200,4 +201,9 @@ in
         ports.http.allocate = lib.mkDefault 8800;
       };
     };
+
+  # The Docker image builds release binaries with lld: wild was only benchmarked on dev and test builds
+  profiles.release.module = {
+    languages.rust.wild.enable = false;
+  };
 }

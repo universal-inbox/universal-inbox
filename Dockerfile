@@ -13,14 +13,14 @@ COPY web/.justfile web/.justfile
 COPY api/.justfile api/.justfile
 COPY doc/.justfile doc/.justfile
 COPY docker/.justfile docker/.justfile
-RUN devenv shell --no-tui -- echo "Installed Packages."
+RUN devenv --profile release shell --no-tui -- echo "Installed Packages."
 
 FROM base as planner
 COPY web/.cargo web/.cargo
 COPY Cargo.toml Cargo.lock ./
 COPY api/Cargo.toml api/Cargo.toml
 COPY web/Cargo.toml web/Cargo.toml
-RUN devenv shell --no-tui -- cargo chef prepare --recipe-path recipe.json
+RUN devenv --profile release shell --no-tui -- cargo chef prepare --recipe-path recipe.json
 
 FROM rust:1.98.1-bookworm as tools
 RUN cargo install sqlx-cli --version 0.9.0
@@ -33,30 +33,30 @@ COPY web/index-empty.html web/index.html
 COPY web/.cargo web/.cargo
 COPY web/package.json web/package.json
 COPY web/package-lock.json web/package-lock.json
-RUN devenv shell --no-tui -- just web install
+RUN devenv --profile release shell --no-tui -- just web install
 COPY --from=planner /app/recipe.json recipe.json
 # Only dependencies will be compiled as cargo chef has modfied main.rs and lib.rs to be empty
-RUN devenv shell --no-tui -- \
+RUN devenv --profile release shell --no-tui -- \
   cargo chef cook \
   --release \
   -p universal-inbox-web \
   --recipe-path recipe.json \
   --target wasm32-unknown-unknown \
   --no-build \
-  && devenv shell --no-tui -- just web build-release
+  && devenv --profile release shell --no-tui -- just web build-release
 
 FROM base as dep-api-builder
 COPY .common-rust.justfile .common-rust.justfile
 COPY api/.justfile api/.justfile
 COPY --from=planner /app/recipe.json recipe.json
 # Only dependencies will be compiled as cargo chef has modfied main.rs and lib.rs to be empty
-RUN devenv shell --no-tui -- \
+RUN devenv --profile release shell --no-tui -- \
   cargo chef cook \
   --release \
   -p universal-inbox-api \
   --recipe-path recipe.json \
   --no-build \
-  && devenv shell --no-tui -- just api build-release
+  && devenv --profile release shell --no-tui -- just api build-release
 
 FROM dep-web-builder as release-web-builder
 ARG VERSION
@@ -65,9 +65,9 @@ COPY Cargo.toml Cargo.lock ./
 COPY web/Cargo.toml web/Cargo.toml
 COPY src src
 COPY web web
-RUN devenv shell --no-tui -- just web build-assets \
-  && devenv shell --no-tui -- just web build-release \
-  && devenv shell --no-tui -- just web compress
+RUN devenv --profile release shell --no-tui -- just web build-assets \
+  && devenv --profile release shell --no-tui -- just web build-release \
+  && devenv --profile release shell --no-tui -- just web compress
 
 FROM dep-api-builder as release-api-builder
 ARG VERSION
@@ -76,7 +76,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY api/Cargo.toml api/Cargo.toml
 COPY src src
 COPY api api
-RUN devenv shell --no-tui -- just api build-release
+RUN devenv --profile release shell --no-tui -- just api build-release
 
 FROM debian:trixie-slim as runtime
 ARG VERSION
