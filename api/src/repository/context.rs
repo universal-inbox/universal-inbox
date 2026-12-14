@@ -1052,11 +1052,17 @@ impl ContextRepository for Repository {
             });
         }
 
-        for (position, id) in ordered_ids.iter().enumerate() {
+        let mut positions: Vec<(Uuid, i32)> = ordered_ids
+            .iter()
+            .enumerate()
+            .map(|(position, id)| (id.0, position as i32))
+            .collect();
+        positions.sort();
+        for (id, position) in positions {
             sqlx::query!(
                 "UPDATE attachment SET position = $2 WHERE id = $1 AND user_id = $3",
-                id.0,
-                position as i32,
+                id,
+                position,
                 user_id.0,
             )
             .execute(&mut **executor)

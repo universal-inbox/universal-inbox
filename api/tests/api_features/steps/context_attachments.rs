@@ -9,11 +9,14 @@ use wiremock::{
 };
 
 use universal_inbox::{
+    audit::{AuditActor, AuditUserChannel},
     context::{AttachableKind, Attachment, AttachmentId},
     integration_connection::{IntegrationConnection, IntegrationConnectionStatus},
     notification::NotificationSyncSourceKind,
     user::UserId,
 };
+
+use universal_inbox_api::universal_inbox::audit::actor_context::with_actor;
 
 use crate::{
     helpers::{
@@ -105,6 +108,17 @@ async fn notion_has_no_other_page(world: &mut ApiWorld) {
     mock_notion_search(&app.notion_mock_server, MY_TOKEN, vec![], None).await;
 }
 
+async fn attached_to(world: &mut ApiWorld, kind: &str, name: &str) -> (AttachableKind, Uuid) {
+    match kind {
+        "context" => (
+            AttachableKind::Context,
+            context_named(world, name).await.id.0,
+        ),
+        "task" => (AttachableKind::Task, world.tasks.named(name).id.0),
+        other => panic!("Unknown attachable kind {other:?}"),
+    }
+}
+
 async fn add_attachment(
     world: &mut ApiWorld,
     attached_to: (AttachableKind, Uuid),
@@ -113,28 +127,21 @@ async fn add_attachment(
 ) -> Result<Attachment, universal_inbox_api::universal_inbox::UniversalInboxError> {
     let user_id = world.user().id;
     let app = world.app.get().await;
-    let mut transaction = app.repository.begin().await.unwrap();
-    let result = app
-        .task_service
-        .read()
-        .await
-        .add_attachment(
-            &mut transaction,
-            user_id,
-            attached_to,
-            Url::parse(link).unwrap(),
-            title,
-        )
-        .await;
-    transaction.commit().await.unwrap();
-    result
+    let service = app.task_service.read().await;
+    with_actor(
+        AuditActor::User {
+            via: AuditUserChannel::Web,
+        },
+        service.add_attachment(user_id, attached_to, Url::parse(link).unwrap(), title),
+    )
+    .await
 }
 
-#[given(expr = "I add the link {string} to the context {string}")]
-#[when(expr = "I add the link {string} to the context {string}")]
-async fn i_add_a_link(world: &mut ApiWorld, link: String, name: String) {
-    let context = context_named(world, &name).await;
-    add_attachment(world, (AttachableKind::Context, context.id.0), &link, None)
+#[given(expr = "I add the link {string} to the {word} {string}")]
+#[when(expr = "I add the link {string} to the {word} {string}")]
+async fn i_add_a_link(world: &mut ApiWorld, link: String, kind: String, name: String) {
+    let attached_to = attached_to(world, &kind, &name).await;
+    add_attachment(world, attached_to, &link, None)
         .await
         .unwrap();
 }
@@ -222,26 +229,27 @@ async fn i_disconnect_notion(world: &mut ApiWorld) {
     assert_eq!(disconnected.status, IntegrationConnectionStatus::Created);
 }
 
-async fn attachments_of(world: &mut ApiWorld, name: &str) -> Vec<Attachment> {
-    let context = context_named(world, name).await;
+async fn attachments_of(world: &mut ApiWorld, kind: &str, name: &str) -> Vec<Attachment> {
+    let attached_to = attached_to(world, kind, name).await;
     let user_id = world.user().id;
     let app = world.app.get().await;
     let mut transaction = app.repository.begin().await.unwrap();
     app.task_service
         .read()
         .await
-        .list_attachments(
-            &mut transaction,
-            user_id,
-            (AttachableKind::Context, context.id.0),
-        )
+        .list_attachments(&mut transaction, user_id, attached_to)
         .await
         .unwrap()
 }
 
-#[then(expr = "the context {string} lists these attachments, in this order:")]
-async fn the_context_lists_attachments(world: &mut ApiWorld, name: String, step: &Step) {
-    let attachments = attachments_of(world, &name).await;
+#[then(expr = "the {word} {string} lists these attachments, in this order:")]
+async fn the_owner_lists_attachments(
+    world: &mut ApiWorld,
+    kind: String,
+    name: String,
+    step: &Step,
+) {
+    let attachments = attachments_of(world, &kind, &name).await;
     let actual: Vec<Vec<String>> = attachments
         .iter()
         .map(|attachment| {
@@ -272,8 +280,8 @@ async fn the_context_lists_attachments(world: &mut ApiWorld, name: String, step:
     assert_eq!(actual, expected);
 }
 
-async fn attachment_id_of(world: &mut ApiWorld, name: &str, url: &str) -> AttachmentId {
-    attachments_of(world, name)
+async fn attachment_id_of(world: &mut ApiWorld, kind: &str, name: &str, url: &str) -> AttachmentId {
+    attachments_of(world, kind, name)
         .await
         .iter()
         .find(|attachment| attachment.url().as_str() == url)
@@ -281,12 +289,12 @@ async fn attachment_id_of(world: &mut ApiWorld, name: &str, url: &str) -> Attach
         .id
 }
 
-#[when(expr = "I put the attachments of the context {string} in this order: {string}")]
-async fn i_reorder_the_attachments(world: &mut ApiWorld, name: String, urls: String) {
-    let context = context_named(world, &name).await;
+#[when(expr = "I put the attachments of the {word} {string} in this order: {string}")]
+async fn i_reorder_the_attachments(world: &mut ApiWorld, kind: String, name: String, urls: String) {
+    let attached_to = attached_to(world, &kind, &name).await;
     let mut ordered_ids: Vec<AttachmentId> = vec![];
     for url in urls.split(", ") {
-        ordered_ids.push(attachment_id_of(world, &name, url).await);
+        ordered_ids.push(attachment_id_of(world, &kind, &name, url).await);
     }
     let user_id = world.user().id;
     let app = world.app.get().await;
@@ -294,12 +302,7 @@ async fn i_reorder_the_attachments(world: &mut ApiWorld, name: String, urls: Str
     app.task_service
         .read()
         .await
-        .reorder_attachments(
-            &mut transaction,
-            user_id,
-            (AttachableKind::Context, context.id.0),
-            &ordered_ids,
-        )
+        .reorder_attachments(&mut transaction, user_id, attached_to, &ordered_ids)
         .await
         .unwrap();
     transaction.commit().await.unwrap();
@@ -307,8 +310,8 @@ async fn i_reorder_the_attachments(world: &mut ApiWorld, name: String, urls: Str
 
 #[then(expr = "putting only the first attachment of the context {string} in an order is refused")]
 async fn a_partial_order_is_refused(world: &mut ApiWorld, name: String) {
-    let context = context_named(world, &name).await;
-    let current = attachments_of(world, &name).await;
+    let attached_to = attached_to(world, "context", &name).await;
+    let current = attachments_of(world, "context", &name).await;
     let user_id = world.user().id;
     let app = world.app.get().await;
     let mut transaction = app.repository.begin().await.unwrap();
@@ -316,19 +319,17 @@ async fn a_partial_order_is_refused(world: &mut ApiWorld, name: String) {
         .task_service
         .read()
         .await
-        .reorder_attachments(
-            &mut transaction,
-            user_id,
-            (AttachableKind::Context, context.id.0),
-            &[current[0].id],
-        )
+        .reorder_attachments(&mut transaction, user_id, attached_to, &[current[0].id])
         .await;
-    assert!(result.is_err());
+    assert!(matches!(
+        result,
+        Err(universal_inbox_api::universal_inbox::UniversalInboxError::InvalidInputData { .. })
+    ));
 }
 
-#[when(expr = "I remove the link {string} from the context {string}")]
-async fn i_remove_a_link(world: &mut ApiWorld, link: String, name: String) {
-    let id = attachment_id_of(world, &name, &link).await;
+#[when(expr = "I remove the link {string} from the {word} {string}")]
+async fn i_remove_a_link(world: &mut ApiWorld, link: String, kind: String, name: String) {
+    let id = attachment_id_of(world, &kind, &name, &link).await;
     let user_id = world.user().id;
     let app = world.app.get().await;
     let mut transaction = app.repository.begin().await.unwrap();
@@ -343,9 +344,8 @@ async fn i_remove_a_link(world: &mut ApiWorld, link: String, name: String) {
 
 #[then(expr = "another user is refused every operation on the attachments of the context {string}")]
 async fn another_user_is_refused(world: &mut ApiWorld, name: String) {
-    let context = context_named(world, &name).await;
-    let attached_to = (AttachableKind::Context, context.id.0);
-    let attachment = attachments_of(world, &name)
+    let attached_to = attached_to(world, "context", &name).await;
+    let attachment = attachments_of(world, "context", &name)
         .await
         .into_iter()
         .next()
@@ -364,7 +364,6 @@ async fn another_user_is_refused(world: &mut ApiWorld, name: String) {
     assert!(
         service
             .add_attachment(
-                &mut transaction,
                 stranger,
                 attached_to,
                 Url::parse("https://example.com/intruder").unwrap(),
@@ -385,6 +384,25 @@ async fn another_user_is_refused(world: &mut ApiWorld, name: String) {
             .await,
         Err(universal_inbox_api::universal_inbox::UniversalInboxError::ItemNotFound(_))
     ));
+}
+
+#[given(expr = "Notion shares the page {string} but fails with a server error on its parent page")]
+async fn notion_fails_on_the_parent_page(world: &mut ApiWorld, title: String) {
+    world.app.get().await.notion_mock_server.reset().await;
+    mount_page(
+        world,
+        PAGE_ID,
+        ResponseTemplate::new(200).set_body_json(json!({
+            "object": "page",
+            "id": PAGE_ID,
+            "url": notion_url(),
+            "last_edited_time": "2026-12-01T10:00:00Z",
+            "parent": { "type": "page_id", "page_id": PARENT_PAGE_ID },
+            "properties": page_title(&title)
+        })),
+    )
+    .await;
+    mount_page(world, PARENT_PAGE_ID, ResponseTemplate::new(500)).await;
 }
 
 #[given("Notion fails with a server error on that page")]
