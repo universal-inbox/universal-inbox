@@ -2,7 +2,6 @@
 //! edit and the parent pages of a page, read with the user's own Notion connection.
 
 use anyhow::Context as _;
-use sqlx::{Postgres, Transaction};
 use tracing::warn;
 use url::Url;
 
@@ -25,20 +24,25 @@ const MAX_BREADCRUMB_HOPS: usize = 3;
 impl NotionService {
     /// What the user's Notion integration reads of the page `url` opens. `None` when the user has
     /// no validated Notion connection, `url` opens no page, or the page is not shared with the
-    /// integration: the attachment then stays a plain link.
+    /// integration: the attachment then stays a plain link. Notion is read with no transaction
+    /// open.
     pub async fn enrich_attachment(
         &self,
-        executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
         url: &Url,
     ) -> Result<Option<AttachmentEnrichment>, UniversalInboxError> {
-        let Some((access_token, _)) = self
+        let mut transaction = self.repository.begin().await?;
+        let token = self
             .integration_connection_service
             .read()
             .await
-            .find_access_token(executor, IntegrationProviderKind::Notion, user_id)
-            .await?
-        else {
+            .find_access_token(&mut transaction, IntegrationProviderKind::Notion, user_id)
+            .await?;
+        transaction
+            .commit()
+            .await
+            .context("Failed to commit the read of the Notion access token")?;
+        let Some((access_token, _)) = token else {
             return Ok(None);
         };
         self.fetch_attachment_enrichment(&access_token, url).await
@@ -67,9 +71,10 @@ impl NotionService {
             if !webhook::is_notion_id(&page_id) {
                 break;
             }
-            // A parent the integration cannot read ends the breadcrumb, not the enrichment
-            let Ok(parent_page) = self.get_page(access_token, &page_id).await else {
-                break;
+            let parent_page = match self.get_page(access_token, &page_id).await {
+                Ok(parent_page) => parent_page,
+                Err(error) if is_access_denied(&error) => break,
+                Err(error) => return Err(error),
             };
             breadcrumb.push(parent_page.title());
             parent = parent_page.parent;

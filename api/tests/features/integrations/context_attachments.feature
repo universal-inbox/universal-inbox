@@ -122,6 +122,48 @@ Feature: Attachments of a context
         | title   | kind           | breadcrumb | url      |
         | Roadmap | ThirdPartyItem | Team       | {notion} |
 
+    Scenario: An enriched link keeps its breadcrumb when only a parent page fails during a sync
+      Given I am connected to Notion, syncing only my mentions
+      And Notion shares the page "Roadmap", under the page "Team"
+      And I add the Notion page link to the context "Work"
+      And Notion shares the page "Roadmap" but fails with a server error on its parent page
+      And Notion has no other page
+      When I sync my Notion notifications, which finds no page
+      Then the context "Work" lists these attachments, in this order:
+        | title   | kind           | breadcrumb | url      |
+        | Roadmap | ThirdPartyItem | Team       | {notion} |
+
+  Rule: A task holds links like a context does
+
+    Scenario: A link on a task is listed in order, reordered and removed
+      Given I am connected to Todoist
+      And a Todoist task called "Plan"
+      When I add the link "https://example.com/a" to the task "Plan"
+      And I add the link "https://example.com/b" to the task "Plan"
+      Then the task "Plan" lists these attachments, in this order:
+        | title         | kind | breadcrumb | url                   |
+        | example.com/a | Url  |            | https://example.com/a |
+        | example.com/b | Url  |            | https://example.com/b |
+      When I put the attachments of the task "Plan" in this order: "https://example.com/b, https://example.com/a"
+      Then the task "Plan" lists these attachments, in this order:
+        | title         | kind | breadcrumb | url                   |
+        | example.com/b | Url  |            | https://example.com/b |
+        | example.com/a | Url  |            | https://example.com/a |
+      When I remove the link "https://example.com/b" from the task "Plan"
+      Then the task "Plan" lists these attachments, in this order:
+        | title         | kind | breadcrumb | url                   |
+        | example.com/a | Url  |            | https://example.com/a |
+
+    Scenario: A link on a completed task is still listed and can still be added
+      Given I am connected to Todoist
+      And I have a done Todoist task "Old plan"
+      When I add the link "https://example.com/a" to the task "Old plan"
+      And I add the link "https://example.com/b" to the task "Old plan"
+      Then the task "Old plan" lists these attachments, in this order:
+        | title         | kind | breadcrumb | url                   |
+        | example.com/a | Url  |            | https://example.com/a |
+        | example.com/b | Url  |            | https://example.com/b |
+
   Rule: Attachments are mine alone, and I can remove them
 
     Scenario: A link I remove is gone, and nobody else can touch my links

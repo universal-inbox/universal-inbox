@@ -101,7 +101,10 @@ impl Attachment {
     }
 
     /// The single constructor: every other way to get an `Attachment` goes through it.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "every column of the attachments row: one constructor validates all of them"
+    )]
     pub fn from_parts(
         id: AttachmentId,
         user_id: UserId,

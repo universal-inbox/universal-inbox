@@ -2,6 +2,7 @@
 //! connected: it is enriched only when the provider that owns it is connected and can read it,
 //! and stays a plain link otherwise (see [`universal_inbox::context::Attachment`]).
 
+use anyhow::Context as _;
 use chrono::Utc;
 use sqlx::{Postgres, Transaction};
 use tracing::warn;
@@ -24,32 +25,36 @@ impl TaskService {
     /// Attach `url` at the end of the attachments of the context or task. Only an http(s) link is
     /// accepted. Enrichment never fails the call: a link the provider cannot read, or a provider
     /// that fails, gives a plain link.
+    ///
+    /// The provider is read with no transaction open. The link is stored under a shared lock on the
+    /// connection, which holds back a disconnect, and stays enriched only if the connection is
+    /// still `Validated`: a link added during a disconnect is never left enriched.
     #[tracing::instrument(level = "debug", skip_all, fields({ attr::USER_ID } = user_id.to_string()))]
     pub async fn add_attachment(
         &self,
-        executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
         attached_to: (AttachableKind, Uuid),
         url: Url,
         title: Option<String>,
     ) -> Result<Attachment, UniversalInboxError> {
-        self.check_attachable_owner(executor, user_id, attached_to)
+        let mut transaction = self.repository.begin().await?;
+        self.check_attachable_owner(&mut transaction, user_id, attached_to)
             .await?;
-        let position = self
-            .repository
-            .list_attachments(executor, user_id, attached_to)
-            .await?
-            .last()
-            .map_or(0, |attachment| attachment.position + 1);
-        let attachment = Attachment::new(user_id, attached_to, url, title, position, Utc::now())
-            .map_err(|err| UniversalInboxError::InvalidInputData {
-                source: None,
-                user_error: err.to_string(),
+        transaction
+            .commit()
+            .await
+            .context("Failed to commit the check of the attachable")?;
+        let attachment =
+            Attachment::new(user_id, attached_to, url, title, 0, Utc::now()).map_err(|err| {
+                UniversalInboxError::InvalidInputData {
+                    source: None,
+                    user_error: err.to_string(),
+                }
             })?;
 
         let link = match attachment_provider(attachment.url()) {
             Some(provider) => match self
-                .enrich_attachment(executor, user_id, provider, attachment.url())
+                .enrich_attachment(user_id, provider, attachment.url())
                 .await
             {
                 Ok(Some(link)) => link,
@@ -64,6 +69,25 @@ impl TaskService {
             },
             None => AttachmentLink::Url,
         };
+
+        let mut transaction = self.repository.begin().await?;
+        let link = match link {
+            AttachmentLink::ThirdPartyItem { provider, .. }
+                if !self
+                    .repository
+                    .lock_validated_connection(&mut transaction, user_id, provider)
+                    .await? =>
+            {
+                AttachmentLink::Url
+            }
+            link => link,
+        };
+        let position = self
+            .repository
+            .list_attachments(&mut transaction, user_id, attached_to)
+            .await?
+            .last()
+            .map_or(0, |attachment| attachment.position + 1);
         let attachment = Attachment::from_parts(
             attachment.id,
             user_id,
@@ -82,8 +106,12 @@ impl TaskService {
 
         let attachment = self
             .repository
-            .create_attachment(executor, Box::new(attachment))
+            .create_attachment(&mut transaction, Box::new(attachment))
             .await?;
+        transaction
+            .commit()
+            .await
+            .context("Failed to commit the new attachment")?;
         Ok(*attachment)
     }
 
@@ -110,7 +138,6 @@ impl TaskService {
     /// `None` when the provider cannot read the link, or the user has no connection to it
     async fn enrich_attachment(
         &self,
-        executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
         provider: IntegrationProviderKind,
         url: &Url,
@@ -118,7 +145,7 @@ impl TaskService {
         match provider {
             IntegrationProviderKind::Notion => Ok(self
                 .notion_service
-                .enrich_attachment(executor, user_id, url)
+                .enrich_attachment(user_id, url)
                 .await?
                 .map(|enrichment| AttachmentLink::ThirdPartyItem {
                     provider,
