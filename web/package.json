@@ -2,10 +2,10 @@
   "devDependencies": {
     "@iconify-json/logos": "^1.2.21",
     "@iconify-json/mdi": "^1.2.3",
-    "@iconify-json/tabler": "^1.2.49",
+    "@iconify-json/tabler": "^1.2.50",
     "@iconify/tailwind4": "^1.2.3",
-    "@rspack/cli": "^2.3.6",
-    "@rspack/core": "^2.3.6",
+    "@rspack/cli": "^2.3.7",
+    "@rspack/core": "^2.3.7",
     "@tailwindcss/typography": "^0.5.20",
     "flatpickr": "^4.6.13",
     "flyonui": "^2.4.1",
