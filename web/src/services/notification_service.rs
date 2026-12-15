@@ -1526,27 +1526,6 @@ mod tests {
     }
 
     #[wasm_bindgen_test]
-    fn test_pending_changes_task_removal_is_dropped_when_task_call_fails() {
-        let mut pending = PendingChanges::default();
-        let change = pending.start(removed_from_inbox(1));
-        let list_fetch = pending.start_list_fetch();
-        assert_eq!(
-            pending
-                .effects_on(list_fetch, NotificationSection::Inbox)
-                .len(),
-            1
-        );
-
-        pending.settle(change, false);
-        let list_fetch_after = pending.start_list_fetch();
-        assert!(
-            pending
-                .effects_on(list_fetch_after, NotificationSection::Inbox)
-                .is_empty()
-        );
-    }
-
-    #[wasm_bindgen_test]
     fn test_pending_changes_failed_change_is_dropped() {
         let mut pending = PendingChanges::default();
         let change = pending.start(removed_from_inbox(1));
