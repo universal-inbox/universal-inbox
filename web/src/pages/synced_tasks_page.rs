@@ -226,7 +226,7 @@ impl KeyboardHandler for SyncTasksPageKeyboardHandler {
             }
             ("c", false, false, false, false) => {
                 if let Some((_, TaskWithOrder { task, .. })) = selected_task {
-                    task_service.send(TaskCommand::Complete(task.id))
+                    task_service.send(TaskCommand::Complete(task.id, None))
                 }
             }
             ("j", false, false, false, false) => {
