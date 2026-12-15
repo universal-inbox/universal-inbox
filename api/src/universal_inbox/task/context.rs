@@ -12,8 +12,9 @@ use uuid::Uuid;
 use universal_inbox::{
     context::{
         Context, ContextBinding, ContextCreation, ContextId, ContextStatus, ContextWriteError,
-        NoteId, UpstreamCreationFailure, UpstreamProvider, check_context_rename,
-        check_context_reparent, plan_context_creation, upstream_creation_failed_message,
+        NOTE_BODY_MAX_BYTES, Note, NoteId, UpstreamCreationFailure, UpstreamProvider,
+        check_context_rename, check_context_reparent, plan_context_creation,
+        upstream_creation_failed_message,
     },
     integration_connection::provider::IntegrationProviderKind,
     task::ProjectId,
@@ -188,6 +189,83 @@ impl TaskService {
         self.repository
             .update_owned_context(executor, id, &name, parent_id)
             .await
+    }
+
+    /// The note of the context `context_id`, whatever the status of the context: the note of an
+    /// archived or tombstoned context stays readable
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields(
+            { attr::USER_ID } = user_id.to_string(),
+            { attr::CONTEXT_ID } = context_id.to_string()
+        )
+    )]
+    pub async fn get_note(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        context_id: ContextId,
+    ) -> Result<Note, UniversalInboxError> {
+        let context = self
+            .get_owned_context(executor, user_id, context_id)
+            .await?;
+        self.repository
+            .get_note_for_context(executor, context.id)
+            .await?
+            .ok_or_else(|| anyhow!("Context {context_id} has no note").into())
+    }
+
+    /// Replace the whole body of the note of the context `context_id`, whatever the status of the
+    /// context: the note of an archived or tombstoned context stays editable. The last write
+    /// wins and saving the same body again is harmless, so a client can autosave.
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields(
+            { attr::USER_ID } = user_id.to_string(),
+            { attr::CONTEXT_ID } = context_id.to_string()
+        )
+    )]
+    pub async fn update_note(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        context_id: ContextId,
+        body: &str,
+    ) -> Result<Note, UniversalInboxError> {
+        if body.len() > NOTE_BODY_MAX_BYTES {
+            return Err(UniversalInboxError::InvalidInputData {
+                source: None,
+                user_error: format!("A note is at most {NOTE_BODY_MAX_BYTES} bytes long"),
+            });
+        }
+        let context = self
+            .get_owned_context(executor, user_id, context_id)
+            .await?;
+        self.repository
+            .update_local_note_body(executor, context.note_id, body)
+            .await?
+            .ok_or_else(|| {
+                UniversalInboxError::Conflict(format!(
+                    "The note of context {context_id} is not owned by Universal Inbox"
+                ))
+            })
+    }
+
+    async fn get_owned_context(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        context_id: ContextId,
+    ) -> Result<Context, UniversalInboxError> {
+        self.repository
+            .get_context(executor, context_id)
+            .await?
+            .filter(|context| context.user_id == user_id)
+            .ok_or_else(|| {
+                UniversalInboxError::ItemNotFound(format!("Context {context_id} not found"))
+            })
     }
 
     /// Store `context` with an empty note in a savepoint, so that a failed insert leaves the
