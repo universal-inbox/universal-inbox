@@ -426,6 +426,9 @@ impl NoteBackendBinding {
 /// Value of `note.backend_kind` for a local note
 pub const NOTE_BACKEND_LOCAL: &str = "Local";
 
+/// 1 MiB: the body is encrypted and loaded whole, so it is bounded
+pub const NOTE_BODY_MAX_BYTES: usize = 1024 * 1024;
+
 macro_rules! uuid_newtype {
     ($(#[$meta:meta])* $name:ident) => {
         $(#[$meta])*

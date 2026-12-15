@@ -116,6 +116,14 @@ pub trait ContextRepository {
         executor: &mut Transaction<'_, Postgres>,
         context_id: ContextId,
     ) -> Result<Option<Note>, UniversalInboxError>;
+    /// Replace the body of a Local note, whatever the status of its context. `None` when the
+    /// note does not exist or is not Local.
+    async fn update_local_note_body(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        note_id: NoteId,
+        body: &str,
+    ) -> Result<Option<Note>, UniversalInboxError>;
     /// The only way to change the status of a context, through [`ContextStatus::apply`]
     async fn update_context_status(
         &self,
@@ -726,25 +734,57 @@ impl ContextRepository for Repository {
         .context("Failed to fetch note from storage")?;
 
         row.map(|row| {
-            let backend = if row.backend_kind == NOTE_BACKEND_LOCAL {
-                NoteBackend::Local
-            } else {
-                NoteBackend::External(
-                    NoteBackendBinding::new(
-                        row.backend_kind,
-                        row.backend_binding.unwrap_or(serde_json::Value::Null),
-                    )
-                    .map_err(|err| anyhow!("Invalid note backend in storage: {err}"))?,
-                )
-            };
-            Ok(Note {
-                id: row.id.into(),
-                context_id: row.context_id.into(),
-                body: decrypt_note_body(&row.body_enc, row.id)?,
-                backend,
-                created_at: row.created_at.and_utc(),
-                updated_at: row.updated_at.and_utc(),
-            })
+            note_from_parts(
+                row.id,
+                row.context_id,
+                &row.body_enc,
+                row.backend_kind,
+                row.backend_binding,
+                row.created_at,
+                row.updated_at,
+            )
+        })
+        .transpose()
+    }
+
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::NOTE_ID } = note_id.to_string())
+    )]
+    async fn update_local_note_body(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        note_id: NoteId,
+        body: &str,
+    ) -> Result<Option<Note>, UniversalInboxError> {
+        let row = sqlx::query!(
+            r#"
+                UPDATE note
+                SET body_enc = $1, updated_at = $2
+                WHERE id = $3
+                  AND backend_kind = $4
+                RETURNING id, context_id, body_enc, backend_kind, backend_binding, created_at, updated_at
+            "#,
+            encrypt_note_body(body, note_id)?,
+            Utc::now().naive_utc(),
+            note_id.0,
+            NOTE_BACKEND_LOCAL
+        )
+        .fetch_optional(&mut **executor)
+        .await
+        .context("Failed to update note in storage")?;
+
+        row.map(|row| {
+            note_from_parts(
+                row.id,
+                row.context_id,
+                &row.body_enc,
+                row.backend_kind,
+                row.backend_binding,
+                row.created_at,
+                row.updated_at,
+            )
         })
         .transpose()
     }
@@ -1132,6 +1172,36 @@ async fn task_belongs_to_user(
     .fetch_one(&mut **executor)
     .await
     .context("Failed to check the owner of the task")?)
+}
+
+fn note_from_parts(
+    id: Uuid,
+    context_id: Uuid,
+    body_enc: &[u8],
+    backend_kind: String,
+    backend_binding: Option<serde_json::Value>,
+    created_at: NaiveDateTime,
+    updated_at: NaiveDateTime,
+) -> Result<Note, UniversalInboxError> {
+    let backend = if backend_kind == NOTE_BACKEND_LOCAL {
+        NoteBackend::Local
+    } else {
+        NoteBackend::External(
+            NoteBackendBinding::new(
+                backend_kind,
+                backend_binding.unwrap_or(serde_json::Value::Null),
+            )
+            .map_err(|err| anyhow!("Invalid note backend in storage: {err}"))?,
+        )
+    };
+    Ok(Note {
+        id: id.into(),
+        context_id: context_id.into(),
+        body: decrypt_note_body(body_enc, id)?,
+        backend,
+        created_at: created_at.and_utc(),
+        updated_at: updated_at.and_utc(),
+    })
 }
 
 fn encrypt_note_body(body: &str, id: NoteId) -> Result<Vec<u8>, UniversalInboxError> {
