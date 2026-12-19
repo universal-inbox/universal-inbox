@@ -460,9 +460,8 @@ impl TaskRepository for Repository {
         user_id: UserId,
     ) -> Result<Vec<TaskSummary>, UniversalInboxError> {
         let ts_query = matches
-            .split(|c: char| !c.is_alphanumeric())
-            .filter(|word| !word.is_empty())
-            .map(|word| format!("{word}:*"))
+            .split_whitespace()
+            .map(|word| format!("'{}':*", word.replace('\\', "\\\\").replace('\'', "''")))
             .collect::<Vec<String>>()
             .join(" & ");
 
