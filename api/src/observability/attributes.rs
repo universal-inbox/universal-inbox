@@ -146,6 +146,7 @@ pub const NOTIFICATION_APPLY_TASK_SIDE_EFFECTS: &str = "notification.apply_task_
 pub const CONTEXT_ID: &str = "context.id";
 pub const CONTEXT_STATUS_CHANGE: &str = "context.status_change";
 pub const ATTACHMENT_ID: &str = "attachment.id";
+pub const NOTE_ID: &str = "note.id";
 
 // Tasks
 pub const TASK_ID: &str = "task.id";
