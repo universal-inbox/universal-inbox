@@ -6,7 +6,9 @@ use std::{
     fmt,
 };
 
-use super::{Context, ContextId, ContextStatus};
+use serde::{Deserialize, Serialize};
+
+use super::{Context, ContextId, ContextStatus, ContextStatusChange};
 use crate::{integration_connection::provider::IntegrationProviderKind, task::ProjectId};
 
 /// Where a new context is created, decided by its parent
@@ -116,6 +118,13 @@ pub enum ContextWriteError {
         list: String,
         folder: Option<String>,
     },
+    SyncedArchive {
+        name: String,
+        provider: IntegrationProviderKind,
+    },
+    NotTombstoned {
+        name: String,
+    },
 }
 
 impl fmt::Display for ContextWriteError {
@@ -178,6 +187,15 @@ impl fmt::Display for ContextWriteError {
                 "‘{list}’ is a TickTick list, and TickTick lists can’t hold other lists. Create \
                  the new list under a TickTick folder, or create it in TickTick and it will show \
                  here after the next sync."
+            ),
+            ContextWriteError::SyncedArchive { name, provider } => write!(
+                f,
+                "‘{name}’ is synced from {provider}, which owns whether it is archived. Archive \
+                 or unarchive it in {provider} and the change will show here after the next sync."
+            ),
+            ContextWriteError::NotTombstoned { name } => write!(
+                f,
+                "‘{name}’ still exists upstream, so it can’t be kept as a local project."
             ),
         }
     }
@@ -296,6 +314,96 @@ pub fn check_context_reparent(
         current = ancestor.parent_id.and_then(|id| by_id.get(&id).copied());
     }
     Ok(())
+}
+
+/// Archive or unarchive `context`: only one with no upstream project. The provider owns the
+/// archive state of a synced context. A tombstoned context has no upstream any more: its status
+/// change is refused by [`ContextStatus::apply`].
+pub fn check_context_archive(
+    context: &Context,
+    change: ContextStatusChange,
+) -> Result<(), ContextWriteError> {
+    match &context.binding {
+        Some(binding)
+            if context.status != ContextStatus::Tombstoned
+                && matches!(
+                    change,
+                    ContextStatusChange::Archive | ContextStatusChange::Unarchive
+                ) =>
+        {
+            Err(ContextWriteError::SyncedArchive {
+                name: context.name.clone(),
+                provider: binding.provider,
+            })
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The parent of the tombstoned `context` once it is kept as a local project: its current
+/// `parent`, unless the provider owns the children of that parent, where a local project can't
+/// sit. It then goes to the root.
+pub fn plan_keep_as_local(
+    context: &Context,
+    parent: Option<&Context>,
+) -> Result<Option<ContextId>, ContextWriteError> {
+    if context.status != ContextStatus::Tombstoned {
+        return Err(ContextWriteError::NotTombstoned {
+            name: context.name.clone(),
+        });
+    }
+    Ok(parent
+        .filter(|parent| parent.upstream_parent_of().is_none())
+        .map(|parent| parent.id))
+}
+
+/// Where a context created under a context goes
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq)]
+#[serde(tag = "type", content = "content")]
+pub enum CreateGoesTo {
+    Local,
+    Upstream(IntegrationProviderKind),
+}
+
+/// What a client may write to a context, from the same rules as the writes themselves
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
+pub struct ContextCapabilities {
+    pub can_rename: bool,
+    pub can_move: bool,
+    /// `None`: nothing can be created under the context, `create_blocked_reason` says why
+    pub create_goes_to: Option<CreateGoesTo>,
+    pub create_blocked_reason: Option<String>,
+}
+
+/// The capabilities of `context`, under `parent`
+pub fn context_capabilities(context: &Context, parent: Option<&Context>) -> ContextCapabilities {
+    let owned = context.mirrored_from().is_none();
+    let (create_goes_to, create_blocked_reason) = match plan_context_creation(Some(context), parent)
+    {
+        Ok(ContextCreation::Local) => (Some(CreateGoesTo::Local), None),
+        Ok(ContextCreation::Upstream { provider, .. }) => {
+            (Some(CreateGoesTo::Upstream(provider.into())), None)
+        }
+        Err(err) => (None, Some(err.to_string())),
+    };
+    ContextCapabilities {
+        can_rename: owned,
+        can_move: owned,
+        create_goes_to,
+        create_blocked_reason,
+    }
+}
+
+/// The capabilities of each context of `contexts`, with its parent found in `contexts`
+pub fn capabilities_of(contexts: &[Context]) -> HashMap<ContextId, ContextCapabilities> {
+    let by_id: HashMap<ContextId, &Context> = contexts.iter().map(|c| (c.id, c)).collect();
+    contexts
+        .iter()
+        .map(|context| {
+            let parent = context.parent_id.and_then(|id| by_id.get(&id).copied());
+            (context.id, context_capabilities(context, parent))
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -666,5 +774,123 @@ mod tests {
         assert_eq!(summaries[&work.id].mirrored_from, Some(TODOIST));
         assert_eq!(summaries[&gone.id].mirrored_from, Some(TODOIST));
         assert_eq!(summaries[&home.id].mirrored_from, None);
+    }
+
+    #[test]
+    fn test_capabilities_follow_the_mirror_line() {
+        let work = mirrored("Work");
+        let archive = with_status(mirrored("Archive"), ContextStatus::Archived);
+        let home = unbound("Home");
+        let kitchen = under(unbound("Kitchen"), &home);
+        let capabilities =
+            capabilities_of(&[work.clone(), archive.clone(), home.clone(), kitchen.clone()]);
+
+        assert_eq!(
+            capabilities[&work.id],
+            ContextCapabilities {
+                can_rename: false,
+                can_move: false,
+                create_goes_to: Some(CreateGoesTo::Upstream(TODOIST)),
+                create_blocked_reason: None,
+            }
+        );
+        assert_eq!(
+            capabilities[&archive.id],
+            ContextCapabilities {
+                can_rename: false,
+                can_move: false,
+                create_goes_to: None,
+                create_blocked_reason: Some(
+                    plan_context_creation(Some(&archive), None)
+                        .unwrap_err()
+                        .to_string()
+                ),
+            }
+        );
+        assert_eq!(
+            capabilities[&kitchen.id],
+            ContextCapabilities {
+                can_rename: true,
+                can_move: true,
+                create_goes_to: Some(CreateGoesTo::Local),
+                create_blocked_reason: None,
+            }
+        );
+    }
+
+    #[test]
+    fn test_a_ticktick_list_tells_its_folder_in_the_blocked_reason() {
+        let folder = ticktick("Personal", "group:f1");
+        let list = under(ticktick("Errands", "l1"), &folder);
+        let capabilities = capabilities_of(&[folder.clone(), list.clone()]);
+
+        assert_eq!(
+            capabilities[&list.id].create_blocked_reason,
+            Some(
+                ContextWriteError::UnderTickTickList {
+                    list: "Errands".to_string(),
+                    folder: Some("Personal".to_string()),
+                }
+                .to_string()
+            )
+        );
+    }
+
+    #[rstest]
+    #[case(ContextStatusChange::Archive)]
+    #[case(ContextStatusChange::Unarchive)]
+    fn test_a_synced_context_is_archived_upstream_only(#[case] change: ContextStatusChange) {
+        let work = mirrored("Work");
+
+        assert_eq!(
+            check_context_archive(&work, change),
+            Err(ContextWriteError::SyncedArchive {
+                name: "Work".to_string(),
+                provider: TODOIST,
+            })
+        );
+        assert_eq!(check_context_archive(&unbound("Home"), change), Ok(()));
+    }
+
+    #[test]
+    fn test_a_tombstoned_context_is_left_to_its_status_rules() {
+        let gone = with_status(mirrored("Gone"), ContextStatus::Tombstoned);
+
+        assert_eq!(
+            check_context_archive(&gone, ContextStatusChange::Archive),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn test_only_a_tombstoned_context_is_kept_as_local() {
+        assert_eq!(
+            plan_keep_as_local(&mirrored("Work"), None),
+            Err(ContextWriteError::NotTombstoned {
+                name: "Work".to_string()
+            })
+        );
+    }
+
+    #[test]
+    fn test_a_context_kept_as_local_keeps_a_parent_it_may_sit_under() {
+        let home = unbound("Home");
+        let gone = with_status(under(mirrored("Gone"), &home), ContextStatus::Tombstoned);
+        let old = with_status(mirrored("Old"), ContextStatus::Tombstoned);
+        let gone_under_old = with_status(under(mirrored("Gone"), &old), ContextStatus::Tombstoned);
+
+        assert_eq!(plan_keep_as_local(&gone, Some(&home)), Ok(Some(home.id)));
+        assert_eq!(
+            plan_keep_as_local(&gone_under_old, Some(&old)),
+            Ok(Some(old.id))
+        );
+    }
+
+    #[test]
+    fn test_a_context_kept_as_local_leaves_a_mirrored_parent_for_the_root() {
+        let work = mirrored("Work");
+        let gone = with_status(under(mirrored("Gone"), &work), ContextStatus::Tombstoned);
+
+        assert_eq!(plan_keep_as_local(&gone, Some(&work)), Ok(None));
     }
 }
