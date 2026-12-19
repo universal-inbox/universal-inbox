@@ -12,6 +12,7 @@ use universal_inbox::{
 };
 
 use crate::{
+    helpers::context::context_names,
     steps::{
         context_notes::sample,
         mcp_protocol::{body, call_tool_in_a_new_session},
@@ -276,6 +277,13 @@ async fn the_answer_is_the_note(world: &mut ApiWorld, name: String, sample_name:
     assert_eq!(note.id, context.note_id);
     assert_eq!(note.context_id, context.id);
     assert_eq!(note.body, sample(&sample_name));
+}
+
+#[then(expr = "I have no context named {string}")]
+async fn i_have_no_context_named(world: &mut ApiWorld, name: String) {
+    let user_id = world.user().id;
+    let names = context_names(world.app.get().await, user_id).await;
+    assert!(!names.values().any(|listed| *listed == name), "{name:?} is in {names:?}");
 }
 
 #[when(expr = "I archive through MCP my context {string}")]

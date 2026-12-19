@@ -54,6 +54,7 @@ Feature: Contexts through MCP
       Given Todoist answers the creation of a project with an HTTP error
       When I create through MCP the context "Sprint" under my context "Work"
       Then the MCP tool failed with the message "Couldn’t create ‘Sprint’ in Todoist, so nothing was created here. Please try again."
+      And I have no context named "Sprint"
 
   Rule: A link is attached to a context or to a task
 
@@ -79,10 +80,10 @@ Feature: Contexts through MCP
 
     Scenario: Writing the note twice replaces the body of the same note
       When I write through MCP the note of the context "Home" with the sample "markdown"
-      And I write through MCP the note of the context "Home" with the sample "markdown"
-      Then the MCP answer is the note of the context "Home", reading the sample "markdown"
+      And I write through MCP the note of the context "Home" with the sample "emoji"
+      Then the MCP answer is the note of the context "Home", reading the sample "emoji"
       When I read through MCP the note of the context "Home"
-      Then the MCP answer is the note of the context "Home", reading the sample "markdown"
+      Then the MCP answer is the note of the context "Home", reading the sample "emoji"
 
   Rule: Universal Inbox archives only the contexts it owns
 

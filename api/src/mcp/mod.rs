@@ -870,7 +870,7 @@ impl UniversalInboxMcpServer {
     #[tool(
         name = "write_note",
         title = "Write note",
-        description = "Replace the whole body of the note of a context with body (markdown). Each context has exactly one note: this never creates another, and writing the same body again changes nothing. To add to the note, read it with read_note first and send the full new body. Returns the note.",
+        description = "Replace the whole body of the note of a context with body (markdown). Each context has exactly one note: this never creates another, and writing the same body again leaves the same note with the same body. To add to the note, read it with read_note first and send the full new body. Returns the note.",
         output_schema = note_output_schema(),
         annotations(destructive_hint = true, idempotent_hint = true)
     )]
