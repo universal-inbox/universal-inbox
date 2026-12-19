@@ -1,3 +1,4 @@
+pub mod attachment;
 pub mod audit_event;
 pub mod auth;
 pub mod config;

@@ -10,8 +10,10 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
-    integration_connection::provider::IntegrationProviderKind, task::ProjectId,
-    third_party::integrations::ticktick::is_ticktick_folder_source_id, user::UserId,
+    integration_connection::provider::IntegrationProviderKind,
+    task::{ProjectId, TaskSummaryWithStatus},
+    third_party::integrations::ticktick::is_ticktick_folder_source_id,
+    user::UserId,
 };
 
 mod attachment;
@@ -365,6 +367,76 @@ pub fn summarize_contexts(contexts: &[Context]) -> HashMap<ContextId, ContextSum
         .collect()
 }
 
+/// A context in the tree, with what a client may write to it
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
+pub struct ContextNode {
+    #[serde(flatten)]
+    pub context: Context,
+    #[serde(flatten)]
+    pub capabilities: ContextCapabilities,
+}
+
+/// A context with everything it holds
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]
+pub struct ContextDetail {
+    #[serde(flatten)]
+    pub node: ContextNode,
+    pub attachments: Vec<Attachment>,
+    /// Its active tasks
+    pub tasks: Vec<TaskSummaryWithStatus>,
+    pub note: Note,
+}
+
+/// A context found by a search, with what a client may write to it
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
+pub struct ContextSearchResult {
+    #[serde(flatten)]
+    pub summary: ContextSummary,
+    #[serde(flatten)]
+    pub capabilities: ContextCapabilities,
+}
+
+macro_attr! {
+    /// What a search of contexts is for
+    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq, Default, EnumFromStr!, EnumDisplay!)]
+    #[serde(rename_all = "snake_case")]
+    pub enum ContextSearchPurpose {
+        /// Picking where a task goes: only the contexts a task can be created in
+        #[default]
+        Destination,
+        /// Going to a context: every context, task destination or not
+        Navigate,
+    }
+}
+
+/// The contexts of `contexts` with `status` (`None`: every one), each with the ancestors it has in
+/// `contexts`, whatever their status, so that every `parent_id` of the tree is in the tree. The
+/// order of `contexts` is kept.
+pub fn context_tree(contexts: &[Context], status: Option<ContextStatus>) -> Vec<ContextNode> {
+    let by_id: HashMap<ContextId, &Context> = contexts.iter().map(|c| (c.id, c)).collect();
+    let parent_of = |context: &Context| context.parent_id.and_then(|id| by_id.get(&id).copied());
+    let mut kept: HashSet<ContextId> = HashSet::new();
+    for context in contexts
+        .iter()
+        .filter(|context| status.is_none_or(|status| context.status == status))
+    {
+        let mut current = Some(context);
+        while let Some(context) = current
+            && kept.insert(context.id)
+        {
+            current = parent_of(context);
+        }
+    }
+    contexts
+        .iter()
+        .filter(|context| kept.contains(&context.id))
+        .map(|context| ContextNode {
+            context: context.clone(),
+            capabilities: context_capabilities(context, parent_of(context)),
+        })
+        .collect()
+}
+
 /// The markdown note of a context. Universal Inbox owns its body.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
 pub struct Note {
@@ -689,6 +761,74 @@ mod tests {
                     (ProjectId("X".to_string()), RootedParent::Cycle),
                     (ProjectId("Y".to_string()), RootedParent::Cycle),
                 ]
+            );
+        }
+    }
+
+    mod tree {
+        use super::*;
+
+        fn context(name: &str, parent: Option<&Context>, status: ContextStatus) -> Context {
+            let now = Utc::now();
+            Context {
+                id: ContextId(Uuid::new_v4()),
+                user_id: UserId(Uuid::new_v4()),
+                parent_id: parent.map(|parent| parent.id),
+                name: name.to_string(),
+                binding: None,
+                status,
+                is_inbox: false,
+                note_id: NoteId(Uuid::new_v4()),
+                created_at: now,
+                updated_at: now,
+            }
+        }
+
+        fn names(nodes: &[ContextNode]) -> Vec<&str> {
+            nodes
+                .iter()
+                .map(|node| node.context.name.as_str())
+                .collect()
+        }
+
+        #[test]
+        fn test_a_status_filter_keeps_the_ancestors_of_what_it_finds() {
+            let old = context("Old", None, ContextStatus::Archived);
+            let kept = context("Kept", Some(&old), ContextStatus::Active);
+            let gone = context("Gone", Some(&old), ContextStatus::Tombstoned);
+            let home = context("Home", None, ContextStatus::Active);
+            let contexts = vec![old, kept, gone, home];
+
+            let tree = context_tree(&contexts, Some(ContextStatus::Active));
+
+            assert_eq!(names(&tree), vec!["Old", "Kept", "Home"]);
+            let ids: HashSet<ContextId> = tree.iter().map(|node| node.context.id).collect();
+            assert!(
+                tree.iter()
+                    .filter_map(|node| node.context.parent_id)
+                    .all(|parent_id| ids.contains(&parent_id))
+            );
+        }
+
+        #[test]
+        fn test_no_filter_keeps_every_context() {
+            let old = context("Old", None, ContextStatus::Archived);
+            let kept = context("Kept", Some(&old), ContextStatus::Active);
+            let contexts = vec![old, kept];
+
+            assert_eq!(names(&context_tree(&contexts, None)), vec!["Old", "Kept"]);
+        }
+
+        #[test]
+        fn test_a_parent_cycle_ends_the_walk() {
+            let mut a = context("A", None, ContextStatus::Active);
+            let b = context("B", Some(&a), ContextStatus::Active);
+            a.parent_id = Some(b.id);
+            let contexts = vec![a, b];
+
+            assert_eq!(
+                names(&context_tree(&contexts, Some(ContextStatus::Active))),
+                vec!["A", "B"]
             );
         }
     }

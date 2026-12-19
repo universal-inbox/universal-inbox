@@ -52,36 +52,14 @@ impl TaskService {
                 }
             })?;
 
-        let link = match attachment_provider(attachment.url()) {
-            Some(provider) => match self
-                .enrich_attachment(user_id, provider, attachment.url())
-                .await
-            {
-                Ok(Some(link)) => link,
-                Ok(None) => AttachmentLink::Url,
-                Err(error) => {
-                    warn!(
-                        { attr::ATTACHMENT_ID } = attachment.id.to_string(),
-                        "Failed to enrich a new attachment, kept as a plain link: {error:?}"
-                    );
-                    AttachmentLink::Url
-                }
-            },
-            None => AttachmentLink::Url,
-        };
+        let link = self
+            .read_link(user_id, attachment.id, attachment.url())
+            .await;
 
         let mut transaction = self.repository.begin().await?;
-        let link = match link {
-            AttachmentLink::ThirdPartyItem { provider, .. }
-                if !self
-                    .repository
-                    .lock_validated_connection(&mut transaction, user_id, provider)
-                    .await? =>
-            {
-                AttachmentLink::Url
-            }
-            link => link,
-        };
+        let link = self
+            .keep_link_if_connected(&mut transaction, user_id, link)
+            .await?;
         let position = self
             .repository
             .list_attachments(&mut transaction, user_id, attached_to)
@@ -113,6 +91,134 @@ impl TaskService {
             .await
             .context("Failed to commit the new attachment")?;
         Ok(*attachment)
+    }
+
+    /// Change the title (`Some(None)`: none), the url or the position (`0`: first, past the end:
+    /// last) of the attachment `id`. An absent field is left as is. A given url is read by its
+    /// provider like a new attachment, and is a plain link when the provider cannot read it.
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields(
+            { attr::USER_ID } = user_id.to_string(),
+            { attr::ATTACHMENT_ID } = id.to_string()
+        )
+    )]
+    pub async fn update_attachment(
+        &self,
+        user_id: UserId,
+        id: AttachmentId,
+        title: Option<Option<String>>,
+        url: Option<Url>,
+        position: Option<usize>,
+    ) -> Result<Attachment, UniversalInboxError> {
+        let mut transaction = self.repository.begin().await?;
+        let read = self.get_attachment(&mut transaction, user_id, id).await?;
+        let attached_to = read.attached_to;
+        transaction
+            .commit()
+            .await
+            .context("Failed to commit the read of the attachment")?;
+        let url = url.filter(|url| url != read.url());
+        let new_link = match &url {
+            Some(url) => Some(self.read_link(user_id, id, url).await),
+            None => None,
+        };
+
+        // Locks in the order of a disconnect (connection, then attachments) and of a reorder
+        // (attachments by id), so that neither can deadlock with this update
+        let mut transaction = self.repository.begin().await?;
+        let new_link = match new_link {
+            Some(link) => Some(
+                self.keep_link_if_connected(&mut transaction, user_id, link)
+                    .await?,
+            ),
+            None => None,
+        };
+        if let Some(position) = position {
+            let mut ordered_ids: Vec<AttachmentId> = self
+                .repository
+                .list_attachments(&mut transaction, user_id, attached_to)
+                .await?
+                .into_iter()
+                .map(|attachment| attachment.id)
+                .filter(|other| *other != id)
+                .collect();
+            ordered_ids.insert(position.min(ordered_ids.len()), id);
+            self.repository
+                .reorder_attachments(&mut transaction, user_id, attached_to, &ordered_ids)
+                .await?;
+        }
+        let current = self.get_attachment(&mut transaction, user_id, id).await?;
+        let attachment = attachment_with(
+            &current,
+            url.unwrap_or_else(|| current.url().clone()),
+            title.unwrap_or_else(|| current.title().map(str::to_string)),
+            new_link.unwrap_or_else(|| current.link.clone()),
+        )?;
+        self.repository
+            .update_attachment(&mut transaction, &attachment)
+            .await?;
+
+        let attachment = self.get_attachment(&mut transaction, user_id, id).await?;
+        transaction
+            .commit()
+            .await
+            .context("Failed to commit the update of the attachment")?;
+        Ok(attachment)
+    }
+
+    /// The attachment `id` of the user, locked until the transaction ends
+    async fn get_attachment(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        id: AttachmentId,
+    ) -> Result<Attachment, UniversalInboxError> {
+        self.repository
+            .get_attachment_for_update(executor, id, user_id)
+            .await?
+            .ok_or_else(|| UniversalInboxError::ItemNotFound(format!("Attachment {id} not found")))
+    }
+
+    /// What the provider that owns `url` knows of it. Never fails: a link the provider cannot
+    /// read, or a provider that fails, gives a plain link. Called with no transaction open.
+    async fn read_link(&self, user_id: UserId, id: AttachmentId, url: &Url) -> AttachmentLink {
+        let Some(provider) = attachment_provider(url) else {
+            return AttachmentLink::Url;
+        };
+        match self.enrich_attachment(user_id, provider, url).await {
+            Ok(Some(link)) => link,
+            Ok(None) => AttachmentLink::Url,
+            Err(error) => {
+                warn!(
+                    { attr::ATTACHMENT_ID } = id.to_string(),
+                    "Failed to enrich an attachment, kept as a plain link: {error:?}"
+                );
+                AttachmentLink::Url
+            }
+        }
+    }
+
+    /// `link`, if the user's connection to its provider is still `Validated`, under a shared lock
+    /// that holds back a disconnect until the transaction ends. A plain link otherwise.
+    async fn keep_link_if_connected(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        link: AttachmentLink,
+    ) -> Result<AttachmentLink, UniversalInboxError> {
+        Ok(match link {
+            AttachmentLink::ThirdPartyItem { provider, .. }
+                if !self
+                    .repository
+                    .lock_validated_connection(executor, user_id, provider)
+                    .await? =>
+            {
+                AttachmentLink::Url
+            }
+            link => link,
+        })
     }
 
     async fn check_attachable_owner(
@@ -202,4 +308,28 @@ impl TaskService {
         }
         Ok(())
     }
+}
+
+/// `current` with a new url, title and link, validated like a new attachment
+fn attachment_with(
+    current: &Attachment,
+    url: Url,
+    title: Option<String>,
+    link: AttachmentLink,
+) -> Result<Attachment, UniversalInboxError> {
+    Attachment::from_parts(
+        current.id,
+        current.user_id,
+        current.attached_to,
+        url,
+        title,
+        link,
+        current.position,
+        current.created_at,
+        Utc::now(),
+    )
+    .map_err(|err| UniversalInboxError::InvalidInputData {
+        source: None,
+        user_error: err.to_string(),
+    })
 }

@@ -139,22 +139,23 @@ impl NotionService {
                 }
             };
             if link != attachment.link {
-                changes.push((attachment.id, link));
+                changes.push((attachment.id, attachment.url().clone(), link));
             }
         }
         if changes.is_empty() {
             return Ok(());
         }
 
+        changes.sort_by_key(|(id, _, _)| id.0);
         let mut transaction = self.repository.begin().await?;
         if self
             .repository
             .lock_validated_connection(&mut transaction, user_id, IntegrationProviderKind::Notion)
             .await?
         {
-            for (id, link) in &changes {
+            for (id, url, link) in &changes {
                 self.repository
-                    .update_attachment_link(&mut transaction, *id, link)
+                    .update_attachment_link(&mut transaction, *id, url, link)
                     .await?;
             }
         }
