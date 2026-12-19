@@ -891,8 +891,8 @@ impl TaskService {
     /// Linear task synced to TickTick can hold TickTick subtasks): the task manager owns the
     /// nesting. A parent that is not synced leaves the task at the top level, never drops it. The
     /// order of `tasks` does not matter, as long as every task of the batch is stored. Each task
-    /// is updated in place, so what the caller returns carries the stored parent. Only TickTick
-    /// nests for now (Todoist: qk5d.3).
+    /// is updated in place, so what the caller returns carries the stored parent. Todoist and
+    /// TickTick nest their tasks.
     pub async fn nest_tasks_under_upstream_parents<'a>(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -2075,6 +2075,12 @@ impl UpstreamNesting {
                 item_kind: ThirdPartyItemKind::TickTickItem,
                 parent_source_id: item.parent_id.clone(),
             }),
+            (TaskSourceKind::Todoist, ThirdPartyItemData::TodoistItem(item)) => Some(Self {
+                item_kind: ThirdPartyItemKind::TodoistItem,
+                parent_source_id: item.parent_id.clone(),
+            }),
+            // Linear issues and Slack reactions carry no parent edge here, so their tasks stay at the
+            // top level (a Todoist or TickTick subtask still nests under them, through their sink item)
             _ => None,
         }
     }
