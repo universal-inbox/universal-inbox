@@ -166,6 +166,20 @@ async fn another_user_saves(world: &mut ApiWorld, name: String) {
     record(world, &result);
 }
 
+#[when(expr = "another user saves an oversized note in my context {string}")]
+async fn another_user_saves_an_oversized_note(world: &mut ApiWorld, name: String) {
+    let context = context_named(world, &name).await;
+    let other_user_id = other_user(world).await;
+    let result = save_note(
+        world,
+        other_user_id,
+        context.id,
+        &sample("over the size limit"),
+    )
+    .await;
+    record(world, &result);
+}
+
 async fn other_user(world: &mut ApiWorld) -> UserId {
     let app = world.app.get().await;
     let (_, user) = authenticate_user(app, "5678", "Jane", "Doe", "jane@example.com").await;
@@ -176,7 +190,13 @@ async fn other_user(world: &mut ApiWorld) -> UserId {
 async fn a_context_without_a_note_is_refused(world: &mut ApiWorld) {
     let user_id = world.user().id;
     let app = world.app.get().await;
-    assert!(commit_a_context_without_note(app, user_id).await.is_err());
+    let error = commit_a_context_without_note(app, user_id)
+        .await
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("context_note_id_fkey"),
+        "Unexpected commit error: {error}"
+    );
 }
 
 #[then("the note was not found")]

@@ -46,7 +46,7 @@ Feature: The note of a context
 
   Rule: The note stays readable and editable whatever the status of its context
 
-    Scenario Outline: The note of a context archived or tombstoned upstream
+    Scenario Outline: The note of an archived or tombstoned context
       Given these Todoist projects are mirrored as contexts:
         | id | name | state  | parent |
         | P  | Plan | active |        |
@@ -72,6 +72,8 @@ Feature: The note of a context
       When another user reads the note of my context "Work"
       Then the note was not found
       When another user saves the note of my context "Work"
+      Then the note was not found
+      When another user saves an oversized note in my context "Work"
       Then the note was not found
       And the note of the context "Work" is empty and local
 

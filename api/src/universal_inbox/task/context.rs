@@ -12,7 +12,7 @@ use uuid::Uuid;
 use universal_inbox::{
     context::{
         Context, ContextBinding, ContextCreation, ContextId, ContextStatus, ContextWriteError,
-        NOTE_BODY_MAX_BYTES, Note, NoteId, UpstreamCreationFailure, UpstreamProvider,
+        NOTE_BODY_MAX_BYTES, Note, NoteBackend, NoteId, UpstreamCreationFailure, UpstreamProvider,
         check_context_rename, check_context_reparent, plan_context_creation,
         upstream_creation_failed_message,
     },
@@ -210,10 +210,17 @@ impl TaskService {
         let context = self
             .get_owned_context(executor, user_id, context_id)
             .await?;
-        self.repository
+        let note = self
+            .repository
             .get_note_for_context(executor, context.id)
             .await?
-            .ok_or_else(|| anyhow!("Context {context_id} has no note").into())
+            .ok_or_else(|| anyhow!("Context {context_id} has no note"))?;
+        if note.backend != NoteBackend::Local {
+            return Err(UniversalInboxError::Conflict(format!(
+                "The note of context {context_id} is not owned by Universal Inbox"
+            )));
+        }
+        Ok(note)
     }
 
     /// Replace the whole body of the note of the context `context_id`, whatever the status of the
@@ -234,15 +241,15 @@ impl TaskService {
         context_id: ContextId,
         body: &str,
     ) -> Result<Note, UniversalInboxError> {
+        let context = self
+            .get_owned_context(executor, user_id, context_id)
+            .await?;
         if body.len() > NOTE_BODY_MAX_BYTES {
             return Err(UniversalInboxError::InvalidInputData {
                 source: None,
                 user_error: format!("A note is at most {NOTE_BODY_MAX_BYTES} bytes long"),
             });
         }
-        let context = self
-            .get_owned_context(executor, user_id, context_id)
-            .await?;
         self.repository
             .update_local_note_body(executor, context.note_id, body)
             .await?
