@@ -6,6 +6,7 @@ use std::{
     fmt,
 };
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{Context, ContextId, ContextStatus};
@@ -349,7 +350,7 @@ pub fn plan_keep_as_local(
 }
 
 /// Where a context created under a context goes
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq, JsonSchema)]
 #[serde(tag = "type", content = "content")]
 pub enum CreateGoesTo {
     Local,
@@ -357,7 +358,7 @@ pub enum CreateGoesTo {
 }
 
 /// What a client may write to a context, from the same rules as the writes themselves
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]
 pub struct ContextCapabilities {
     pub can_rename: bool,
     pub can_move: bool,

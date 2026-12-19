@@ -1,4 +1,5 @@
 use chrono::{DateTime, Utc};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use url::Url;
 use uuid::Uuid;
@@ -12,7 +13,7 @@ use super::{AttachmentId, ContextError};
 /// A `Url` is any http(s) link, shown with the title the user typed. A `ThirdPartyItem` is a link
 /// the connected provider recognised and enriched. Dropping the enrichment gives back the `Url`
 /// the attachment started as: the title the user typed is never touched.
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]
 #[serde(try_from = "AttachmentData")]
 pub struct Attachment {
     pub id: AttachmentId,
@@ -26,7 +27,7 @@ pub struct Attachment {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]
 #[serde(tag = "type", content = "content")]
 pub enum AttachmentLink {
     Url,
@@ -37,7 +38,7 @@ pub enum AttachmentLink {
 }
 
 /// What a provider knows of an attached link. Plain text, never Markdown.
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]
 pub struct AttachmentEnrichment {
     pub title: String,
     pub last_edited_at: Option<DateTime<Utc>>,
@@ -46,7 +47,7 @@ pub struct AttachmentEnrichment {
 }
 
 /// Deserialization shape of [`Attachment`], validated through [`Attachment::from_parts`]
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 struct AttachmentData {
     id: AttachmentId,
     user_id: UserId,
@@ -188,7 +189,7 @@ impl Attachment {
 }
 
 macro_attr! {
-    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq, Hash, EnumFromStr!, EnumDisplay!)]
+    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq, Hash, EnumFromStr!, EnumDisplay!, JsonSchema)]
     pub enum AttachableKind {
         Context,
         Task,
