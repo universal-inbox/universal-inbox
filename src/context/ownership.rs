@@ -316,9 +316,9 @@ pub fn check_context_reparent(
     Ok(())
 }
 
-/// Archive or unarchive `context`: only one with no upstream project. The provider owns the
-/// archive state of a synced context. A tombstoned context has no upstream any more: its status
-/// change is refused by [`ContextStatus::apply`].
+/// Archive or unarchive `context`, unless it is mirrored from a provider project: the provider
+/// owns the archive state of a mirrored context. A tombstoned context has no upstream any more:
+/// its status change is refused by [`ContextStatus::apply`].
 pub fn check_context_archive(context: &Context) -> Result<(), ContextWriteError> {
     match context.mirrored_from() {
         Some(provider) if context.status != ContextStatus::Tombstoned => {
