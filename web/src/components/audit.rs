@@ -305,6 +305,12 @@ fn param_text(params: &Value, key: &str) -> Option<String> {
     }
 }
 
+/// The context of a created task: `context_name` since tasks are bound to a context, `project` in
+/// the events recorded before
+fn task_context_label(params: &Value) -> Option<String> {
+    param_text(params, "context_name").or_else(|| param_text(params, "project"))
+}
+
 /// Details shown when a row is expanded: task creation parameters, why an agent acted, who
 /// triggered a job.
 #[component]
@@ -353,9 +359,9 @@ pub fn AuditEventDetails(event: AuditEvent) -> Element {
                     div { class: KV_KEY, "Task manager" }
                     div { class: KV_VALUE, "{kind}" }
                 }
-                if let Some(project) = param_text(&params, "project") {
-                    div { class: KV_KEY, "Project" }
-                    div { class: KV_VALUE, "{project}" }
+                if let Some(context) = task_context_label(&params) {
+                    div { class: KV_KEY, "Context" }
+                    div { class: KV_VALUE, "{context}" }
                 }
                 if let Some(title) = param_text(&params, "title").map(|title| markdown_to_plain_text(&title)) {
                     div { class: KV_KEY, "Title" }
@@ -537,5 +543,35 @@ pub fn HistoryDrawer(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use wasm_bindgen_test::*;
+
+    #[wasm_bindgen_test]
+    fn test_a_created_task_shows_its_context_name() {
+        let params = json!({ "context_id": "c1", "context_name": "Inbox" });
+        assert_eq!(task_context_label(&params), Some("Inbox".to_string()));
+    }
+
+    #[wasm_bindgen_test]
+    fn test_an_event_recorded_before_contexts_shows_its_project() {
+        let params = json!({ "project": "Work" });
+        assert_eq!(task_context_label(&params), Some("Work".to_string()));
+    }
+
+    #[wasm_bindgen_test]
+    fn test_the_context_name_wins_over_the_legacy_project() {
+        let params = json!({ "context_name": "Inbox", "project": "Work" });
+        assert_eq!(task_context_label(&params), Some("Inbox".to_string()));
+    }
+
+    #[wasm_bindgen_test]
+    fn test_no_context_is_shown_without_either_key() {
+        assert_eq!(task_context_label(&json!({ "title": "Pack" })), None);
     }
 }

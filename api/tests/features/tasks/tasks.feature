@@ -131,8 +131,9 @@ Feature: The tasks
 
     Scenario: Tasks are searched across providers or in one of them
       Given I am connected to Todoist
-      And Todoist can list my projects
+      And Todoist can list my projects, which are mirrored as contexts
       And I am connected to TickTick
+      And my TickTick inbox is mirrored as a context
       And a Todoist task called "todoist"
       And I have a TickTick task "ticktick" titled "Universal ticktick task"
       When I search my tasks for "Universal"

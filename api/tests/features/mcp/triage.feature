@@ -8,7 +8,7 @@ Feature: Triaging through MCP
 
   Scenario: Notifications are listed, unsubscribed from and turned into a task, which is then completed
     Given I am connected to Todoist
-    And Todoist can list my projects
+    And Todoist can list my projects, which are mirrored as contexts
     And I have a GitHub notification with the source id "123"
     And I have a GitHub notification with the source id "987"
     And I already read the GitHub notification "987"

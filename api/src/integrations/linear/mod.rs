@@ -812,7 +812,6 @@ impl ThirdPartyTaskService<LinearIssue> for LinearService {
                 .map(|label| label.name.clone())
                 .collect(),
             // Only seeded, like the title: a move in the task manager stays
-            project: DefaultValue::new(project.project_name, None),
             context_id: DefaultValue::new(project.context_id, None),
             is_recurring: false,
             created_at: source.created_at,

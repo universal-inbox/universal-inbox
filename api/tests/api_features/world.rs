@@ -22,8 +22,8 @@ use crate::{
         NotionSync, NotionWebhook, OauthCallback, OauthCimd, OauthRevocation, Passkeys,
         PasswordReset, Probe, RealtimePublication, RealtimeStream, Sessions, SetAside,
         SlackBackfill, SlackBridge, SlackEmojis, SlackRevocation, SlackTasks, SlackThreads,
-        SlackWebhook, Tasks, ThirdPartyItems, TickTickContexts, TickTickTaskChanges, TickTickTasks,
-        TodoistContexts, TodoistTaskChanges, TodoistTasks,
+        SlackWebhook, TaskMigration, Tasks, ThirdPartyItems, TickTickContexts, TickTickTaskChanges,
+        TickTickTasks, TodoistContexts, TodoistTaskChanges, TodoistTasks,
     },
     steps::set_aside_support::Scene,
 };
@@ -49,6 +49,7 @@ pub struct ApiWorld {
     pub jobs: Jobs,
     pub connections: Connections,
     pub tasks: Tasks,
+    pub task_migration: TaskMigration,
     pub audit: Audit,
     pub billing: Billing,
     pub notifications: Notifications,
@@ -162,6 +163,9 @@ impl ScenarioWorld for ApiWorld {
         Box::pin(async move {
             self.app.stop().await;
             self.other_app.stop().await;
+            if let Some(database) = self.task_migration.database.take() {
+                database.destroy().await;
+            }
         })
     }
 }

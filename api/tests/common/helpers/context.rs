@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use chrono::{SubsecRound, Utc};
 use uuid::Uuid;
 
@@ -51,6 +53,43 @@ pub async fn create_context(
     binding: Option<ContextBinding>,
     parent_id: Option<ContextId>,
 ) -> Box<Context> {
+    create_context_with(app, user_id, name, binding, parent_id, false).await
+}
+
+/// The context of `provider`'s project `source_id`, mirrored as the sync would. The existing
+/// context is returned when the project is already mirrored.
+pub async fn mirror_project_context(
+    app: &TestedApp,
+    user_id: UserId,
+    provider: IntegrationProviderKind,
+    name: &str,
+    source_id: &str,
+    is_inbox: bool,
+) -> Box<Context> {
+    let existing = contexts_with_notes(app, user_id)
+        .await
+        .into_iter()
+        .map(|(context, _)| context)
+        .find(|context| {
+            context.binding.as_ref().is_some_and(|binding| {
+                binding.provider == provider && binding.source_id.0 == source_id
+            })
+        });
+    if let Some(context) = existing {
+        return Box::new(context);
+    }
+    let binding = ContextBinding::new(provider, source_id.into(), true).unwrap();
+    create_context_with(app, user_id, name, Some(binding), None, is_inbox).await
+}
+
+async fn create_context_with(
+    app: &TestedApp,
+    user_id: UserId,
+    name: &str,
+    binding: Option<ContextBinding>,
+    parent_id: Option<ContextId>,
+    is_inbox: bool,
+) -> Box<Context> {
     let now = Utc::now().trunc_subsecs(6);
     let context = Box::new(Context {
         id: ContextId(Uuid::new_v4()),
@@ -59,7 +98,7 @@ pub async fn create_context(
         name: name.to_string(),
         binding,
         status: ContextStatus::Active,
-        is_inbox: false,
+        is_inbox,
         note_id: NoteId(Uuid::new_v4()),
         created_at: now,
         updated_at: now,
@@ -112,15 +151,17 @@ pub async fn context_audit_events(
     events
 }
 
-/// `(task id, task.project, task.context_id)` of every task of the user
-pub async fn task_bindings(app: &TestedApp, user_id: UserId) -> Vec<(Uuid, String, Option<Uuid>)> {
-    sqlx::query("SELECT id, project, context_id FROM task WHERE user_id = $1 ORDER BY id")
+/// `(task id, name of its context, task.context_id)` of every task of the user
+pub async fn task_bindings(app: &TestedApp, user_id: UserId) -> Vec<(Uuid, String, Uuid)> {
+    sqlx::query(
+        "SELECT task.id, context.name, task.context_id FROM task JOIN context ON context.id = task.context_id WHERE task.user_id = $1 ORDER BY task.id",
+    )
         .bind(user_id.0)
         .fetch_all(&*app.repository.pool)
         .await
         .unwrap()
         .into_iter()
-        .map(|row| (row.get("id"), row.get("project"), row.get("context_id")))
+        .map(|row| (row.get("id"), row.get("name"), row.get("context_id")))
         .collect()
 }
 
@@ -131,8 +172,9 @@ pub async fn task_audit_events_count(app: &TestedApp) -> i64 {
         .unwrap()
 }
 
-pub async fn unbind_all_tasks(app: &TestedApp, user_id: UserId) {
-    sqlx::query("UPDATE task SET context_id = NULL WHERE user_id = $1")
+pub async fn bind_all_tasks_to_a_context(app: &TestedApp, user_id: UserId, context_id: ContextId) {
+    sqlx::query("UPDATE task SET context_id = $1 WHERE user_id = $2")
+        .bind(context_id.0)
         .bind(user_id.0)
         .execute(&*app.repository.pool)
         .await
@@ -154,16 +196,10 @@ pub async fn bind_the_context_named_to_the_project(
         .unwrap();
 }
 
-pub async fn bind_the_tasks_of_a_project_to_a_context(
-    app: &TestedApp,
-    user_id: UserId,
-    project: &str,
-    context_id: ContextId,
-) {
-    sqlx::query("UPDATE task SET context_id = $1 WHERE user_id = $2 AND project = $3")
+pub async fn bind_tasks_to_a_context(app: &TestedApp, task_ids: &[Uuid], context_id: ContextId) {
+    sqlx::query("UPDATE task SET context_id = $1 WHERE id = ANY($2)")
         .bind(context_id.0)
-        .bind(user_id.0)
-        .bind(project)
+        .bind(task_ids)
         .execute(&*app.repository.pool)
         .await
         .unwrap();
@@ -219,8 +255,7 @@ pub async fn update_a_task_without_context(
                 priority: task.priority,
                 due_at: DefaultValue::new(task.due_at.clone(), None),
                 tags: task.tags.clone(),
-                project: DefaultValue::new(task.project.clone(), None),
-                context_id: DefaultValue::new(None, None),
+                context_id: DefaultValue::new(task.context_id, None),
                 is_recurring: task.is_recurring,
                 created_at: task.created_at,
                 updated_at: Utc::now(),
@@ -250,4 +285,12 @@ pub async fn tombstone_context(app: &TestedApp, context_id: ContextId) {
         .await
         .unwrap();
     transaction.commit().await.unwrap();
+}
+
+pub async fn context_names(app: &TestedApp, user_id: UserId) -> HashMap<Uuid, String> {
+    contexts_with_notes(app, user_id)
+        .await
+        .into_iter()
+        .map(|(context, _)| (context.id.0, context.name))
+        .collect()
 }
