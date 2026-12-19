@@ -11,7 +11,7 @@ Feature: Syncing Linear tasks
 
     Background:
       Given I am connected to Todoist
-      And Todoist can list my projects
+      And Todoist can list my projects, which are mirrored as contexts
 
     Scenario: A new issue becomes a task mirrored in Todoist
       Given I am connected to Linear, syncing its tasks into the project Project2, due today
@@ -104,7 +104,7 @@ Feature: Syncing Linear tasks
 
     Background:
       Given I am connected to Todoist
-      And Todoist can list my projects
+      And Todoist can list my projects, which are mirrored as contexts
       And I am connected to Linear, syncing its tasks into the project Project2, due today
 
     Scenario: Syncing the task deletes the notification of its issue
