@@ -11,8 +11,15 @@ exclude = ["/target", "/.devenv", "/.devenv.flake.nix", "/.beads"]
 
 [[pre-start]]
 env = """
+main_local=$(cat devenv.local.nix 2>/dev/null || echo '{ }')
 cat > devenv.local.nix << EOF
 {
+  imports = [
+    (
+$main_local
+    )
+  ];
+
   env = {
     UNIVERSAL_INBOX__APPLICATION__FRONT_BASE_URL = "http://localhost:{{ ('web-' ~ branch) | hash_port }}";
   };
