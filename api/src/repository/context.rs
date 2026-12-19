@@ -178,11 +178,13 @@ pub trait ContextRepository {
         user_id: UserId,
     ) -> Result<Vec<Attachment>, UniversalInboxError>;
     /// Make the attachment a `ThirdPartyItem` of its provider, rendered with the enrichment, or
-    /// the plain `Url` it started as. The title the user typed is never touched.
+    /// the plain `Url` it started as. The title the user typed is never touched. Nothing is
+    /// written if the attachment no longer has the `url` the link was read from.
     async fn update_attachment_link(
         &self,
         executor: &mut Transaction<'_, Postgres>,
         id: AttachmentId,
+        url: &Url,
         link: &AttachmentLink,
     ) -> Result<(), UniversalInboxError>;
     /// Take a shared lock on the user's `Validated` connection to the provider, which holds back
@@ -1137,6 +1139,7 @@ impl ContextRepository for Repository {
         &self,
         executor: &mut Transaction<'_, Postgres>,
         id: AttachmentId,
+        url: &Url,
         link: &AttachmentLink,
     ) -> Result<(), UniversalInboxError> {
         let (kind, provider, enrichment) = match link {
@@ -1158,13 +1161,14 @@ impl ContextRepository for Repository {
                   provider = $3::integration_provider_kind,
                   enrichment = $4,
                   updated_at = $5
-                WHERE id = $1
+                WHERE id = $1 AND url = $6
             "#,
             id.0,
             kind.to_string() as _,
             provider as Option<String>,
             enrichment,
             Utc::now().naive_utc(),
+            url.as_str(),
         )
         .execute(&mut **executor)
         .await

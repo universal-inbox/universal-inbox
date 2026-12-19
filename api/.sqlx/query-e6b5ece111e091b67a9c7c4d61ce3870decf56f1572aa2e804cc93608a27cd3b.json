@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n                UPDATE attachment\n                SET\n                  kind = $2::attachment_kind,\n                  provider = $3::integration_provider_kind,\n                  enrichment = $4,\n                  updated_at = $5\n                WHERE id = $1\n            ",
+  "query": "\n                UPDATE attachment\n                SET\n                  kind = $2::attachment_kind,\n                  provider = $3::integration_provider_kind,\n                  enrichment = $4,\n                  updated_at = $5\n                WHERE id = $1 AND url = $6\n            ",
   "describe": {
     "columns": [],
     "parameters": {
@@ -37,10 +37,11 @@
           }
         },
         "Jsonb",
-        "Timestamp"
+        "Timestamp",
+        "Text"
       ]
     },
     "nullable": []
   },
-  "hash": "af168f3a82d17910d36762bb7c3a3794effe861dad039d1b44a5d6f95c0b8e7b"
+  "hash": "e6b5ece111e091b67a9c7c4d61ce3870decf56f1572aa2e804cc93608a27cd3b"
 }

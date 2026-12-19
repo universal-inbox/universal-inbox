@@ -241,6 +241,7 @@ impl TaskService {
             .find_task_ids_in_context(executor, user_id, id, TaskStatus::Active)
             .await?;
         let mut tasks = self.repository.get_tasks(executor, task_ids).await?;
+        tasks.retain(|task| task.status == TaskStatus::Active && task.context_id == id);
         tasks.sort_by_key(|task| (task.created_at, task.id.0));
         let note = self.get_note(executor, user_id, id).await?;
 
@@ -255,27 +256,31 @@ impl TaskService {
         })
     }
 
-    /// Archive (`ContextStatusChange::Archive`) or unarchive (`ContextStatusChange::Unarchive`)
-    /// the context `id`, a context Universal Inbox owns: the provider owns the archive state of a
-    /// synced one. Its children keep their own status.
+    /// Archive (`archived`) or unarchive the context `id`, a context Universal Inbox owns: the
+    /// provider owns the archive state of a synced one. Its children keep their own status.
     #[tracing::instrument(
         level = "debug",
         skip_all,
         fields(
             { attr::USER_ID } = user_id.to_string(),
             { attr::CONTEXT_ID } = id.to_string(),
-            { attr::CONTEXT_STATUS_CHANGE } = change.to_string()
+            archived
         )
     )]
-    pub async fn change_context_archive(
+    pub async fn set_context_archived(
         &self,
         executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
         id: ContextId,
-        change: ContextStatusChange,
+        archived: bool,
     ) -> Result<Context, UniversalInboxError> {
         let context = self.get_owned_context(executor, user_id, id).await?;
-        check_context_archive(&context, change).map_err(ownership_error)?;
+        check_context_archive(&context).map_err(ownership_error)?;
+        let change = if archived {
+            ContextStatusChange::Archive
+        } else {
+            ContextStatusChange::Unarchive
+        };
         self.repository
             .update_context_status(executor, id, change)
             .await

@@ -18,7 +18,6 @@ use universal_inbox::{
 
 use crate::{
     middlewares::jwt_auth::Authenticated,
-    routes::authenticated_user_id,
     universal_inbox::{UniversalInboxError, task::service::TaskService},
     utils::jwt::Claims,
 };
@@ -62,7 +61,7 @@ async fn add_attachment(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    let user_id = authenticated_user_id(&authenticated)?;
+    let user_id = authenticated.user_id()?;
 
     let attachment = task_service
         .read()
@@ -80,7 +79,7 @@ async fn list_attachments(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    let user_id = authenticated_user_id(&authenticated)?;
+    let user_id = authenticated.user_id()?;
     let (kind, id) = attached_to;
 
     let service = task_service.read().await;
@@ -106,7 +105,7 @@ async fn reorder_attachments(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    let user_id = authenticated_user_id(&authenticated)?;
+    let user_id = authenticated.user_id()?;
     let (kind, id) = attached_to;
 
     let service = task_service.read().await;
@@ -222,7 +221,7 @@ pub async fn patch_attachment(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    let user_id = authenticated_user_id(&authenticated)?;
+    let user_id = authenticated.user_id()?;
     let request = request.into_inner();
 
     let attachment = task_service
@@ -247,7 +246,7 @@ pub async fn delete_attachment(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    let user_id = authenticated_user_id(&authenticated)?;
+    let user_id = authenticated.user_id()?;
     let attachment_id = path.into_inner();
 
     let service = task_service.read().await;

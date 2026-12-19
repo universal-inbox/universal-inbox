@@ -26,15 +26,11 @@ use opentelemetry::trace::TraceContextExt;
 use serde_json::json;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
-use anyhow::Context;
-
-use universal_inbox::user::{REAUTHENTICATION_REQUIRED_CODE, UserId};
+use universal_inbox::user::REAUTHENTICATION_REQUIRED_CODE;
 
 use crate::{
-    middlewares::jwt_auth::Authenticated,
     observability::{ErrorChain, attr},
     universal_inbox::{UniversalInboxError, UpstreamErrorKind},
-    utils::jwt::Claims,
 };
 
 const DATABASE_UNAVAILABLE_RETRY_AFTER_SECONDS: &str = "5";
@@ -42,16 +38,6 @@ pub(crate) const INTERNAL_ERROR_MESSAGE: &str =
     "An internal error occurred. Please retry later or contact support with the correlation id.";
 const SERVICE_UNAVAILABLE_MESSAGE: &str =
     "The service is temporarily unavailable. Please retry shortly.";
-
-pub(crate) fn authenticated_user_id(
-    authenticated: &Authenticated<Claims>,
-) -> Result<UserId, UniversalInboxError> {
-    Ok(authenticated
-        .claims
-        .sub
-        .parse::<UserId>()
-        .context("Wrong user ID format")?)
-}
 
 /// The trace id of the current request span, handed to clients on server
 /// errors so a user report can be matched with the full error in traces and

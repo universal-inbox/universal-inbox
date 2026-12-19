@@ -72,7 +72,7 @@ Feature: The context REST API
 
     Scenario: A context still synced is not kept as local
       When I keep my context "Work" as local through the API
-      Then the app answers 409, with the message "‘Work’ still exists upstream, so it can’t be kept as a local project."
+      Then the app answers 409, with the message "‘Work’ is not a deleted project, so there is nothing to keep as a local project."
 
   Rule: The detail of a context holds everything in it
 

@@ -8,7 +8,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use super::{Context, ContextId, ContextStatus, ContextStatusChange};
+use super::{Context, ContextId, ContextStatus};
 use crate::{integration_connection::provider::IntegrationProviderKind, task::ProjectId};
 
 /// Where a new context is created, decided by its parent
@@ -195,7 +195,7 @@ impl fmt::Display for ContextWriteError {
             ),
             ContextWriteError::NotTombstoned { name } => write!(
                 f,
-                "‘{name}’ still exists upstream, so it can’t be kept as a local project."
+                "‘{name}’ is not a deleted project, so there is nothing to keep as a local project."
             ),
         }
     }
@@ -319,21 +319,12 @@ pub fn check_context_reparent(
 /// Archive or unarchive `context`: only one with no upstream project. The provider owns the
 /// archive state of a synced context. A tombstoned context has no upstream any more: its status
 /// change is refused by [`ContextStatus::apply`].
-pub fn check_context_archive(
-    context: &Context,
-    change: ContextStatusChange,
-) -> Result<(), ContextWriteError> {
-    match &context.binding {
-        Some(binding)
-            if context.status != ContextStatus::Tombstoned
-                && matches!(
-                    change,
-                    ContextStatusChange::Archive | ContextStatusChange::Unarchive
-                ) =>
-        {
+pub fn check_context_archive(context: &Context) -> Result<(), ContextWriteError> {
+    match context.mirrored_from() {
+        Some(provider) if context.status != ContextStatus::Tombstoned => {
             Err(ContextWriteError::SyncedArchive {
                 name: context.name.clone(),
-                provider: binding.provider,
+                provider,
             })
         }
         _ => Ok(()),
@@ -836,30 +827,31 @@ mod tests {
         );
     }
 
-    #[rstest]
-    #[case(ContextStatusChange::Archive)]
-    #[case(ContextStatusChange::Unarchive)]
-    fn test_a_synced_context_is_archived_upstream_only(#[case] change: ContextStatusChange) {
-        let work = mirrored("Work");
-
+    #[test]
+    fn test_a_synced_context_is_archived_upstream_only() {
         assert_eq!(
-            check_context_archive(&work, change),
+            check_context_archive(&mirrored("Work")),
             Err(ContextWriteError::SyncedArchive {
                 name: "Work".to_string(),
                 provider: TODOIST,
             })
         );
-        assert_eq!(check_context_archive(&unbound("Home"), change), Ok(()));
+        assert_eq!(check_context_archive(&unbound("Home")), Ok(()));
+    }
+
+    #[test]
+    fn test_a_bound_but_not_mirrored_context_is_archived_locally() {
+        assert_eq!(
+            check_context_archive(&context("Home", Some((TODOIST, false)))),
+            Ok(())
+        );
     }
 
     #[test]
     fn test_a_tombstoned_context_is_left_to_its_status_rules() {
         let gone = with_status(mirrored("Gone"), ContextStatus::Tombstoned);
 
-        assert_eq!(
-            check_context_archive(&gone, ContextStatusChange::Archive),
-            Ok(())
-        );
+        assert_eq!(check_context_archive(&gone), Ok(()));
     }
 
     #[test]
