@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Checks the agent docs. With file arguments, checks only those files.
+#   DOC-01: relative links in CLAUDE.md, AGENTS.md and .claude/**/*.md resolve.
+#   DOC-02: backticked repo paths in .claude/*.md exist; every `just <recipe>` named exists.
+#   DOC-03: AGENTS.md is a symlink to CLAUDE.md or byte-identical to it.
+# .claude/completions, .claude/sessions and .claude/docs/archive are historical and skipped.
+set -euo pipefail
+
+caller_dir=$(pwd -P)
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+cd "$root"
+
+failures=0
+recipes=""
+
+fail() {
+    echo "$1: $2" >&2
+    failures=$((failures + 1))
+}
+
+is_historical() {
+    case "$1" in
+        .claude/completions/* | .claude/sessions/* | .claude/docs/archive/*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+check_links() {
+    local file=$1 dir line target path
+    dir=$(dirname "$file")
+    while IFS=: read -r line target; do
+        [[ "$target" =~ ^[a-zA-Z][a-zA-Z0-9+.-]*: || "$target" == \#* ]] && continue
+        path=${target%%#*}
+        [[ -e "$dir/$path" ]] || fail "$file:$line" "DOC-01 dead link: $target"
+    done < <(rg --no-heading --line-number --only-matching --replace '$1' '\]\(([^)[:space:]]+)\)' "$file" || true)
+}
+
+recipe_exists() {
+    local module=$1 first=$2 second=$3
+    [[ -n "$recipes" ]] || recipes=$(just --summary | tr ' ' '\n')
+    if [[ -n "$module" ]]; then
+        grep -qxF "$module::$first" <<< "$recipes"
+    else
+        grep -qxF -e "$first" -e "$first::$second" <<< "$recipes"
+    fi
+}
+
+check_refs() {
+    local file=$1 line token path
+    while IFS=: read -r line token; do
+        if [[ "$token" =~ (^|[[:space:]])(cd[[:space:]]+([a-z0-9_-]+)[[:space:]]*\&\&[[:space:]]*)?just[[:space:]]+([a-z][a-z0-9_-]*)([[:space:]]+([a-z][a-z0-9_-]*))? ]]; then
+            recipe_exists "${BASH_REMATCH[3]}" "${BASH_REMATCH[4]}" "${BASH_REMATCH[6]}" ||
+                fail "$file:$line" "DOC-02 unknown just recipe: $token"
+        fi
+        [[ "$token" == */* && "$token" != *[[:space:]\<\>\*\{\}\$]* && "$token" != *...* ]] || continue
+        [[ "$token" == /* || "$token" == \~* || "$token" =~ ^[a-z]+:// ]] && continue
+        path=${token%%:*}
+        [[ -e "$path" ]] || git check-ignore -q "$path" || fail "$file:$line" "DOC-02 missing path: $token"
+    done < <(rg --no-heading --line-number --only-matching --replace '$1' '`([^`]+)`' "$file" || true)
+}
+
+check_agents_md() {
+    [[ "$(readlink AGENTS.md)" == "CLAUDE.md" ]] || cmp -s AGENTS.md CLAUDE.md ||
+        fail "AGENTS.md:1" "DOC-03 AGENTS.md is neither a symlink to CLAUDE.md nor identical to it"
+}
+
+check_file() {
+    local file=$1
+    case "$file" in
+        CLAUDE.md | AGENTS.md)
+            check_links "$file"
+            check_agents_md
+            ;;
+        .claude/*.md)
+            is_historical "$file" && return
+            check_links "$file"
+            [[ "$file" == .claude/*/* ]] || check_refs "$file"
+            ;;
+    esac
+}
+
+if [[ $# -eq 0 ]]; then
+    check_file CLAUDE.md
+    check_file AGENTS.md
+    while read -r file; do
+        check_file "$file"
+    done < <(rg --files --hidden --glob '*.md' .claude | sort)
+else
+    for arg in "$@"; do
+        [[ "$arg" == /* ]] || arg="$caller_dir/$arg"
+        [[ -f "$arg" ]] || {
+            fail "$arg" "no such file"
+            continue
+        }
+        arg="$(cd "$(dirname "$arg")" && pwd -P)/$(basename "$arg")"
+        check_file "${arg#"$root"/}"
+    done
+fi
+
+[[ $failures -eq 0 ]] || {
+    echo "check-docs: $failures problem(s)" >&2
+    exit 1
+}

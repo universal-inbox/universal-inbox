@@ -22,7 +22,7 @@ universal-inbox/
 │   ├── migrations/           # SQLx: YYYYMMDDHHMMSS_*.{up,down}.sql
 │   ├── tests/                # Gherkin scenarios (features/), steps, common/ helpers; api/fixtures/ = JSON
 │   └── config/               # dev.toml prod.toml local.toml (gitignored)
-└── web/                      # Frontend — Dioxus 0.6 → wasm32
+└── web/                      # Frontend — Dioxus 0.7 → wasm32
     └── src/
         ├── pages/            # Page-level components (routes)
         ├── components/       # incl components/ui/ design-system
