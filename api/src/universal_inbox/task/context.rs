@@ -11,20 +11,21 @@ use uuid::Uuid;
 
 use universal_inbox::{
     context::{
-        Context, ContextBinding, ContextCreation, ContextId, ContextStatus, ContextWriteError,
-        NOTE_BODY_MAX_BYTES, Note, NoteBackend, NoteId, UpstreamCreationFailure, UpstreamProvider,
-        check_context_rename, check_context_reparent, plan_context_creation,
-        upstream_creation_failed_message,
+        AttachableKind, Context, ContextBinding, ContextCreation, ContextDetail, ContextId,
+        ContextNode, ContextStatus, ContextStatusChange, ContextWriteError, NOTE_BODY_MAX_BYTES,
+        Note, NoteBackend, NoteId, UpstreamCreationFailure, UpstreamProvider,
+        check_context_archive, check_context_rename, check_context_reparent, context_capabilities,
+        context_tree, plan_context_creation, plan_keep_as_local, upstream_creation_failed_message,
     },
     integration_connection::provider::IntegrationProviderKind,
-    task::ProjectId,
+    task::{ProjectId, TaskStatus, TaskSummaryWithStatus},
     user::UserId,
 };
 
 use crate::{
     integrations::oauth2::AccessToken,
     observability::attr,
-    repository::context::ContextRepository,
+    repository::{context::ContextRepository, task::TaskRepository},
     universal_inbox::{UniversalInboxError, task::service::TaskService},
 };
 
@@ -188,6 +189,124 @@ impl TaskService {
 
         self.repository
             .update_owned_context(executor, id, &name, parent_id)
+            .await
+    }
+
+    /// The context tree of the user: the contexts with `status` (`None`: every one), with their
+    /// ancestors whatever their status, so that every `parent_id` is in the tree
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::USER_ID } = user_id.to_string())
+    )]
+    pub async fn list_contexts(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        status: Option<ContextStatus>,
+    ) -> Result<Vec<ContextNode>, UniversalInboxError> {
+        let contexts = self
+            .repository
+            .list_contexts_for_user(executor, user_id)
+            .await?;
+        Ok(context_tree(&contexts, status))
+    }
+
+    /// The context `id` with its attachments, its active tasks and its note
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields(
+            { attr::USER_ID } = user_id.to_string(),
+            { attr::CONTEXT_ID } = id.to_string()
+        )
+    )]
+    pub async fn get_context_detail(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        id: ContextId,
+    ) -> Result<ContextDetail, UniversalInboxError> {
+        let context = self.get_owned_context(executor, user_id, id).await?;
+        let parent = match context.parent_id {
+            Some(parent_id) => self.repository.get_context(executor, parent_id).await?,
+            None => None,
+        };
+        let attachments = self
+            .repository
+            .list_attachments(executor, user_id, (AttachableKind::Context, id.0))
+            .await?;
+        let task_ids = self
+            .repository
+            .find_task_ids_in_context(executor, user_id, id, TaskStatus::Active)
+            .await?;
+        let mut tasks = self.repository.get_tasks(executor, task_ids).await?;
+        tasks.sort_by_key(|task| (task.created_at, task.id.0));
+        let note = self.get_note(executor, user_id, id).await?;
+
+        Ok(ContextDetail {
+            node: ContextNode {
+                capabilities: context_capabilities(&context, parent.as_ref()),
+                context,
+            },
+            attachments,
+            tasks: tasks.into_iter().map(TaskSummaryWithStatus::from).collect(),
+            note,
+        })
+    }
+
+    /// Archive (`ContextStatusChange::Archive`) or unarchive (`ContextStatusChange::Unarchive`)
+    /// the context `id`, a context Universal Inbox owns: the provider owns the archive state of a
+    /// synced one. Its children keep their own status.
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields(
+            { attr::USER_ID } = user_id.to_string(),
+            { attr::CONTEXT_ID } = id.to_string(),
+            { attr::CONTEXT_STATUS_CHANGE } = change.to_string()
+        )
+    )]
+    pub async fn change_context_archive(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        id: ContextId,
+        change: ContextStatusChange,
+    ) -> Result<Context, UniversalInboxError> {
+        let context = self.get_owned_context(executor, user_id, id).await?;
+        check_context_archive(&context, change).map_err(ownership_error)?;
+        self.repository
+            .update_context_status(executor, id, change)
+            .await
+    }
+
+    /// "Keep as local": unbind the tombstoned context `id` into a plain local context, which
+    /// Universal Inbox owns from then on. It stays under its parent, unless the provider owns
+    /// the children of that parent: it then goes to the root.
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields(
+            { attr::USER_ID } = user_id.to_string(),
+            { attr::CONTEXT_ID } = id.to_string()
+        )
+    )]
+    pub async fn keep_context_as_local(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        id: ContextId,
+    ) -> Result<Context, UniversalInboxError> {
+        self.repository.lock_context_tree(executor, user_id).await?;
+        let context = self.get_owned_context(executor, user_id, id).await?;
+        let parent = match context.parent_id {
+            Some(parent_id) => self.repository.get_context(executor, parent_id).await?,
+            None => None,
+        };
+        let parent_id = plan_keep_as_local(&context, parent.as_ref()).map_err(ownership_error)?;
+        self.repository
+            .keep_context_as_local(executor, id, parent_id)
             .await
     }
 

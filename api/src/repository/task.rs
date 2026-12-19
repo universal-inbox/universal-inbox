@@ -119,6 +119,14 @@ pub trait TaskRepository {
         item_kind: ThirdPartyItemKind,
         source_ids: &[String],
     ) -> Result<HashMap<String, TaskId>, UniversalInboxError>;
+    /// The user's tasks with `status` in the context `context_id`, oldest first
+    async fn find_task_ids_in_context(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        context_id: ContextId,
+        status: TaskStatus,
+    ) -> Result<Vec<TaskId>, UniversalInboxError>;
     /// Set the parent of the task `task_id`. `false`: it already had that parent.
     async fn set_task_parent(
         &self,
@@ -327,7 +335,7 @@ impl TaskRepository for Repository {
                   ON task.source_item_id = source_item.id
                 LEFT JOIN third_party_item AS sink_item
                   ON task.sink_item_id = sink_item.id
-                WHERE id = any(
+                WHERE task.id = any(
             "#,
         )
         .push_bind(&uuids[..])
@@ -1271,6 +1279,42 @@ impl TaskRepository for Repository {
         .context("Failed to fetch tasks by source id from storage")?
         .into_iter()
         .map(|row| (row.source_id, TaskId(row.id)))
+        .collect())
+    }
+
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields(
+            { attr::USER_ID } = user_id.to_string(),
+            { attr::CONTEXT_ID } = context_id.to_string()
+        )
+    )]
+    async fn find_task_ids_in_context(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        context_id: ContextId,
+        status: TaskStatus,
+    ) -> Result<Vec<TaskId>, UniversalInboxError> {
+        Ok(sqlx::query_scalar!(
+            r#"
+                SELECT id
+                FROM task
+                WHERE user_id = $1
+                  AND context_id = $2
+                  AND status::TEXT = $3
+                ORDER BY created_at ASC, id ASC
+            "#,
+            user_id.0,
+            context_id.0,
+            status.to_string()
+        )
+        .fetch_all(&mut **executor)
+        .await
+        .context("Failed to fetch the tasks of a context from storage")?
+        .into_iter()
+        .map(TaskId)
         .collect())
     }
 

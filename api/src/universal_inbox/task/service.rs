@@ -15,8 +15,9 @@ use tracing::{debug, error, info, warn};
 use universal_inbox::{
     HasHtmlUrl, Page,
     context::{
-        Context as UiContext, ContextId, ContextStatus, ContextStatusChange, ContextSummary,
-        MirroredProject, RootedParent, resolve_mirrored_parents, summarize_contexts,
+        Context as UiContext, ContextId, ContextSearchPurpose, ContextSearchResult, ContextStatus,
+        ContextStatusChange, MirroredProject, RootedParent, capabilities_of,
+        resolve_mirrored_parents, summarize_contexts,
     },
     integration_connection::provider::{IntegrationProviderKind, IntegrationProviderSource},
     notification::{
@@ -1906,9 +1907,10 @@ impl TaskService {
         }
     }
 
-    /// The user's contexts a task can be bound to (active, mirroring a Todoist project) where
-    /// one segment of the path contains `matches`, case-insensitively (a plain substring, never
-    /// a pattern), with their path.
+    /// The user's contexts where one segment of the path contains `matches`, case-insensitively
+    /// (a plain substring, never a pattern), with their path. For `Destination`, the contexts a
+    /// task can be bound to (active, mirroring a task manager project); for `Navigate`, every
+    /// context. `task_manager` keeps the contexts bound to it.
     ///
     /// Order: with an empty `matches` the inbox first; then the contexts whose own name matches
     /// before those matching only through a parent; then by path.
@@ -1922,40 +1924,54 @@ impl TaskService {
         executor: &mut Transaction<'_, Postgres>,
         matches: &str,
         task_manager: Option<IntegrationProviderKind>,
+        purpose: ContextSearchPurpose,
         user_id: UserId,
-    ) -> Result<Vec<ContextSummary>, UniversalInboxError> {
+    ) -> Result<Vec<ContextSearchResult>, UniversalInboxError> {
         let contexts = self
             .repository
             .list_contexts_for_user(executor, user_id)
             .await?;
         let summaries = summarize_contexts(&contexts);
+        let mut capabilities = capabilities_of(&contexts);
         let matches = matches.trim().to_lowercase();
-        let mut found: Vec<(bool, ContextSummary)> = contexts
+        let mut found: Vec<(bool, ContextSearchResult)> = contexts
             .iter()
-            .filter(|context| {
-                context
+            .filter(|context| match purpose {
+                ContextSearchPurpose::Destination => context
                     .task_destination_provider()
-                    .is_some_and(|provider| task_manager.is_none_or(|wanted| wanted == provider))
+                    .is_some_and(|provider| task_manager.is_none_or(|wanted| wanted == provider)),
+                ContextSearchPurpose::Navigate => task_manager.is_none_or(|wanted| {
+                    context
+                        .binding
+                        .as_ref()
+                        .is_some_and(|binding| binding.provider == wanted)
+                }),
             })
-            .filter_map(|context| summaries.get(&context.id).cloned())
-            .filter_map(|summary| {
+            .filter_map(|context| {
+                Some(ContextSearchResult {
+                    summary: summaries.get(&context.id).cloned()?,
+                    capabilities: capabilities.remove(&context.id)?,
+                })
+            })
+            .filter_map(|result| {
+                let summary = &result.summary;
                 let name_matches = summary.name.to_lowercase().contains(&matches);
                 (name_matches
                     || summary
                         .path
                         .iter()
                         .any(|segment| segment.to_lowercase().contains(&matches)))
-                .then_some((name_matches, summary))
+                .then_some((name_matches, result))
             })
             .collect();
         let inbox_first = matches.is_empty();
         found.sort_by(|(a_name, a), (b_name, b)| {
-            (inbox_first && b.is_inbox)
-                .cmp(&(inbox_first && a.is_inbox))
+            (inbox_first && b.summary.is_inbox)
+                .cmp(&(inbox_first && a.summary.is_inbox))
                 .then(b_name.cmp(a_name))
-                .then_with(|| a.display_path().cmp(&b.display_path()))
+                .then_with(|| a.summary.display_path().cmp(&b.summary.display_path()))
         });
-        Ok(found.into_iter().map(|(_, summary)| summary).collect())
+        Ok(found.into_iter().map(|(_, result)| result).collect())
     }
 
     /// `destination` as the task is bound to it: its context, which for a TickTick project must
