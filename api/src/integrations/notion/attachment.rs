@@ -146,6 +146,7 @@ impl NotionService {
             return Ok(());
         }
 
+        changes.sort_by_key(|(id, _, _)| id.0);
         let mut transaction = self.repository.begin().await?;
         if self
             .repository
