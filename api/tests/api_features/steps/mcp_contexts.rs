@@ -283,7 +283,10 @@ async fn the_answer_is_the_note(world: &mut ApiWorld, name: String, sample_name:
 async fn i_have_no_context_named(world: &mut ApiWorld, name: String) {
     let user_id = world.user().id;
     let names = context_names(world.app.get().await, user_id).await;
-    assert!(!names.values().any(|listed| *listed == name), "{name:?} is in {names:?}");
+    assert!(
+        !names.values().any(|listed| *listed == name),
+        "{name:?} is in {names:?}"
+    );
 }
 
 #[when(expr = "I archive through MCP my context {string}")]
