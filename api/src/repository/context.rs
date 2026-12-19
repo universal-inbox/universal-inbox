@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use anyhow::{Context as _, anyhow};
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDateTime, Utc};
@@ -8,8 +10,8 @@ use uuid::Uuid;
 use universal_inbox::{
     context::{
         AttachableKind, Attachment, AttachmentEnrichment, AttachmentId, AttachmentKind,
-        AttachmentLink, Context, ContextBinding, ContextError, ContextId, ContextStatus,
-        ContextStatusChange, MirroredProject, NOTE_BACKEND_LOCAL, Note, NoteBackend,
+        AttachmentLink, Context, ContextBinding, ContextCounts, ContextError, ContextId,
+        ContextStatus, ContextStatusChange, MirroredProject, NOTE_BACKEND_LOCAL, Note, NoteBackend,
         NoteBackendBinding, NoteId,
     },
     integration_connection::provider::IntegrationProviderKind,
@@ -158,6 +160,13 @@ pub trait ContextRepository {
         user_id: UserId,
         attached_to: (AttachableKind, Uuid),
     ) -> Result<Vec<Attachment>, UniversalInboxError>;
+    /// The attachments and the active tasks each context of the user holds. A context holding
+    /// neither is absent.
+    async fn count_context_contents(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<HashMap<ContextId, ContextCounts>, UniversalInboxError>;
     /// The attachment of the user, locked until the transaction ends
     async fn get_attachment_for_update(
         &self,
@@ -1018,6 +1027,54 @@ impl ContextRepository for Repository {
         .context("Failed to fetch attachments from storage")?;
 
         rows.into_iter().map(Attachment::try_from).collect()
+    }
+
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::USER_ID } = user_id.to_string())
+    )]
+    async fn count_context_contents(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<HashMap<ContextId, ContextCounts>, UniversalInboxError> {
+        let rows = sqlx::query!(
+            r#"
+                SELECT
+                  context_id as "context_id!",
+                  COUNT(*) FILTER (WHERE kind = 'attachment') as "attachment_count!",
+                  COUNT(*) FILTER (WHERE kind = 'task') as "active_task_count!"
+                FROM (
+                  SELECT context_id, 'attachment' as kind
+                  FROM attachment
+                  WHERE user_id = $1 AND context_id IS NOT NULL
+                  UNION ALL
+                  SELECT context_id, 'task' as kind
+                  FROM task
+                  WHERE user_id = $1 AND status = 'Active'
+                ) contents
+                GROUP BY context_id
+            "#,
+            user_id.0
+        )
+        .fetch_all(&mut **executor)
+        .await
+        .context("Failed to count the contents of contexts from storage")?;
+
+        rows.into_iter()
+            .map(|row| {
+                Ok((
+                    ContextId(row.context_id),
+                    ContextCounts {
+                        attachment_count: usize::try_from(row.attachment_count)
+                            .context("Negative attachment count")?,
+                        active_task_count: usize::try_from(row.active_task_count)
+                            .context("Negative task count")?,
+                    },
+                ))
+            })
+            .collect()
     }
 
     #[tracing::instrument(

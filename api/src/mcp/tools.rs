@@ -1,6 +1,6 @@
 use std::{collections::HashSet, sync::Arc};
 
-use anyhow::{Context, anyhow};
+use anyhow::{Context as _, anyhow};
 
 use chrono::{DateTime, Utc};
 use rmcp::{handler::server::tool::schema_for_output, model::JsonObject};
@@ -9,13 +9,17 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::RwLock;
 use tracing::warn;
+use url::Url;
 use validator::Validate;
 
 use universal_inbox::{
     Page, PageToken,
     audit::{AuditActorKind, AuditChangeKind, AuditEntityKind, AuditEvent, AuditEventFilter},
     auth::oauth2::{OAUTH2_SCOPE_READ, OAUTH2_SCOPE_WRITE},
-    context::{ContextSearchPurpose, ContextSummary},
+    context::{
+        AttachableKind, Attachment, Context, ContextDetail, ContextId, ContextNode,
+        ContextSearchPurpose, ContextStatus, ContextSummary, Note,
+    },
     integration_connection::provider::IntegrationProviderKind,
     notification::{
         Notification, NotificationId, NotificationListOrder, NotificationSourceKind,
@@ -234,6 +238,48 @@ pub(crate) struct SearchContextsArgs {
 }
 
 #[derive(Deserialize, Serialize, JsonSchema)]
+pub(crate) struct ListContextsArgs {
+    #[schemars(
+        description = "Only the contexts with this status, plus their ancestors whatever their status, so that every parent_id is in the list. Omit it for every context."
+    )]
+    status: Option<ContextStatus>,
+}
+
+#[derive(Deserialize, Serialize, JsonSchema)]
+pub(crate) struct ContextIdArgs {
+    context_id: ContextId,
+}
+
+#[derive(Deserialize, Serialize, JsonSchema)]
+pub(crate) struct CreateContextArgs {
+    #[schemars(length(min = 1))]
+    name: String,
+    #[schemars(description = "The parent context. Omit it to create the context at the root.")]
+    parent_id: Option<ContextId>,
+}
+
+#[derive(Deserialize, Serialize, JsonSchema)]
+pub(crate) struct AddAttachmentArgs {
+    #[schemars(
+        description = "The context to attach the link to. Give either context_id or task_id."
+    )]
+    context_id: Option<ContextId>,
+    #[schemars(description = "The task to attach the link to. Give either context_id or task_id.")]
+    task_id: Option<TaskId>,
+    #[schemars(description = "An http or https link.")]
+    url: Url,
+    #[schemars(description = "The title to show for the link. Omit it to show the link itself.")]
+    title: Option<String>,
+}
+
+#[derive(Deserialize, Serialize, JsonSchema)]
+pub(crate) struct WriteNoteArgs {
+    context_id: ContextId,
+    #[schemars(description = "Markdown: the whole new body, which replaces the current one.")]
+    body: String,
+}
+
+#[derive(Deserialize, Serialize, JsonSchema)]
 pub(crate) struct SearchAuditLogArgs {
     #[schemars(description = "Case-insensitive text to match in notification and task titles.")]
     query: Option<String>,
@@ -291,7 +337,8 @@ pub(crate) struct SyncTasksArgs {
 pub fn required_scope(tool_name: &str) -> &'static str {
     match tool_name {
         "list_notifications" | "get_notification" | "list_tasks" | "get_task" | "search_tasks"
-        | "search_contexts" | "search_audit_log" => OAUTH2_SCOPE_READ,
+        | "search_contexts" | "search_audit_log" | "list_contexts" | "get_context"
+        | "read_note" => OAUTH2_SCOPE_READ,
         _ => OAUTH2_SCOPE_WRITE,
     }
 }
@@ -637,9 +684,122 @@ pub async fn execute_tool(
                 tasks,
             })
         }
+        "list_contexts" => {
+            let args: ListContextsArgs = parse_args(arguments)?;
+            let service = services.task_service.read().await;
+            let mut transaction = service.begin().await.map_err(ToolCallError::execution)?;
+            let contexts = service
+                .list_contexts(&mut transaction, user_id, args.status)
+                .await
+                .map_err(ToolCallError::execution)?;
+            transaction
+                .commit()
+                .await
+                .map_err(ToolCallError::execution)?;
+            serialize_result(ListContextsResult { contexts })
+        }
+        "get_context" => {
+            let args: ContextIdArgs = parse_args(arguments)?;
+            let service = services.task_service.read().await;
+            let mut transaction = service.begin().await.map_err(ToolCallError::execution)?;
+            let context = service
+                .get_context_detail(&mut transaction, user_id, args.context_id)
+                .await
+                .map_err(ToolCallError::execution)?;
+            transaction
+                .commit()
+                .await
+                .map_err(ToolCallError::execution)?;
+            serialize_result(context)
+        }
+        "create_context" => {
+            let args: CreateContextArgs = parse_args(arguments)?;
+            let service = services.task_service.read().await;
+            let mut transaction = service.begin().await.map_err(ToolCallError::execution)?;
+            let context = service
+                .create_context(&mut transaction, user_id, &args.name, args.parent_id)
+                .await
+                .map_err(ToolCallError::execution)?;
+            transaction
+                .commit()
+                .await
+                .map_err(ToolCallError::execution)?;
+            serialize_result(context)
+        }
+        "add_attachment" => {
+            let args: AddAttachmentArgs = parse_args(arguments)?;
+            let attached_to = match (args.context_id, args.task_id) {
+                (Some(context_id), None) => (AttachableKind::Context, context_id.0),
+                (None, Some(task_id)) => (AttachableKind::Task, task_id.0),
+                _ => {
+                    return Err(ToolCallError::invalid_arguments(anyhow!(
+                        "Give exactly one of context_id and task_id"
+                    )));
+                }
+            };
+            let attachment = services
+                .task_service
+                .read()
+                .await
+                .add_attachment(user_id, attached_to, args.url, args.title)
+                .await
+                .map_err(ToolCallError::execution)?;
+            serialize_result(attachment)
+        }
+        "read_note" => {
+            let args: ContextIdArgs = parse_args(arguments)?;
+            let service = services.task_service.read().await;
+            let mut transaction = service.begin().await.map_err(ToolCallError::execution)?;
+            let note = service
+                .get_note(&mut transaction, user_id, args.context_id)
+                .await
+                .map_err(ToolCallError::execution)?;
+            transaction
+                .commit()
+                .await
+                .map_err(ToolCallError::execution)?;
+            serialize_result(note)
+        }
+        "write_note" => {
+            let args: WriteNoteArgs = parse_args(arguments)?;
+            let service = services.task_service.read().await;
+            let mut transaction = service.begin().await.map_err(ToolCallError::execution)?;
+            let note = service
+                .update_note(&mut transaction, user_id, args.context_id, &args.body)
+                .await
+                .map_err(ToolCallError::execution)?;
+            transaction
+                .commit()
+                .await
+                .map_err(ToolCallError::execution)?;
+            serialize_result(note)
+        }
+        "archive_context" => {
+            let args: ContextIdArgs = parse_args(arguments)?;
+            let service = services.task_service.read().await;
+            let mut transaction = service.begin().await.map_err(ToolCallError::execution)?;
+            let context = service
+                .set_context_archived(&mut transaction, user_id, args.context_id, true)
+                .await
+                .map_err(ToolCallError::execution)?;
+            transaction
+                .commit()
+                .await
+                .map_err(ToolCallError::execution)?;
+            serialize_result(context)
+        }
+        "activate_context" => {
+            let _args: ContextIdArgs = parse_args(arguments)?;
+            serialize_result(ActivateContextResult {
+                activated: false,
+                reason: ACTIVATE_CONTEXT_NOT_AVAILABLE.to_string(),
+            })
+        }
         _ => Err(ToolCallError::UnknownTool(name.to_string())),
     }
 }
+
+const ACTIVATE_CONTEXT_NOT_AVAILABLE: &str = "Activating a context opens its tabs in the Universal Inbox browser extension, which does not support it yet: nothing was done.";
 
 fn parse_args<T>(arguments: Option<Value>) -> Result<T, ToolCallError>
 where
@@ -915,6 +1075,18 @@ pub struct SearchContextsResult {
 }
 
 #[derive(Serialize, JsonSchema)]
+pub struct ListContextsResult {
+    /// The context tree as a flat list: rebuild it from each context's parent_id
+    pub contexts: Vec<ContextNode>,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct ActivateContextResult {
+    pub activated: bool,
+    pub reason: String,
+}
+
+#[derive(Serialize, JsonSchema)]
 pub struct SearchAuditLogResult {
     /// Number of events matching the filters, across all pages
     pub total: usize,
@@ -973,6 +1145,30 @@ pub(crate) fn search_tasks_output_schema() -> Arc<JsonObject> {
 
 pub(crate) fn search_contexts_output_schema() -> Arc<JsonObject> {
     schema_for_output::<SearchContextsResult>()
+}
+
+pub(crate) fn list_contexts_output_schema() -> Arc<JsonObject> {
+    schema_for_output::<ListContextsResult>()
+}
+
+pub(crate) fn get_context_output_schema() -> Arc<JsonObject> {
+    schema_for_output::<ContextDetail>()
+}
+
+pub(crate) fn context_output_schema() -> Arc<JsonObject> {
+    schema_for_output::<Context>()
+}
+
+pub(crate) fn add_attachment_output_schema() -> Arc<JsonObject> {
+    schema_for_output::<Attachment>()
+}
+
+pub(crate) fn note_output_schema() -> Arc<JsonObject> {
+    schema_for_output::<Note>()
+}
+
+pub(crate) fn activate_context_output_schema() -> Arc<JsonObject> {
+    schema_for_output::<ActivateContextResult>()
 }
 
 pub(crate) fn search_audit_log_output_schema() -> Arc<JsonObject> {
@@ -1087,6 +1283,82 @@ mod output_schema_tests {
     fn sync_tasks_output_schema_shape() {
         let schema = sync_tasks_output_schema();
         assert_object_with_keys(&schema, &["count", "tasks"]);
+    }
+
+    #[test]
+    fn context_tools_need_the_write_scope_unless_they_only_read() {
+        for tool in ["list_contexts", "get_context", "read_note"] {
+            assert_eq!(required_scope(tool), OAUTH2_SCOPE_READ, "{tool}");
+        }
+        for tool in [
+            "create_context",
+            "add_attachment",
+            "write_note",
+            "archive_context",
+            "activate_context",
+        ] {
+            assert_eq!(required_scope(tool), OAUTH2_SCOPE_WRITE, "{tool}");
+        }
+    }
+
+    #[test]
+    fn list_contexts_output_schema_shape() {
+        let schema = list_contexts_output_schema();
+        assert_object_with_keys(&schema, &["contexts"]);
+    }
+
+    #[test]
+    fn get_context_output_schema_shape() {
+        let schema = get_context_output_schema();
+        assert_object_with_keys(
+            &schema,
+            &[
+                "id",
+                "name",
+                "status",
+                "can_rename",
+                "attachment_count",
+                "active_task_count",
+                "attachments",
+                "tasks",
+                "note",
+            ],
+        );
+    }
+
+    #[test]
+    fn context_output_schema_shape() {
+        let schema = context_output_schema();
+        assert_object_with_keys(&schema, &["id", "name", "status", "note_id"]);
+    }
+
+    #[test]
+    fn add_attachment_output_schema_shape() {
+        let schema = add_attachment_output_schema();
+        assert_object_with_keys(&schema, &["id", "attached_to", "url", "link", "position"]);
+    }
+
+    #[test]
+    fn note_output_schema_shape() {
+        let schema = note_output_schema();
+        assert_object_with_keys(&schema, &["id", "context_id", "body", "backend"]);
+    }
+
+    #[test]
+    fn activate_context_output_schema_shape() {
+        let schema = activate_context_output_schema();
+        assert_object_with_keys(&schema, &["activated", "reason"]);
+    }
+
+    #[test]
+    #[ignore = "manual visual inspection only"]
+    fn dump_context_schemas() {
+        for schema in [get_context_output_schema(), list_contexts_output_schema()] {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&*schema).expect("serialize")
+            );
+        }
     }
 
     #[test]
