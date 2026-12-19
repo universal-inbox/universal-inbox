@@ -89,3 +89,61 @@ Feature: Mirroring Todoist projects as contexts
       Then the sync created no task
       And I have no context
       And my Todoist connection recorded a completed tasks sync, without failure
+
+  Rule: A task is bound to the context of its Todoist project, by project id
+
+    Scenario: A sync binds every task to the context of its project
+      Given Todoist can list my projects
+      And Todoist reports its items
+      When I sync the tasks of my Todoist connection
+      Then every task of mine is bound to the context of its Todoist project, by project id
+
+    Scenario: A project rename keeps the bound tasks, and a rerun of the backfill changes nothing
+      Given Todoist can list my projects
+      And Todoist reports its items
+      When I sync the tasks of my Todoist connection
+      And I remember my tasks, with their contexts
+      And Todoist now lists these projects:
+        | id   | name            | state  |
+        | 1111 | Inbox           | active |
+        | 2222 | Renamed project | active |
+      And the cached list of Todoist projects expires
+      And I sync the tasks of my Todoist connection again, which reports no item
+      And the contexts of my Todoist tasks are backfilled
+      Then my tasks are bound to the same contexts as I remembered, and no task event was recorded
+      And the backfill bound no task, and left none unmatched or unreadable
+
+    Scenario: The backfill binds by project id, never by name
+      Given Todoist can list my projects
+      And Todoist reports its items
+      When I sync the tasks of my Todoist connection
+      And I remember my tasks, with their contexts
+      And my tasks lose their context
+      And the context "Project2" is bound to the Todoist project "5555" instead
+      And the contexts of my Todoist tasks are backfilled
+      Then the backfill bound the tasks of "Inbox", left the tasks of "Project2" unmatched, and found none unreadable
+      And my tasks of "Inbox" are bound to the context "Inbox", and my tasks of "Project2" to none
+      When the contexts of my Todoist tasks are backfilled again
+      Then the backfill bound no task, and still left the tasks of "Project2" unmatched
+      And my tasks of "Inbox" are bound to the context "Inbox", and my tasks of "Project2" to none
+
+    Scenario: The backfill corrects a stale binding, and a rerun changes nothing
+      Given Todoist can list my projects
+      And Todoist reports its items
+      When I sync the tasks of my Todoist connection
+      And I remember my tasks, with their contexts
+      And my tasks of the project "Project2" are bound to the context "Inbox"
+      And the contexts of my Todoist tasks are backfilled
+      Then the backfill bound the tasks of "Project2" again
+      And my tasks are bound to the same contexts as I remembered, and no task event was recorded
+      When the contexts of my Todoist tasks are backfilled again
+      Then the backfill bound no task, and left none unmatched or unreadable
+      And my tasks are bound to the same contexts as I remembered, and no task event was recorded
+
+    Scenario: A task update that carries no context never clears the binding
+      Given Todoist can list my projects
+      And Todoist reports its items
+      When I sync the tasks of my Todoist connection
+      And I remember my tasks, with their contexts
+      And a task of mine is updated by a sync that gives it no context
+      Then the update was stored, and my tasks are still bound as I remembered
