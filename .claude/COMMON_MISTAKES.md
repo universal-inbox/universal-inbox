@@ -9,8 +9,8 @@
 
 ## 2. SQLx compile errors offline (stale query cache)
 - **Symptom:** `error: failed to find data for query ...` or `SQLX_OFFLINE=true but ...` after editing a `query!`/`query_as!`.
-- **Check:** Did you change SQL without regenerating `.sqlx/`? `cd api && just check-db`.
-- **Fix:** With the DB up, run `cd api && cargo sqlx prepare`, then commit the updated `.sqlx/`. `SQLX_OFFLINE=true` reads that cache.
+- **Check:** Did you change SQL without regenerating `api/.sqlx/`? `cd api && just check-db`.
+- **Fix:** With the DB up, run `cd api && cargo sqlx prepare`, then commit the updated `api/.sqlx/`. `SQLX_OFFLINE=true` reads that cache.
 
 ## 3. `just run` hangs/errors in a non-interactive shell
 - **Symptom:** `open /dev/tty: device not configured` — processes dashboard TUI can't attach.

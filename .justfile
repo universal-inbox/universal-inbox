@@ -47,6 +47,10 @@ check-pii-logging:
         exit 1
     fi
 
+[positional-arguments]
+check-docs *files:
+    scripts/check-docs "$@"
+
 format-all:
     cargo fmt --all
 
