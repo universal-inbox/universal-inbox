@@ -1,6 +1,7 @@
 use anyhow::Result;
 use dioxus::prelude::*;
 
+use futures_channel::oneshot;
 use futures_util::StreamExt;
 use reqwest::Method;
 use url::Url;
@@ -21,12 +22,15 @@ use crate::{
     },
 };
 
-#[derive(Debug, PartialEq)]
+/// Tells the sender of a command whether its API call succeeded.
+pub type TaskResultSender = oneshot::Sender<bool>;
+
+#[derive(Debug)]
 pub enum TaskCommand {
     RefreshSyncedTasks,
-    Delete(TaskId),
-    Complete(TaskId),
-    Plan(TaskId, TaskPlanning),
+    Delete(TaskId, Option<TaskResultSender>),
+    Complete(TaskId, Option<TaskResultSender>),
+    Plan(TaskId, TaskPlanning, Option<TaskResultSender>),
     Sync(Option<TaskSyncSourceKind>),
 }
 
@@ -43,8 +47,8 @@ pub async fn task_service(
         let msg = rx.next().await;
 
         match msg {
-            Some(TaskCommand::Delete(task_id)) => {
-                let _result: Result<Option<Task>> = call_api_and_notify(
+            Some(TaskCommand::Delete(task_id, result_sender)) => {
+                let result: Result<Option<Task>> = call_api_and_notify(
                     Method::PATCH,
                     &api_base_url,
                     &format!("tasks/{task_id}"),
@@ -58,10 +62,11 @@ pub async fn task_service(
                     "Successfully deleted task",
                 )
                 .await;
+                send_result(result_sender, result.is_ok());
             }
 
-            Some(TaskCommand::Complete(task_id)) => {
-                complete_task(
+            Some(TaskCommand::Complete(task_id, result_sender)) => {
+                let succeeded = complete_task(
                     &api_base_url,
                     task_id,
                     synced_tasks_page,
@@ -69,10 +74,11 @@ pub async fn task_service(
                     toast_service,
                 )
                 .await;
+                send_result(result_sender, succeeded);
             }
 
-            Some(TaskCommand::Plan(task_id, parameters)) => {
-                let _result: Result<Option<Task>> = call_api_and_notify(
+            Some(TaskCommand::Plan(task_id, parameters, result_sender)) => {
+                let result: Result<Option<Task>> = call_api_and_notify(
                     Method::PATCH,
                     &api_base_url,
                     &format!("tasks/{task_id}"),
@@ -89,6 +95,7 @@ pub async fn task_service(
                     "Successfully planned task",
                 )
                 .await;
+                send_result(result_sender, result.is_ok());
             }
 
             Some(TaskCommand::Sync(source)) => {
@@ -117,6 +124,12 @@ pub async fn task_service(
     }
 }
 
+fn send_result(result_sender: Option<TaskResultSender>, succeeded: bool) {
+    if let Some(result_sender) = result_sender {
+        let _ = result_sender.send(succeeded);
+    }
+}
+
 async fn refresh_synced_tasks(
     api_base_url: &Url,
     mut synced_tasks_page: Signal<Page<Task>>,
@@ -142,12 +155,12 @@ async fn complete_task(
     mut synced_tasks_page: Signal<Page<Task>>,
     ui_model: Signal<UniversalInboxUIModel>,
     toast_service: Coroutine<ToastCommand>,
-) {
+) -> bool {
     synced_tasks_page
         .write()
         .remove_element(|t| t.id != task_id);
 
-    let _result: Result<Option<Task>> = call_api_and_notify(
+    let result: Result<Option<Task>> = call_api_and_notify(
         Method::PATCH,
         api_base_url,
         &format!("tasks/{task_id}"),
@@ -161,4 +174,5 @@ async fn complete_task(
         "Successfully completed task",
     )
     .await;
+    result.is_ok()
 }

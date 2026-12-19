@@ -7,6 +7,7 @@ use std::{
 use anyhow::Result;
 use chrono::{DateTime, Local, TimeDelta, TimeZone, Timelike, Utc};
 use dioxus::prelude::*;
+use futures_channel::oneshot;
 use futures_util::{
     FutureExt, StreamExt,
     future::{Fuse, FusedFuture, LocalBoxFuture},
@@ -40,7 +41,7 @@ use crate::{
     model::UniversalInboxUIModel,
     services::{
         api::{call_api, call_api_and_notify},
-        task_service::TaskCommand,
+        task_service::{TaskCommand, TaskResultSender},
         toast_service::ToastCommand,
     },
 };
@@ -434,7 +435,6 @@ fn start_command(
     context: &NotificationServiceContext,
     command: NotificationCommand,
 ) -> StartedCommand {
-    let mut notifications_page = context.notifications_page;
     match command {
         NotificationCommand::Refresh => StartedCommand::ListJob(ListJob::Refresh {
             refresh_counts: true,
@@ -463,13 +463,10 @@ fn start_command(
             if let Some(ref task) = notification.task
                 && notification.is_built_from_task()
             {
-                delete_task(
-                    notification.id,
-                    task.id,
-                    notifications_page,
-                    &context.task_service,
-                );
-                completed(context, notification.id)
+                let task_id = task.id;
+                remove_and_send_task_command(context, notification.id, |result_sender| {
+                    TaskCommand::Delete(task_id, Some(result_sender))
+                })
             } else {
                 remove_and_call::<_, Option<Notification>>(
                     context,
@@ -553,25 +550,18 @@ fn start_command(
             if let Some(ref task) = notification.task
                 && notification.is_built_from_task()
             {
-                notifications_page
-                    .write()
-                    .remove_element(|notif| notif.id != notification.id);
-
-                context.task_service.send(TaskCommand::Complete(task.id));
-                completed(context, notification.id)
+                let task_id = task.id;
+                remove_and_send_task_command(context, notification.id, |result_sender| {
+                    TaskCommand::Complete(task_id, Some(result_sender))
+                })
             } else {
                 StartedCommand::ListJob(ListJob::RefreshCounts)
             }
         }
         NotificationCommand::PlanTask(notification, task_id, parameters) => {
-            notifications_page
-                .write()
-                .remove_element(|notif| notif.id != notification.id);
-
-            context
-                .task_service
-                .send(TaskCommand::Plan(task_id, parameters));
-            completed(context, notification.id)
+            remove_and_send_task_command(context, notification.id, |result_sender| {
+                TaskCommand::Plan(task_id, parameters, Some(result_sender))
+            })
         }
         NotificationCommand::CreateTaskWithDetaultsFromNotification(notification) => {
             remove_and_call::<_, Option<NotificationWithTask>>(
@@ -628,16 +618,41 @@ fn start_command(
     }
 }
 
-/// A change another service makes: assume it succeeds.
-fn completed(
-    context: &NotificationServiceContext,
-    notification_id: NotificationId,
-) -> StartedCommand {
+/// Remove a notification from the displayed list and keep it removed on the lists fetched
+/// until the change is settled. Returns the pending change to settle.
+fn remove_locally(context: &NotificationServiceContext, notification_id: NotificationId) -> u64 {
+    let section = *CURRENT_NOTIFICATION_SECTION.peek();
+    let mut notifications_page = context.notifications_page;
+    notifications_page
+        .write()
+        .remove_element(|notif| notif.id != notification_id);
     context
         .local_changes
         .borrow_mut()
-        .record(&[notification_id], Date::now());
-    StartedCommand::ListJob(ListJob::RefreshCounts)
+        .pending
+        .start(PendingEffect::Removed(notification_id, section))
+}
+
+/// Remove a notification from the displayed list, then have the task service change its
+/// task. The removal is settled with the result the task service reports.
+fn remove_and_send_task_command(
+    context: &NotificationServiceContext,
+    notification_id: NotificationId,
+    command: impl FnOnce(TaskResultSender) -> TaskCommand,
+) -> StartedCommand {
+    let change = remove_locally(context, notification_id);
+    let (result_sender, result_receiver) = oneshot::channel();
+    context.task_service.send(command(result_sender));
+
+    let context = context.clone();
+    StartedCommand::Action(
+        async move {
+            let succeeded = result_receiver.await.unwrap_or(false);
+            settle(&context, change, notification_id, succeeded);
+            Some(ListJob::RefreshCounts)
+        }
+        .boxed_local(),
+    )
 }
 
 /// Settle a change to a notification once its API call returned.
@@ -669,16 +684,7 @@ where
     B: Serialize + 'static,
     R: DeserializeOwned + 'static,
 {
-    let section = *CURRENT_NOTIFICATION_SECTION.peek();
-    let mut notifications_page = context.notifications_page;
-    notifications_page
-        .write()
-        .remove_element(|notif| notif.id != notification_id);
-    let change = context
-        .local_changes
-        .borrow_mut()
-        .pending
-        .start(PendingEffect::Removed(notification_id, section));
+    let change = remove_locally(context, notification_id);
 
     let context = context.clone();
     StartedCommand::Action(
@@ -1007,19 +1013,6 @@ async fn load_and_select_notification(
         notifications_page.write().content.insert(0, notification);
         ui_model.write().selected_notification_index = Some(0);
     }
-}
-
-fn delete_task(
-    notification_id: NotificationId,
-    task_id: TaskId,
-    mut notifications_page: Signal<Page<NotificationWithTask>>,
-    task_service: &Coroutine<TaskCommand>,
-) {
-    notifications_page
-        .write()
-        .remove_element(|notif| notif.id != notification_id);
-
-    task_service.send(TaskCommand::Delete(task_id));
 }
 
 fn compute_snoozed_until<Tz: TimeZone>(
@@ -1509,6 +1502,27 @@ mod tests {
                 .is_empty()
         );
         assert!(pending.changes.is_empty());
+    }
+
+    #[wasm_bindgen_test]
+    fn test_pending_changes_task_removal_survives_list_fetches_while_task_call_runs() {
+        let mut pending = PendingChanges::default();
+        let change = pending.start(removed_from_inbox(1));
+
+        let refresh = pending.start_list_fetch();
+        let refill = pending.start_list_fetch();
+        for list_fetch in [refresh, refill] {
+            assert_eq!(
+                pending.effects_on(list_fetch, NotificationSection::Inbox),
+                vec![removed_from_inbox(1)]
+            );
+        }
+
+        pending.settle(change, true);
+        assert_eq!(
+            pending.effects_on(refill, NotificationSection::Inbox),
+            vec![removed_from_inbox(1)]
+        );
     }
 
     #[wasm_bindgen_test]
