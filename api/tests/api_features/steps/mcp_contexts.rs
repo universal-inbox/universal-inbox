@@ -13,7 +13,7 @@ use universal_inbox::{
 };
 
 use crate::{
-    helpers::context::context_names,
+    helpers::context::{context_names, contexts_with_notes},
     steps::{
         context_notes::sample,
         mcp_protocol::{body, call_tool_in_a_new_session},
@@ -30,7 +30,13 @@ fn result<T: DeserializeOwned>(world: &ApiWorld) -> T {
 }
 
 async fn assert_stored(world: &mut ApiWorld, context: Context) {
-    let stored = context_named(world, &context.name).await;
+    let user_id = world.user().id;
+    let stored = contexts_with_notes(world.app.get().await, user_id)
+        .await
+        .into_iter()
+        .map(|(stored, _)| stored)
+        .find(|stored| stored.id == context.id)
+        .unwrap_or_else(|| panic!("{:?} is not stored", context.id));
     assert_eq!(
         stored,
         Context {
