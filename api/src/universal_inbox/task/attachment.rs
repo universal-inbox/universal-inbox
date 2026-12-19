@@ -94,7 +94,7 @@ impl TaskService {
     }
 
     /// Change the title (`Some(None)`: none), the url or the position (`0`: first, past the end:
-    /// last) of the attachment `id`. An absent field is left as is. A new url is read by its
+    /// last) of the attachment `id`. An absent field is left as is. A given url is read by its
     /// provider like a new attachment, and is a plain link when the provider cannot read it.
     #[tracing::instrument(
         level = "debug",
@@ -113,44 +113,33 @@ impl TaskService {
         position: Option<usize>,
     ) -> Result<Attachment, UniversalInboxError> {
         let mut transaction = self.repository.begin().await?;
-        let current = self
-            .get_attachment_for_update(&mut transaction, user_id, id)
-            .await?;
+        let attached_to = self
+            .get_attachment(&mut transaction, user_id, id)
+            .await?
+            .attached_to;
         transaction
             .commit()
             .await
             .context("Failed to commit the read of the attachment")?;
-        let new_url = url.filter(|url| url != current.url());
-        let new_link = match &new_url {
+        let new_link = match &url {
             Some(url) => Some(self.read_link(user_id, id, url).await),
             None => None,
         };
 
+        // Locks in the order of a disconnect (connection, then attachments) and of a reorder
+        // (attachments by id), so that neither can deadlock with this update
         let mut transaction = self.repository.begin().await?;
-        let current = self
-            .get_attachment_for_update(&mut transaction, user_id, id)
-            .await?;
-        let link = match new_link {
-            Some(link) => {
+        let new_link = match new_link {
+            Some(link) => Some(
                 self.keep_link_if_connected(&mut transaction, user_id, link)
-                    .await?
-            }
-            None => current.link.clone(),
+                    .await?,
+            ),
+            None => None,
         };
-        let attachment = attachment_with(
-            &current,
-            new_url.unwrap_or_else(|| current.url().clone()),
-            title.unwrap_or_else(|| current.title().map(str::to_string)),
-            link,
-        )?;
-        self.repository
-            .update_attachment(&mut transaction, &attachment)
-            .await?;
-
         if let Some(position) = position {
             let mut ordered_ids: Vec<AttachmentId> = self
                 .repository
-                .list_attachments(&mut transaction, user_id, attachment.attached_to)
+                .list_attachments(&mut transaction, user_id, attached_to)
                 .await?
                 .into_iter()
                 .map(|attachment| attachment.id)
@@ -158,18 +147,21 @@ impl TaskService {
                 .collect();
             ordered_ids.insert(position.min(ordered_ids.len()), id);
             self.repository
-                .reorder_attachments(
-                    &mut transaction,
-                    user_id,
-                    attachment.attached_to,
-                    &ordered_ids,
-                )
+                .reorder_attachments(&mut transaction, user_id, attached_to, &ordered_ids)
                 .await?;
         }
-
-        let attachment = self
-            .get_attachment_for_update(&mut transaction, user_id, id)
+        let current = self.get_attachment(&mut transaction, user_id, id).await?;
+        let attachment = attachment_with(
+            &current,
+            url.unwrap_or_else(|| current.url().clone()),
+            title.unwrap_or_else(|| current.title().map(str::to_string)),
+            new_link.unwrap_or_else(|| current.link.clone()),
+        )?;
+        self.repository
+            .update_attachment(&mut transaction, &attachment)
             .await?;
+
+        let attachment = self.get_attachment(&mut transaction, user_id, id).await?;
         transaction
             .commit()
             .await
@@ -177,7 +169,8 @@ impl TaskService {
         Ok(attachment)
     }
 
-    async fn get_attachment_for_update(
+    /// The attachment `id` of the user, locked until the transaction ends
+    async fn get_attachment(
         &self,
         executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
