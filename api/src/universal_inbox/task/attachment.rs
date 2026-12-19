@@ -113,14 +113,13 @@ impl TaskService {
         position: Option<usize>,
     ) -> Result<Attachment, UniversalInboxError> {
         let mut transaction = self.repository.begin().await?;
-        let attached_to = self
-            .get_attachment(&mut transaction, user_id, id)
-            .await?
-            .attached_to;
+        let read = self.get_attachment(&mut transaction, user_id, id).await?;
+        let attached_to = read.attached_to;
         transaction
             .commit()
             .await
             .context("Failed to commit the read of the attachment")?;
+        let url = url.filter(|url| url != read.url());
         let new_link = match &url {
             Some(url) => Some(self.read_link(user_id, id, url).await),
             None => None,

@@ -264,7 +264,7 @@ impl TaskService {
         fields(
             { attr::USER_ID } = user_id.to_string(),
             { attr::CONTEXT_ID } = id.to_string(),
-            archived
+            archived = archived
         )
     )]
     pub async fn set_context_archived(
