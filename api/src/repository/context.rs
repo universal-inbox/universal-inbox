@@ -131,6 +131,14 @@ pub trait ContextRepository {
         id: ContextId,
         change: ContextStatusChange,
     ) -> Result<Context, UniversalInboxError>;
+    /// Unbind the tombstoned context `id` into a plain local context under `parent_id`, through
+    /// [`ContextStatusChange::Restore`]
+    async fn keep_context_as_local(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        id: ContextId,
+        parent_id: Option<ContextId>,
+    ) -> Result<Context, UniversalInboxError>;
     async fn create_attachment(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -150,6 +158,19 @@ pub trait ContextRepository {
         user_id: UserId,
         attached_to: (AttachableKind, Uuid),
     ) -> Result<Vec<Attachment>, UniversalInboxError>;
+    /// The attachment of the user, locked until the transaction ends
+    async fn get_attachment_for_update(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        id: AttachmentId,
+        user_id: UserId,
+    ) -> Result<Option<Attachment>, UniversalInboxError>;
+    /// Write the url, title and link of the attachment
+    async fn update_attachment(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        attachment: &Attachment,
+    ) -> Result<(), UniversalInboxError>;
     /// Every attachment of the user, whatever it is attached to
     async fn list_user_attachments(
         &self,
@@ -835,6 +856,60 @@ impl ContextRepository for Repository {
             .ok_or_else(|| UniversalInboxError::ItemNotFound(format!("Context {id} not found")))
     }
 
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::CONTEXT_ID } = id.to_string())
+    )]
+    async fn keep_context_as_local(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        id: ContextId,
+        parent_id: Option<ContextId>,
+    ) -> Result<Context, UniversalInboxError> {
+        let status = ContextStatus::Tombstoned
+            .apply(ContextStatusChange::Restore)
+            .map_err(|err| anyhow!("Cannot restore a tombstoned context: {err}"))?;
+        sqlx::query_as!(
+            ContextRow,
+            r#"
+                UPDATE context
+                SET
+                  binding_provider = NULL,
+                  binding_source_id = NULL,
+                  binding_mirrored = NULL,
+                  status = $1::context_status,
+                  parent_id = $2,
+                  updated_at = $3
+                WHERE id = $4
+                  AND status = 'Tombstoned'
+                RETURNING
+                  id,
+                  user_id,
+                  parent_id,
+                  name,
+                  binding_provider::TEXT as "binding_provider?",
+                  binding_source_id,
+                  binding_mirrored,
+                  status::TEXT as "status!",
+                  is_inbox,
+                  note_id,
+                  created_at,
+                  updated_at
+            "#,
+            status.to_string() as _,
+            parent_id.map(|id| id.0),
+            Utc::now().naive_utc(),
+            id.0
+        )
+        .fetch_optional(&mut **executor)
+        .await
+        .context("Failed to keep a context as local in storage")?
+        .map(Context::try_from)
+        .transpose()?
+        .ok_or_else(|| UniversalInboxError::Conflict(format!("Context {id} is not tombstoned")))
+    }
+
     #[tracing::instrument(level = "debug", skip_all)]
     async fn create_attachment(
         &self,
@@ -941,6 +1016,85 @@ impl ContextRepository for Repository {
         .context("Failed to fetch attachments from storage")?;
 
         rows.into_iter().map(Attachment::try_from).collect()
+    }
+
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::ATTACHMENT_ID } = id.to_string())
+    )]
+    async fn get_attachment_for_update(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        id: AttachmentId,
+        user_id: UserId,
+    ) -> Result<Option<Attachment>, UniversalInboxError> {
+        sqlx::query_as!(
+            AttachmentRow,
+            r#"
+                SELECT
+                  id,
+                  user_id,
+                  context_id,
+                  task_id,
+                  kind::TEXT as "kind!",
+                  url,
+                  title,
+                  provider::TEXT as "provider?",
+                  enrichment,
+                  position,
+                  created_at,
+                  updated_at
+                FROM attachment
+                WHERE id = $1 AND user_id = $2
+                FOR UPDATE
+            "#,
+            id.0,
+            user_id.0
+        )
+        .fetch_optional(&mut **executor)
+        .await
+        .context("Failed to fetch the attachment from storage")?
+        .map(Attachment::try_from)
+        .transpose()
+    }
+
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::ATTACHMENT_ID } = attachment.id.to_string())
+    )]
+    async fn update_attachment(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        attachment: &Attachment,
+    ) -> Result<(), UniversalInboxError> {
+        sqlx::query!(
+            r#"
+                UPDATE attachment
+                SET
+                  url = $3,
+                  title = $4,
+                  kind = $5::attachment_kind,
+                  provider = $6::integration_provider_kind,
+                  enrichment = $7,
+                  updated_at = $8
+                WHERE id = $1 AND user_id = $2
+            "#,
+            attachment.id.0,
+            attachment.user_id.0,
+            attachment.url().as_str(),
+            attachment.title(),
+            attachment.kind().to_string() as _,
+            attachment.provider().map(|provider| provider.to_string()) as Option<String>,
+            enrichment_to_json(attachment.enrichment())?,
+            Utc::now().naive_utc(),
+        )
+        .execute(&mut **executor)
+        .await
+        .context("Failed to update the attachment in storage")?;
+
+        Ok(())
     }
 
     #[tracing::instrument(level = "debug", skip_all)]
