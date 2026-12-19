@@ -11,15 +11,14 @@ use tokio::sync::RwLock;
 
 use universal_inbox::{
     context::{
-        ContextId, ContextSearchPurpose, ContextSearchResult, ContextStatus, ContextStatusChange,
-        NOTE_BODY_MAX_BYTES,
+        ContextId, ContextSearchPurpose, ContextSearchResult, ContextStatus, NOTE_BODY_MAX_BYTES,
     },
     integration_connection::provider::IntegrationProviderKind,
 };
 
 use crate::{
     middlewares::jwt_auth::Authenticated,
-    routes::{attachment, authenticated_user_id},
+    routes::attachment,
     universal_inbox::{UniversalInboxError, task::service::TaskService},
     utils::jwt::Claims,
 };
@@ -89,7 +88,7 @@ pub async fn search_contexts(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    let user_id = authenticated_user_id(&authenticated)?;
+    let user_id = authenticated.user_id()?;
     let request = search_contexts_request.into_inner();
 
     let service = task_service.read().await;
@@ -122,7 +121,7 @@ pub async fn list_contexts(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    let user_id = authenticated_user_id(&authenticated)?;
+    let user_id = authenticated.user_id()?;
 
     let service = task_service.read().await;
     let mut transaction = service
@@ -142,7 +141,7 @@ pub async fn get_context(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    let user_id = authenticated_user_id(&authenticated)?;
+    let user_id = authenticated.user_id()?;
     let context_id = path.into_inner();
 
     let service = task_service.read().await;
@@ -181,7 +180,7 @@ pub async fn create_context(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    let user_id = authenticated_user_id(&authenticated)?;
+    let user_id = authenticated.user_id()?;
     let request = request.into_inner();
 
     let service = task_service.read().await;
@@ -209,7 +208,7 @@ pub async fn patch_context(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    let user_id = authenticated_user_id(&authenticated)?;
+    let user_id = authenticated.user_id()?;
     let context_id = path.into_inner();
     let patch = patch.into_inner();
 
@@ -235,20 +234,20 @@ pub async fn patch_context(
         .body(serde_json::to_string(&context).context("Cannot serialize context")?))
 }
 
-async fn change_context_archive(
+async fn set_context_archived(
     context_id: ContextId,
-    change: ContextStatusChange,
+    archived: bool,
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    let user_id = authenticated_user_id(&authenticated)?;
+    let user_id = authenticated.user_id()?;
 
     let service = task_service.read().await;
     let mut transaction = service.begin().await.context(format!(
         "Failed to create new transaction while changing the archive of context {context_id}"
     ))?;
     let context = service
-        .change_context_archive(&mut transaction, user_id, context_id, change)
+        .set_context_archived(&mut transaction, user_id, context_id, archived)
         .await?;
     transaction.commit().await.context(format!(
         "Failed to commit while changing the archive of context {context_id}"
@@ -265,13 +264,7 @@ pub async fn archive_context(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    change_context_archive(
-        path.into_inner(),
-        ContextStatusChange::Archive,
-        task_service,
-        authenticated,
-    )
-    .await
+    set_context_archived(path.into_inner(), true, task_service, authenticated).await
 }
 
 /// Unarchive a context Universal Inbox owns
@@ -280,13 +273,7 @@ pub async fn unarchive_context(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    change_context_archive(
-        path.into_inner(),
-        ContextStatusChange::Unarchive,
-        task_service,
-        authenticated,
-    )
-    .await
+    set_context_archived(path.into_inner(), false, task_service, authenticated).await
 }
 
 /// "Keep as local": unbind a tombstoned context into a plain local one
@@ -295,7 +282,7 @@ pub async fn keep_context_as_local(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    let user_id = authenticated_user_id(&authenticated)?;
+    let user_id = authenticated.user_id()?;
     let context_id = path.into_inner();
 
     let service = task_service.read().await;
@@ -320,7 +307,7 @@ pub async fn get_note(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    let user_id = authenticated_user_id(&authenticated)?;
+    let user_id = authenticated.user_id()?;
     let context_id = path.into_inner();
 
     let service = task_service.read().await;
@@ -348,7 +335,7 @@ pub async fn put_note(
     task_service: web::Data<Arc<RwLock<TaskService>>>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    let user_id = authenticated_user_id(&authenticated)?;
+    let user_id = authenticated.user_id()?;
     let context_id = path.into_inner();
 
     let service = task_service.read().await;
