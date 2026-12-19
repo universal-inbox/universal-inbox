@@ -4,6 +4,7 @@
 # - dioxus-cli: same version as the `dioxus` crate
 # - sqlx-cli: same version as the `sqlx` crate and the Dockerfile `tools` stage
 # - mdbook: mdbook-linkcheck does not support mdbook 0.5+
+# - cargo-dylint, dylint-link: not in nixpkgs; same version as `dylint_linting` in the lint crate
 { pkgs, lib }:
 let
   fromCrate =
@@ -63,5 +64,25 @@ in
     version = "0.9.4";
     hash = "sha256-arxQ/1n0f+sGfWW9PRpULJWmc9ZGNMnOwmAA6ScUIW0=";
     cargoHash = "sha256-tzgHhnoIKtL4eF/M1pLnSHevFGeORF2PQ7n+WsPvkaY=";
+  };
+  # dylint's build script asserts a sibling ../driver directory unless the crate sits under CARGO_HOME
+  cargo-dylint =
+    (fromCrate {
+      pname = "cargo-dylint";
+      version = "6.7.0";
+      hash = "sha256-tjUfFRElCAspruSC4xMhx9NPJlOhSN/jmZPepfOG8UE=";
+      cargoHash = "sha256-bg/2Lhcy3MWi2o+YkHGWxe1TylT8y1N7eldfFZNgNOU=";
+    }).overrideAttrs
+      (old: {
+        buildInputs = old.buildInputs ++ [ pkgs.libgit2 ];
+        preBuild = ''
+          export CARGO_HOME="$NIX_BUILD_TOP"
+        '';
+      });
+  dylint-link = fromCrate {
+    pname = "dylint-link";
+    version = "6.7.0";
+    hash = "sha256-VBhk6eKEWbjqBMrnAoWI8BcVjn1rLFTHEB5j+lMeASE=";
+    cargoHash = "sha256-U5bX6WdWLr/VWwI1IYlNvYdRyrcqRV/TpppfkedG2Z4=";
   };
 }

@@ -6,6 +6,11 @@
 }:
 let
   tools = import ./dev/nix/tools.nix { inherit pkgs lib; };
+  # pkgs.rustup also ships cargo/rustc proxies that would shadow the pinned toolchain
+  rustup = pkgs.runCommand "rustup-${pkgs.rustup.version}" { } ''
+    mkdir -p $out/bin
+    ln -s ${pkgs.rustup}/bin/rustup $out/bin/rustup
+  '';
 in
 {
   languages.rust = {
@@ -35,6 +40,7 @@ in
     with pkgs;
     [
       just
+      ast-grep
       watchexec
       taplo
       fzf
@@ -60,6 +66,7 @@ in
       pkg-config
       openssl
     ]
+    ++ [ rustup ]
     ++ (with tools; [
       wasm-bindgen-cli
       dioxus-cli
@@ -70,6 +77,8 @@ in
       mdbook-linkcheck
       mdbook-image-size
       mdbook-classy
+      cargo-dylint
+      dylint-link
     ])
     # .cargo/config.toml links macOS binaries with lld
     ++ lib.optionals stdenv.isDarwin [ lld ]
@@ -82,6 +91,7 @@ in
     SQLX_OFFLINE = "true";
     RUST_MIN_STACK = "104857600";
     RUST_BACKTRACE = "full";
+    RUSTUP_HOME = "${config.devenv.state}/rustup";
     API_PORT = toString config.processes.ui-api.ports.http.value;
     UNIVERSAL_INBOX__APPLICATION__LISTEN_PORT = toString config.processes.ui-api.ports.http.value;
     UNIVERSAL_INBOX__APPLICATION__WORKER_LISTEN_PORT = toString config.processes.ui-workers.ports.http.value;
