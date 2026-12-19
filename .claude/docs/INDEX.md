@@ -1,7 +1,8 @@
 # Documentation Index
 
 Every live agent doc, with its size (~tokens, measured as characters / 4). Load only what the task
-needs. `just check-docs` keeps the links and paths in these docs valid.
+needs. `just check-docs` checks the links in every doc below, and the backticked paths and `just`
+recipes in the top-level `.claude/*.md` docs.
 
 ## Session start (read every session)
 

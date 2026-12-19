@@ -43,7 +43,7 @@ pub async fn create_checkout_session(&self, ...) -> Result<Url, UniversalInboxEr
 
 `record_span_error()` sets `error.type` from `UniversalInboxError::error_type()` (or `_OTHER`)
 and emits one event with `error` and `error.chain`: `warn` for a client error (4xx, span status
-stays Unset), `error` otherwise (span status Error, reported to Sentry).
+stays Unset), `error` otherwise (span status Error, and a Sentry event when Sentry is enabled).
 
 ## Client spans
 

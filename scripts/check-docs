@@ -36,23 +36,26 @@ check_links() {
 }
 
 recipe_exists() {
-    local first=$1 second=$2
+    local module=$1 first=$2 second=$3
     [[ -n "$recipes" ]] || recipes=$(just --summary | tr ' ' '\n')
-    grep -qxF -e "$first" -e "$first::$second" <<< "$recipes" || grep -qx ".*::$first" <<< "$recipes"
+    if [[ -n "$module" ]]; then
+        grep -qxF "$module::$first" <<< "$recipes"
+    else
+        grep -qxF -e "$first" -e "$first::$second" <<< "$recipes"
+    fi
 }
 
 check_refs() {
     local file=$1 line token path
     while IFS=: read -r line token; do
-        if [[ "$token" =~ (^|[[:space:]])just[[:space:]]+([a-z][a-z0-9_-]*)([[:space:]]+([a-z][a-z0-9_-]*))? ]]; then
-            recipe_exists "${BASH_REMATCH[2]}" "${BASH_REMATCH[4]}" ||
+        if [[ "$token" =~ (^|[[:space:]])(cd[[:space:]]+([a-z0-9_-]+)[[:space:]]*\&\&[[:space:]]*)?just[[:space:]]+([a-z][a-z0-9_-]*)([[:space:]]+([a-z][a-z0-9_-]*))? ]]; then
+            recipe_exists "${BASH_REMATCH[3]}" "${BASH_REMATCH[4]}" "${BASH_REMATCH[6]}" ||
                 fail "$file:$line" "DOC-02 unknown just recipe: $token"
         fi
         [[ "$token" == */* && "$token" != *[[:space:]\<\>\*\{\}\$]* && "$token" != *...* ]] || continue
         [[ "$token" == /* || "$token" == \~* || "$token" =~ ^[a-z]+:// ]] && continue
         path=${token%%:*}
-        [[ "$path" == */ || "$path" =~ \.[a-zA-Z0-9]+$ ]] || continue
-        [[ -e "$path" ]] || fail "$file:$line" "DOC-02 missing path: $token"
+        [[ -e "$path" ]] || git check-ignore -q "$path" || fail "$file:$line" "DOC-02 missing path: $token"
     done < <(rg --no-heading --line-number --only-matching --replace '$1' '`([^`]+)`' "$file" || true)
 }
 
@@ -85,7 +88,10 @@ if [[ $# -eq 0 ]]; then
 else
     for arg in "$@"; do
         [[ "$arg" == /* ]] || arg="$caller_dir/$arg"
-        [[ -f "$arg" ]] || continue
+        [[ -f "$arg" ]] || {
+            fail "$arg" "no such file"
+            continue
+        }
         arg="$(cd "$(dirname "$arg")" && pwd -P)/$(basename "$arg")"
         check_file "${arg#"$root"/}"
     done
