@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use chrono::SubsecRound;
 use cucumber::{then, when};
 use pretty_assertions::assert_eq;
 use serde::de::DeserializeOwned;
@@ -26,6 +27,18 @@ fn result<T: DeserializeOwned>(world: &ApiWorld) -> T {
     assert_eq!(result["isError"], false, "{}", body(world));
     serde_json::from_value(result["structuredContent"].clone())
         .unwrap_or_else(|err| panic!("Unexpected MCP answer ({err}): {}", body(world)))
+}
+
+async fn assert_stored(world: &mut ApiWorld, context: Context) {
+    let stored = context_named(world, &context.name).await;
+    assert_eq!(
+        stored,
+        Context {
+            created_at: context.created_at.trunc_subsecs(6),
+            updated_at: context.updated_at.trunc_subsecs(6),
+            ..context
+        }
+    );
 }
 
 fn tree(world: &ApiWorld) -> Vec<ContextNode> {
@@ -168,11 +181,12 @@ async fn i_create_a_context_under(world: &mut ApiWorld, name: String, parent: St
 }
 
 #[then(expr = "the MCP answer is the context {string}, under no context and bound to no project")]
-fn the_answer_is_a_root_context(world: &mut ApiWorld, name: String) {
+async fn the_answer_is_a_root_context(world: &mut ApiWorld, name: String) {
     let context: Context = result(world);
     assert_eq!(context.name, name);
     assert_eq!(context.parent_id, None);
     assert_eq!(context.binding, None);
+    assert_stored(world, context).await;
 }
 
 #[then(expr = "the MCP answer is the context {string}, under {string} and bound to no project")]
@@ -182,6 +196,7 @@ async fn the_answer_is_a_local_context(world: &mut ApiWorld, name: String, paren
     assert_eq!(context.name, name);
     assert_eq!(context.parent_id, Some(parent_id));
     assert_eq!(context.binding, None);
+    assert_stored(world, context).await;
 }
 
 #[then(
@@ -197,10 +212,14 @@ async fn the_answer_is_a_mirrored_context(
     let parent_id = context_named(world, &parent).await.id;
     assert_eq!(context.name, name);
     assert_eq!(context.parent_id, Some(parent_id));
-    let binding = context.binding.expect("The context is bound to no project");
+    let binding = context
+        .binding
+        .clone()
+        .expect("The context is bound to no project");
     assert_eq!(binding.provider, IntegrationProviderKind::Todoist);
     assert_eq!(binding.source_id, ProjectId(source_id));
     assert!(binding.mirrored);
+    assert_stored(world, context).await;
 }
 
 #[then(expr = "the MCP tool failed with the message {string}")]
@@ -296,10 +315,11 @@ async fn i_archive_my_context(world: &mut ApiWorld, name: String) {
 }
 
 #[then(expr = "the MCP answer is the context {string}, {word}")]
-fn the_answer_is_the_context_with_status(world: &mut ApiWorld, name: String, status: String) {
+async fn the_answer_is_the_context_with_status(world: &mut ApiWorld, name: String, status: String) {
     let context: Context = result(world);
     assert_eq!(context.name, name);
     assert_eq!(context.status.to_string(), status);
+    assert_stored(world, context).await;
 }
 
 #[when(expr = "I activate through MCP my context {string}")]
