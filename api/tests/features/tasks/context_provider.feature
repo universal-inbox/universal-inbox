@@ -83,6 +83,38 @@ Feature: One context provider when Todoist and TickTick are both connected
       When I sync my TickTick tasks, whatever the time since the last sync
       Then the task of the TickTick item "t_errand" is in the context "Work"
 
+    Scenario: A task of the other task manager cannot go to an archived context, nor to another user's
+      Given another user is signed in
+      And I sync my TickTick tasks, whatever the time since the last sync
+      When I sync the tasks of my Todoist connection, which reports no item
+      And the context "Work" becomes archived
+      And I move the task of the TickTick item "t_errand" to my context "Work"
+      Then the app answers 400
+      When I move the task of the TickTick item "t_errand" to a context of that other user
+      Then the app answers 400
+      And the task of the TickTick item "t_errand" is in the context "Inbox"
+
+    Scenario: A Todoist task goes to a context here, while its connection fails, when TickTick is the context provider
+      Given I set my context provider to TickTick
+      And I sync my TickTick tasks, whatever the time since the last sync
+      When I sync the tasks of my Todoist connection, which reports the item "1123" in the project "T0"
+      And my Todoist connection is failing
+      And I move the task of the Todoist item "1123" to my context "Errands"
+      Then the app answers 200
+      And the task of the Todoist item "1123" is in the context "Errands"
+
+    Scenario: A Linear or Slack task for a TickTick list starts in the TickTick inbox, as TickTick only mirrors its inbox
+      Given I sync my TickTick tasks, whatever the time since the last sync
+      When I sync the tasks of my Todoist connection, which reports no item
+      Then a Linear or Slack task for the TickTick list "l1" starts in the context "Inbox"
+
+    Scenario: A new top-level context is local while the context provider's connection is paused
+      Given I set my context provider to TickTick
+      And my TickTick connection is paused
+      When I create the context "Home"
+      Then the app answers 201
+      And the context I created is named "Home", at the root, and local
+
     Scenario: A new top-level context is created in the context provider, whatever the default task manager
       Given I set my context provider to TickTick
       And I set my default task manager to Todoist

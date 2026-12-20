@@ -1827,7 +1827,7 @@ impl TaskService {
             UpdateStatus {
                 updated: true,
                 result: Some(ref task),
-            } => {
+            } if *upstream_patch != TaskPatch::default() => {
                 self.apply_task_third_party_item_side_effect(
                     executor,
                     upstream_patch,

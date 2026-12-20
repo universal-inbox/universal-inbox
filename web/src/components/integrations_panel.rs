@@ -320,6 +320,48 @@ fn IntegrationHealthStrip(
 }
 
 #[component]
+fn ContextProviderSelect(context_provider: Option<IntegrationProviderKind>) -> Element {
+    let user_preferences_service = use_coroutine_handle::<UserPreferencesCommand>();
+    let mut selected = use_signal(|| context_provider);
+    use_effect(use_reactive!(
+        |context_provider| selected.set(context_provider)
+    ));
+
+    rsx! {
+        UISelect::<IntegrationProviderKind> {
+            value: selected,
+            options: vec![
+                UISelectOption::new(IntegrationProviderKind::Todoist, "Todoist"),
+                UISelectOption::new(IntegrationProviderKind::TickTick, "TickTick"),
+            ],
+            on_change: move |provider_kind: Option<IntegrationProviderKind>| {
+                user_preferences_service.send(
+                    UserPreferencesCommand::Patch(UserPreferencesPatch {
+                        context_provider_kind: Some(provider_kind),
+                        ..Default::default()
+                    })
+                );
+            },
+            placeholder: "Choose…".to_string(),
+            name: "context-provider".to_string(),
+            render_value: use_callback(move |opt: UISelectOption<IntegrationProviderKind>| {
+                rsx! { TaskMgrValue {
+                    logo: rsx! { ProviderIcon { kind: Some(opt.value) } },
+                    label: opt.label,
+                } }
+            }),
+            render_option: use_callback(move |opt: UISelectOption<IntegrationProviderKind>| {
+                rsx! { TaskMgrOption {
+                    logo: rsx! { ProviderIcon { kind: Some(opt.value) } },
+                    label: opt.label,
+                } }
+            }),
+            width: "260px".to_string(),
+        }
+    }
+}
+
+#[component]
 pub fn IntegrationsPanel(
     ui_model: Signal<UniversalInboxUIModel>,
     integration_providers: HashMap<IntegrationProviderKind, IntegrationProviderStaticConfig>,
@@ -353,8 +395,7 @@ pub fn IntegrationsPanel(
     let show_context_provider = show_default_task_manager
         || matches!(
             &*TASK_SERVICE_INTEGRATION_CONNECTIONS.read(),
-            LoadState::Loaded(connections) if !connections.is_empty()
-                && context_provider.is_some_and(|kind| {
+            LoadState::Loaded(connections) if context_provider.is_some_and(|kind| {
                     connections.iter().all(|connection| connection.provider.kind() != kind)
                 })
         );
@@ -498,37 +539,8 @@ pub fn IntegrationsPanel(
 
                         CardRight {
                             class: "max-md:basis-full max-md:mt-1".to_string(),
-                                UISelect::<IntegrationProviderKind> {
-                                    value: use_signal(|| context_provider),
-                                    options: vec![
-                                        UISelectOption::new(IntegrationProviderKind::Todoist, "Todoist"),
-                                        UISelectOption::new(IntegrationProviderKind::TickTick, "TickTick"),
-                                    ],
-                                    on_change: move |provider_kind: Option<IntegrationProviderKind>| {
-                                        user_preferences_service.send(
-                                            UserPreferencesCommand::Patch(UserPreferencesPatch {
-                                                context_provider_kind: Some(provider_kind),
-                                                ..Default::default()
-                                            })
-                                        );
-                                    },
-                                    placeholder: "Choose…".to_string(),
-                                    name: "context-provider".to_string(),
-                                    render_value: use_callback(move |opt: UISelectOption<IntegrationProviderKind>| {
-                                        rsx! { TaskMgrValue {
-                                            logo: rsx! { ProviderIcon { kind: Some(opt.value) } },
-                                            label: opt.label,
-                                        } }
-                                    }),
-                                    render_option: use_callback(move |opt: UISelectOption<IntegrationProviderKind>| {
-                                        rsx! { TaskMgrOption {
-                                            logo: rsx! { ProviderIcon { kind: Some(opt.value) } },
-                                            label: opt.label,
-                                        } }
-                                    }),
-                                    width: "260px".to_string(),
-                                }
-                            }
+                            ContextProviderSelect { context_provider }
+                        }
                     }
                 }
             }

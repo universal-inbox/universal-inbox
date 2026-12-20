@@ -219,7 +219,8 @@ impl TaskService {
 
     /// The context provider of the user (see [`universal_inbox::context::context_provider`]),
     /// stored once both task managers are connected, and the contexts mirrored from the other
-    /// task manager unbound, its inbox aside.
+    /// task manager unbound, its inbox aside. The context tree stays locked until the transaction
+    /// ends: a sync mirrors the tree of the provider it read, while a change of provider waits.
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -230,6 +231,7 @@ impl TaskService {
         executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
     ) -> Result<Option<IntegrationProviderKind>, UniversalInboxError> {
+        self.repository.lock_context_tree(executor, user_id).await?;
         let inputs = self
             .repository
             .get_context_provider_inputs(executor, user_id)
@@ -286,6 +288,9 @@ impl TaskService {
                 source: None,
                 user_error: format!("{kind} cannot be the context provider"),
             });
+        }
+        if patch.context_provider_kind.is_some() {
+            self.repository.lock_context_tree(executor, user_id).await?;
         }
         let preferences = self
             .repository

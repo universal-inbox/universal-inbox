@@ -531,6 +531,13 @@ impl ContextRepository for Repository {
                       AND status <> 'Created'
                   ) as "connected!",
                   ARRAY(
+                    SELECT DISTINCT provider_kind::TEXT
+                    FROM integration_connection
+                    WHERE user_id = $1
+                      AND provider_kind IN ('Todoist', 'TickTick')
+                      AND status = 'Paused'
+                  ) as "paused!",
+                  ARRAY(
                     SELECT DISTINCT binding_provider::TEXT
                     FROM context
                     WHERE user_id = $1
@@ -556,6 +563,7 @@ impl ContextRepository for Repository {
                 .first()
                 .copied(),
             connected: providers(row.connected),
+            paused: providers(row.paused),
             mirrored: providers(row.mirrored),
         })
     }
