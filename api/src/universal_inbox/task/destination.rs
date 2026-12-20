@@ -150,8 +150,10 @@ fn stale_default(name: Option<&str>) -> UniversalInboxError {
 /// The project a task synced from Linear or Slack starts in, from its integration's default
 /// project: its context, or the inbox context of the task manager without a default.
 ///
-/// A default that does not resolve to a context is an error, never the inbox. Resolved once per
-/// sync and passed in the task creation config.
+/// A default that does not resolve to a context is an error, never the inbox, but for a TickTick
+/// list of a task manager that is not the context provider: its lists are not mirrored, so the
+/// task starts in its inbox context, and goes to the list upstream. Resolved once per sync and
+/// passed in the task creation config.
 pub async fn seed_task_project(
     repository: &Repository,
     executor: &mut Transaction<'_, Postgres>,
@@ -164,15 +166,29 @@ pub async fn seed_task_project(
         Some(DefaultProject::Unresolved { name }) => {
             return Err(stale_default(name.as_deref()));
         }
-        Some(DefaultProject::TickTick(project)) => repository
-            .get_mirrored_context_id(
-                executor,
-                user_id,
-                task_manager,
-                &TickTickList::of_project_id(&project.source_id.0).source_id(),
-            )
-            .await?
-            .ok_or_else(|| stale_default(Some(&project.name)))?,
+        Some(DefaultProject::TickTick(project)) => {
+            let mirrored = repository
+                .get_mirrored_context_id(
+                    executor,
+                    user_id,
+                    task_manager,
+                    &TickTickList::of_project_id(&project.source_id.0).source_id(),
+                )
+                .await?;
+            match mirrored {
+                Some(context_id) => context_id,
+                None => {
+                    let is_context_provider = context_provider(repository, executor, user_id)
+                        .await?
+                        .map(IntegrationProviderKind::from)
+                        == Some(task_manager);
+                    if is_context_provider {
+                        return Err(stale_default(Some(&project.name)));
+                    }
+                    inbox_context_id(repository, executor, user_id, task_manager).await?
+                }
+            }
+        }
         Some(DefaultProject::Context(context_id)) => repository
             .get_context(executor, *context_id)
             .await?

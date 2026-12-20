@@ -10,6 +10,8 @@ pub struct ContextProviderInputs {
     pub setting: Option<UpstreamProvider>,
     /// The task managers the user connected, a failing or paused connection included
     pub connected: Vec<UpstreamProvider>,
+    /// The connected task managers whose connection is paused: its credential is gone
+    pub paused: Vec<UpstreamProvider>,
     /// The task managers whose project tree is mirrored, their inbox aside
     pub mirrored: Vec<UpstreamProvider>,
 }
@@ -19,10 +21,12 @@ impl ContextProviderInputs {
         context_provider(self.setting, &self.connected, &self.mirrored)
     }
 
-    /// The context provider when it is connected: the one a new context at the root is created in
+    /// The context provider when it is connected and not paused: the one a new context at the root
+    /// is created in
     pub fn connected_context_provider(&self) -> Option<UpstreamProvider> {
-        self.context_provider()
-            .filter(|context_provider| self.connected.contains(context_provider))
+        self.context_provider().filter(|context_provider| {
+            self.connected.contains(context_provider) && !self.paused.contains(context_provider)
+        })
     }
 
     /// Both task managers are connected and none was chosen: the context provider is to be
@@ -85,17 +89,20 @@ mod tests {
     }
 
     #[rstest]
-    #[case::connected(Some(TickTick), &[Todoist, TickTick], Some(TickTick))]
-    #[case::disconnected(Some(TickTick), &[Todoist], None)]
-    #[case::nothing_chosen(None, &[Todoist], Some(Todoist))]
+    #[case::connected(Some(TickTick), &[Todoist, TickTick], &[], Some(TickTick))]
+    #[case::disconnected(Some(TickTick), &[Todoist], &[], None)]
+    #[case::paused(Some(TickTick), &[Todoist, TickTick], &[TickTick], None)]
+    #[case::nothing_chosen(None, &[Todoist], &[], Some(Todoist))]
     fn test_the_connected_context_provider(
         #[case] setting: Option<UpstreamProvider>,
         #[case] connected: &[UpstreamProvider],
+        #[case] paused: &[UpstreamProvider],
         #[case] expected: Option<UpstreamProvider>,
     ) {
         let inputs = ContextProviderInputs {
             setting,
             connected: connected.to_vec(),
+            paused: paused.to_vec(),
             mirrored: vec![],
         };
         assert_eq!(inputs.connected_context_provider(), expected);

@@ -1,3 +1,4 @@
+use chrono::Utc;
 use cucumber::{given, then, when};
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -7,21 +8,56 @@ use wiremock::{
 };
 
 use universal_inbox::{
-    integration_connection::{IntegrationConnectionStatus, provider::IntegrationProviderKind},
-    task::{TaskDestination, integrations::ticktick::TickTickProject, service::TaskPatch},
+    context::ContextId,
+    integration_connection::{
+        IntegrationConnectionPausedReason, IntegrationConnectionStatus,
+        provider::IntegrationProviderKind,
+    },
+    task::{
+        DefaultProject, ProjectId, ProjectSummary, TaskDestination, TaskId,
+        integrations::ticktick::TickTickProject, service::TaskPatch,
+    },
     user::UserPreferences,
 };
 
 use universal_inbox_api::{
     integrations::todoist::TodoistCommandStatus,
     repository::integration_connection::IntegrationConnectionRepository,
+    universal_inbox::task::destination,
 };
 
 use crate::{
-    helpers::rest::patch_resource_response,
-    steps::{context_ownership::status_response, todoist_project_contexts::context_named},
+    helpers::{
+        context::create_context, rest::patch_resource_response,
+        task::todoist::sync_todoist_items_response,
+    },
+    steps::{
+        context_ownership::status_response,
+        task_contexts::task_of_the_item,
+        todoist_project_contexts::{ProjectsAnswer, SyncRun, context_named, sync_with_items},
+    },
     world::{ApiWorld, Response},
 };
+
+#[when(
+    expr = "I sync the tasks of my Todoist connection, which reports the item {string} in the project {string}"
+)]
+async fn i_sync_one_todoist_item(world: &mut ApiWorld, item_id: String, project_id: String) {
+    let mut item = sync_todoist_items_response()
+        .items
+        .unwrap()
+        .into_iter()
+        .find(|item| item.id == item_id)
+        .expect("Todoist does not report that item");
+    item.project_id = project_id;
+    sync_with_items(
+        world,
+        vec![item],
+        ProjectsAnswer::Listed,
+        SyncRun::Requested,
+    )
+    .await;
+}
 
 async fn read_context_provider(world: &mut ApiWorld) -> Option<IntegrationProviderKind> {
     let client = world.client();
@@ -64,8 +100,16 @@ async fn i_have_no_context_provider(world: &mut ApiWorld) {
     assert_eq!(read_context_provider(world).await, None);
 }
 
-async fn set_ticktick_connection_status(world: &mut ApiWorld, status: IntegrationConnectionStatus) {
-    let connection = world.integrations.ticktick_connection.as_ref().unwrap();
+async fn set_connection_status(
+    world: &mut ApiWorld,
+    provider: IntegrationProviderKind,
+    status: IntegrationConnectionStatus,
+) {
+    let connection = match provider {
+        IntegrationProviderKind::Todoist => world.integrations.todoist_connection.as_ref(),
+        _ => world.integrations.ticktick_connection.as_ref(),
+    }
+    .unwrap();
     let (id, user_id) = (connection.id, connection.user_id);
     let app = world.app.get().await;
     let mut transaction = app.repository.begin().await.unwrap();
@@ -78,12 +122,49 @@ async fn set_ticktick_connection_status(world: &mut ApiWorld, status: Integratio
 
 #[when("my TickTick connection is disconnected")]
 async fn my_ticktick_connection_is_disconnected(world: &mut ApiWorld) {
-    set_ticktick_connection_status(world, IntegrationConnectionStatus::Created).await;
+    set_connection_status(
+        world,
+        IntegrationProviderKind::TickTick,
+        IntegrationConnectionStatus::Created,
+    )
+    .await;
 }
 
 #[when("my TickTick connection is connected again")]
 async fn my_ticktick_connection_is_connected_again(world: &mut ApiWorld) {
-    set_ticktick_connection_status(world, IntegrationConnectionStatus::Validated).await;
+    set_connection_status(
+        world,
+        IntegrationProviderKind::TickTick,
+        IntegrationConnectionStatus::Validated,
+    )
+    .await;
+}
+
+#[when("my Todoist connection is failing")]
+async fn my_todoist_connection_is_failing(world: &mut ApiWorld) {
+    set_connection_status(
+        world,
+        IntegrationProviderKind::Todoist,
+        IntegrationConnectionStatus::Failing,
+    )
+    .await;
+}
+
+#[given("my TickTick connection is paused")]
+async fn my_ticktick_connection_is_paused(world: &mut ApiWorld) {
+    let id = world.integrations.ticktick_connection.as_ref().unwrap().id;
+    let app = world.app.get().await;
+    let mut transaction = app.repository.begin().await.unwrap();
+    app.repository
+        .pause_integration_connection(
+            &mut transaction,
+            id,
+            Utc::now(),
+            IntegrationConnectionPausedReason::Inactivity,
+        )
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
 }
 
 #[given("TickTick is never asked to update a task")]
@@ -144,6 +225,18 @@ async fn todoist_creates_a_root_project(world: &mut ApiWorld, name: String, new_
         .await;
 }
 
+async fn move_task(world: &mut ApiWorld, task_id: TaskId, context_id: ContextId) {
+    let client = world.client();
+    let app = world.app.get().await;
+    let patch = TaskPatch {
+        destination: Some(TaskDestination::Context(context_id)),
+        ..Default::default()
+    };
+    let response =
+        patch_resource_response(&client, &app.api_address, "tasks", task_id.into(), &patch).await;
+    world.http.record(Response::read(response).await);
+}
+
 #[when(expr = "I move the task of the TickTick item {string} to my context {string}")]
 async fn i_move_the_ticktick_task_to_a_context(
     world: &mut ApiWorld,
@@ -152,15 +245,73 @@ async fn i_move_the_ticktick_task_to_a_context(
 ) {
     let task_id = world.ticktick_contexts.known[&source_id];
     let context = context_named(world, &name).await;
-    let client = world.client();
+    move_task(world, task_id, context.id).await;
+}
+
+#[when(expr = "I move the task of the TickTick item {string} to a context of that other user")]
+async fn i_move_the_ticktick_task_to_a_context_of_another_user(
+    world: &mut ApiWorld,
+    source_id: String,
+) {
+    let task_id = world.ticktick_contexts.known[&source_id];
+    let other_user_id = world.other_session.as_ref().unwrap().user.id;
     let app = world.app.get().await;
-    let patch = TaskPatch {
-        destination: Some(TaskDestination::Context(context.id)),
-        ..Default::default()
-    };
-    let response =
-        patch_resource_response(&client, &app.api_address, "tasks", task_id.into(), &patch).await;
-    world.http.record(Response::read(response).await);
+    let context = create_context(app, other_user_id, "Hers", None, None).await;
+    move_task(world, task_id, context.id).await;
+}
+
+#[when(expr = "I move the task of the Todoist item {string} to my context {string}")]
+async fn i_move_the_todoist_task_to_a_context(
+    world: &mut ApiWorld,
+    source_id: String,
+    name: String,
+) {
+    let task_id = task_of_the_item(world, &source_id).await.id;
+    let context = context_named(world, &name).await;
+    move_task(world, task_id, context.id).await;
+}
+
+#[then(expr = "the task of the Todoist item {string} is in the context {string}")]
+async fn the_todoist_task_is_in_the_context(world: &mut ApiWorld, source_id: String, name: String) {
+    let context = context_named(world, &name).await;
+    let task = task_of_the_item(world, &source_id).await;
+    assert_eq!(task.context_id, context.id);
+}
+
+#[then(
+    expr = "a Linear or Slack task for the TickTick list {string} starts in the context {string}"
+)]
+async fn a_task_for_a_ticktick_list_starts_in_the_context(
+    world: &mut ApiWorld,
+    list_id: String,
+    name: String,
+) {
+    let user_id = world.user().id;
+    let context = context_named(world, &name).await;
+    let app = world.app.get().await;
+    let mut transaction = app.repository.begin().await.unwrap();
+    let default_project = DefaultProject::TickTick(ProjectSummary {
+        source_id: ProjectId(list_id),
+        name: "Errands".to_string(),
+    });
+    let project = destination::seed_task_project(
+        &app.repository,
+        &mut transaction,
+        user_id,
+        Some(&default_project),
+        IntegrationProviderKind::TickTick,
+    )
+    .await
+    .unwrap();
+    assert_eq!(project.context_id, context.id);
+}
+
+#[then(expr = "the context I created is named {string}, at the root, and local")]
+fn the_created_context_is_a_local_root(world: &mut ApiWorld, name: String) {
+    let created = world.todoist_contexts.created.clone().unwrap();
+    assert_eq!(created.name, name);
+    assert_eq!(created.parent_id, None);
+    assert_eq!(created.binding, None);
 }
 
 #[then(
