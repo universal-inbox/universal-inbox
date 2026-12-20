@@ -291,7 +291,9 @@ impl TaskService {
         let change = if archived {
             ContextStatusChange::Archive
         } else {
-            self.assert_can_activate_context(executor, user_id).await?;
+            if context.status == ContextStatus::Archived {
+                self.assert_can_activate_context(executor, user_id).await?;
+            }
             ContextStatusChange::Unarchive
         };
         self.repository

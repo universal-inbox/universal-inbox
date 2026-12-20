@@ -94,3 +94,26 @@ fn copy_for(trigger: &UpgradeTrigger) -> (String, String) {
         _ => ("Upgrade required".to_string(), default_description),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use wasm_bindgen_test::*;
+
+    #[wasm_bindgen_test]
+    fn test_copy_for_the_context_limit() {
+        let trigger = UpgradeTrigger {
+            code: FREE_PLAN_CONTEXT_LIMIT_CODE.to_string(),
+            message: Some("Free plan allows at most 2 active contexts.".to_string()),
+        };
+
+        assert_eq!(
+            copy_for(&trigger),
+            (
+                "Free plan limit reached".to_string(),
+                "Free plan allows at most 2 active contexts.".to_string()
+            )
+        );
+    }
+}
