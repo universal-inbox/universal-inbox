@@ -1,6 +1,11 @@
 name: ci-pr
 
-on: pull_request
+on:
+  pull_request:
+    paths-ignore:
+      - doc/**
+      - "**/*.md"
+      - .claude/**
 
 permissions:
   contents: read
