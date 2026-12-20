@@ -93,7 +93,10 @@ impl TaskService {
         let upstream = match plan_context_creation(parent.as_ref(), parent_of_parent.as_ref())
             .map_err(ownership_error)?
         {
-            ContextCreation::Local => None,
+            ContextCreation::Local => {
+                self.assert_can_activate_context(executor, user_id).await?;
+                None
+            }
             ContextCreation::Upstream {
                 provider,
                 parent_source_id,
@@ -288,6 +291,7 @@ impl TaskService {
         let change = if archived {
             ContextStatusChange::Archive
         } else {
+            self.assert_can_activate_context(executor, user_id).await?;
             ContextStatusChange::Unarchive
         };
         self.repository
@@ -319,6 +323,7 @@ impl TaskService {
             None => None,
         };
         let parent_id = plan_keep_as_local(&context, parent.as_ref()).map_err(ownership_error)?;
+        self.assert_can_activate_context(executor, user_id).await?;
         self.repository
             .keep_context_as_local(executor, id, parent_id)
             .await
@@ -406,6 +411,21 @@ impl TaskService {
             .ok_or_else(|| {
                 UniversalInboxError::ItemNotFound(format!("Context {context_id} not found"))
             })
+    }
+
+    async fn assert_can_activate_context(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<(), UniversalInboxError> {
+        match &self.billing_service {
+            Some(billing_service) => {
+                billing_service
+                    .assert_can_activate_context(executor, user_id)
+                    .await
+            }
+            None => Ok(()),
+        }
     }
 
     /// Store `context` with an empty note in a savepoint, so that a failed insert leaves the

@@ -1183,6 +1183,10 @@ pub struct FreePlanSettings {
     /// Maximum number of validated integration connections a Free user can keep.
     #[serde(default = "free_plan_default_max_integration_connections")]
     pub max_integration_connections: u32,
+    /// Maximum number of active contexts Universal Inbox owns that a Free user can keep.
+    /// Contexts mirrored from a task manager don't count.
+    #[serde(default = "free_plan_default_max_active_contexts")]
+    pub max_active_contexts: u32,
     /// Minimum interval between notification syncs for a Free user, in minutes.
     /// The effective interval is `max(application.min_sync_notifications_interval_in_minutes, this)`.
     #[serde(default = "free_plan_default_sync_interval_in_minutes")]
@@ -1202,6 +1206,7 @@ impl Default for FreePlanSettings {
     fn default() -> Self {
         Self {
             max_integration_connections: free_plan_default_max_integration_connections(),
+            max_active_contexts: free_plan_default_max_active_contexts(),
             notification_sync_interval_in_minutes: free_plan_default_sync_interval_in_minutes(),
             task_sync_interval_in_minutes: free_plan_default_sync_interval_in_minutes(),
             rollout_grace_days: free_plan_default_rollout_grace_days(),
@@ -1210,6 +1215,10 @@ impl Default for FreePlanSettings {
 }
 
 fn free_plan_default_max_integration_connections() -> u32 {
+    2
+}
+
+fn free_plan_default_max_active_contexts() -> u32 {
     2
 }
 
@@ -1931,6 +1940,7 @@ mod tests {
         fn free_plan_defaults_match_spec() {
             let defaults = FreePlanSettings::default();
             assert_eq!(defaults.max_integration_connections, 2);
+            assert_eq!(defaults.max_active_contexts, 2);
             assert_eq!(defaults.notification_sync_interval_in_minutes, 1440);
             assert_eq!(defaults.task_sync_interval_in_minutes, 1440);
             assert_eq!(defaults.rollout_grace_days, 30);
@@ -1990,6 +2000,7 @@ mod tests {
 
                 [billing.free_plan]
                 max_integration_connections = 3
+                max_active_contexts = 5
                 notification_sync_interval_in_minutes = 720
                 task_sync_interval_in_minutes = 240
                 rollout_grace_days = 14
@@ -2002,6 +2013,7 @@ mod tests {
 
             let holder: Holder = cfg.try_deserialize().unwrap();
             assert_eq!(holder.billing.free_plan.max_integration_connections, 3);
+            assert_eq!(holder.billing.free_plan.max_active_contexts, 5);
             assert_eq!(
                 holder
                     .billing

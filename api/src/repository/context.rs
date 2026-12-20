@@ -167,6 +167,12 @@ pub trait ContextRepository {
         executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
     ) -> Result<HashMap<ContextId, ContextCounts>, UniversalInboxError>;
+    /// The number of active contexts of the user that Universal Inbox owns, mirrored ones aside
+    async fn count_active_owned_contexts(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<u32, UniversalInboxError>;
     /// The attachment of the user, locked until the transaction ends
     async fn get_attachment_for_update(
         &self,
@@ -1075,6 +1081,33 @@ impl ContextRepository for Repository {
                 ))
             })
             .collect()
+    }
+
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::USER_ID } = user_id.to_string())
+    )]
+    async fn count_active_owned_contexts(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<u32, UniversalInboxError> {
+        let count = sqlx::query_scalar!(
+            r#"
+                SELECT COUNT(*) as "count!"
+                FROM context
+                WHERE user_id = $1
+                  AND status = 'Active'
+                  AND binding_mirrored IS NOT TRUE
+            "#,
+            user_id.0
+        )
+        .fetch_one(&mut **executor)
+        .await
+        .context("Failed to count the active owned contexts from storage")?;
+
+        Ok(u32::try_from(count).context("Active owned context count out of range")?)
     }
 
     #[tracing::instrument(

@@ -93,7 +93,7 @@ pub struct TaskService {
     /// Optional plan-aware sync-interval source. `None` on instances without
     /// `[billing]` configured, in which case `min_sync_tasks_interval_in_minutes`
     /// is used directly (today's behaviour preserved for self-hosters).
-    billing_service: Option<Arc<crate::billing::service::BillingService>>,
+    pub(super) billing_service: Option<Arc<crate::billing::service::BillingService>>,
 }
 
 impl TaskService {

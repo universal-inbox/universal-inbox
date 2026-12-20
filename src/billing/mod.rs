@@ -12,6 +12,10 @@ use crate::user::UserId;
 /// the bare string, where a rename would break the modal silently.
 pub const FREE_PLAN_INTEGRATION_LIMIT_CODE: &str = "free_plan_integration_limit_reached";
 
+/// Stable error code on the 402 returned when a Free user tries to have more
+/// active contexts than the plan allows.
+pub const FREE_PLAN_CONTEXT_LIMIT_CODE: &str = "free_plan_context_limit_reached";
+
 /// A Stripe Customer id (`cus_…`). Newtype so it can't be mixed up with a
 /// price/subscription id at a call site. `serde(transparent)` keeps the wire
 /// form a bare string. A user with no Stripe customer yet is represented by
@@ -240,6 +244,7 @@ impl UserSubscription {
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone)]
 pub struct BillingLimits {
     pub max_integration_connections: u32,
+    pub max_active_contexts: u32,
     pub notification_sync_interval_in_minutes: i64,
     pub task_sync_interval_in_minutes: i64,
     pub rollout_grace_days: u32,
