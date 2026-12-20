@@ -1,0 +1,31 @@
+name: ci-docs
+
+# ci-pr ignores these paths, so a docs-only PR would skip `just check-docs` there.
+on:
+  pull_request:
+    paths:
+      - "**/*.md"
+      - .claude/**
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: devenv shell -- bash -e {0}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-docs:
+    name: Docs lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup devenv
+        uses: ./.github/actions/setup-devenv
+      - name: Check agent docs
+        run: just check-docs

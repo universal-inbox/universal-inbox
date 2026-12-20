@@ -36,6 +36,26 @@ repos:
 
   - repo: local
     hooks:
+      - id: ast-grep
+        name: Check ast-grep rules
+        language: system
+        pass_filenames: false
+        entry: just check-sg
+        stages: [pre-commit]
+        priority: 10
+
+  - repo: local
+    hooks:
+      - id: docs
+        name: Check agent docs
+        language: system
+        pass_filenames: false
+        entry: just check-docs
+        stages: [pre-commit]
+        priority: 10
+
+  - repo: local
+    hooks:
       - id: hadolint
         name: Lint Dockerfile
         language: system
