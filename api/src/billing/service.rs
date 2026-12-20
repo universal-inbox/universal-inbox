@@ -15,8 +15,8 @@ use sqlx::{Postgres, Transaction};
 use tracing::{debug, info, warn};
 use universal_inbox::{
     billing::{
-        BillingLimits, FREE_PLAN_INTEGRATION_LIMIT_CODE, Plan, StripeCustomerId, StripePriceId,
-        StripeSubscriptionId, UserSubscription,
+        BillingLimits, FREE_PLAN_CONTEXT_LIMIT_CODE, FREE_PLAN_INTEGRATION_LIMIT_CODE, Plan,
+        StripeCustomerId, StripePriceId, StripeSubscriptionId, UserSubscription,
     },
     integration_connection::provider::IntegrationProviderKind,
     user::{User, UserId},
@@ -34,7 +34,7 @@ use crate::{
         },
     },
     configuration::FreePlanSettings,
-    repository::{Repository, user::UserRepository},
+    repository::{Repository, context::ContextRepository, user::UserRepository},
     universal_inbox::{
         UniversalInboxError,
         integration_connection::service::{
@@ -135,6 +135,7 @@ impl BillingService {
             stripe,
             limits: BillingLimits {
                 max_integration_connections: free_plan.max_integration_connections,
+                max_active_contexts: free_plan.max_active_contexts,
                 notification_sync_interval_in_minutes: free_plan
                     .notification_sync_interval_in_minutes,
                 task_sync_interval_in_minutes: free_plan.task_sync_interval_in_minutes,
@@ -329,14 +330,7 @@ impl BillingService {
             .acquire_user_advisory_lock(executor, user_id)
             .await?;
 
-        if let Some(user) = self.repository.get_user(executor, user_id).await?
-            && user.is_testing
-        {
-            return Ok(());
-        }
-
-        let plan = self.get_user_plan(executor, user_id).await?;
-        if plan.is_paid() {
+        if !self.is_capped(executor, user_id).await? {
             return Ok(());
         }
 
@@ -362,6 +356,58 @@ impl BillingService {
                 "usage": current,
             }),
         })
+    }
+
+    /// Enforce the Free-plan cap on the active contexts Universal Inbox owns, before one more
+    /// becomes active. Contexts mirrored from a task manager don't count. Test users and Paid
+    /// users are exempt. The context tree lock serializes the count-then-write against parallel
+    /// requests until the caller's transaction ends.
+    pub async fn assert_can_activate_context(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<(), UniversalInboxError> {
+        self.repository.lock_context_tree(executor, user_id).await?;
+
+        if !self.is_capped(executor, user_id).await? {
+            return Ok(());
+        }
+
+        let current = self
+            .repository
+            .count_active_owned_contexts(executor, user_id)
+            .await?;
+        let limit = self.limits.max_active_contexts;
+        if current < limit {
+            return Ok(());
+        }
+
+        Err(UniversalInboxError::PaymentRequired {
+            code: FREE_PLAN_CONTEXT_LIMIT_CODE,
+            message: format!(
+                "Free plan allows at most {limit} active context{plural}. \
+                 Archive one or upgrade to keep adding contexts.",
+                plural = if limit == 1 { "" } else { "s" }
+            ),
+            details: json!({
+                "current_plan": "free",
+                "limit": limit,
+                "usage": current,
+            }),
+        })
+    }
+
+    async fn is_capped(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<bool, UniversalInboxError> {
+        if let Some(user) = self.repository.get_user(executor, user_id).await?
+            && user.is_testing
+        {
+            return Ok(false);
+        }
+        Ok(!self.get_user_plan(executor, user_id).await?.is_paid())
     }
 
     /// Create-or-reuse the Stripe Customer for `user_id` and start a
@@ -1293,6 +1339,7 @@ mod tests {
     fn limits() -> BillingLimits {
         BillingLimits {
             max_integration_connections: 2,
+            max_active_contexts: 2,
             notification_sync_interval_in_minutes: 1440,
             task_sync_interval_in_minutes: 360,
             rollout_grace_days: 30,
