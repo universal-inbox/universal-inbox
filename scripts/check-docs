@@ -61,20 +61,25 @@ check_refs() {
 }
 
 check_rule_paths() {
-    local file=$1 globs glob
-    globs=$(awk 'NR == 1 && $0 != "---" { exit }
-        NR > 1 && $0 == "---" { exit }
+    local file=$1 entries entry glob
+    entries=$(awk 'NR == 1 && $0 != "---" { exit }
+        NR > 1 && $0 == "---" { closed = 1; exit }
         /^paths:[[:space:]]*$/ { in_paths = 1; next }
         /^[^ ]/ { in_paths = 0 }
-        in_paths' "$file" |
-        sed -n 's/^  - "\(.*\)"$/\1/p')
-    [[ -n "$globs" ]] || {
-        fail "$file:1" "DOC-04 rule without a paths: list of '  - \"<glob>\"' lines"
+        in_paths { lines = lines $0 "\n" }
+        END { if (closed) printf "%s", lines }' "$file")
+    [[ -n "$entries" ]] || {
+        fail "$file:1" "DOC-04 rule without a closed front matter holding a paths: list of '  - \"<glob>\"' lines"
         return
     }
-    while read -r glob; do
-        [[ -n "$(git ls-files -- ":(glob)$glob")" ]] || fail "$file:1" "DOC-04 paths glob matches no tracked file: $glob"
-    done <<< "$globs"
+    while IFS= read -r entry; do
+        if [[ "$entry" =~ ^\ \ -\ \"(.+)\"$ ]]; then
+            glob=${BASH_REMATCH[1]}
+            [[ -n "$(git ls-files -- ":(glob)$glob")" ]] || fail "$file:1" "DOC-04 paths glob matches no tracked file: $glob"
+        else
+            fail "$file:1" "DOC-04 paths entry not in '  - \"<glob>\"' form: $entry"
+        fi
+    done <<< "$entries"
 }
 
 check_agents_md() {
