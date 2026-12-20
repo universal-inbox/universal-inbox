@@ -6,6 +6,8 @@
 }:
 let
   tools = import ./dev/nix/tools.nix { inherit pkgs lib; };
+  # Same date as the clippy_utils rev of the dylint lint library
+  dylintNightly = "nightly-2026-07-09";
   # pkgs.rustup also ships cargo/rustc proxies that would shadow the pinned toolchain
   rustup = pkgs.runCommand "rustup-${pkgs.rustup.version}" { } ''
     mkdir -p $out/bin
@@ -216,5 +218,15 @@ in
   # The Docker image builds release binaries with lld: wild was only benchmarked on dev and test builds
   profiles.release.module = {
     languages.rust.wild.enable = false;
+  };
+
+  profiles.dylint.module = {
+    enterShell = ''
+      rustup toolchain list | grep -q '^${dylintNightly}-' || rustup toolchain install ${dylintNightly} --profile minimal \
+        --component rustc-dev,llvm-tools-preview,rust-src --target wasm32-unknown-unknown
+      rustup toolchain link devenv-stable ${config.languages.rust.toolchainPackage}
+      rustup default devenv-stable
+      export PATH="${pkgs.rustup}/bin:$PATH"
+    '';
   };
 }
