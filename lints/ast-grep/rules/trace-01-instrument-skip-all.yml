@@ -11,6 +11,9 @@ rule:
   regex: '^#\[(tracing::)?instrument\b'
   not:
     has:
-      stopBy: end
-      kind: identifier
-      regex: '^skip_all$'
+      kind: attribute
+      has:
+        field: arguments
+        has:
+          kind: identifier
+          regex: '^skip_all$'

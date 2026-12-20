@@ -1,5 +1,17 @@
 id: trace-01-instrument-skip-all
 snapshots:
+  "#[instrument(fields(skip_all = true))]\nfn fetch(user: User) {}\n":
+    labels:
+    - source: "#[instrument(fields(skip_all = true))]"
+      style: primary
+      start: 0
+      end: 38
+  "#[instrument(level = \"debug\", skip(skip_all))]\nfn fetch(skip_all: bool, user: User) {}\n":
+    labels:
+    - source: "#[instrument(level = \"debug\", skip(skip_all))]"
+      style: primary
+      start: 0
+      end: 46
   "#[instrument]\nfn fetch(user: User) {}\n":
     labels:
     - source: "#[instrument]"

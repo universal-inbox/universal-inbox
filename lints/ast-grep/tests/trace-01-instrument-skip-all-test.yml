@@ -19,3 +19,9 @@ invalid:
   - |
     #[tracing::instrument(skip(self))]
     fn fetch(&self) {}
+  - |
+    #[instrument(level = "debug", skip(skip_all))]
+    fn fetch(skip_all: bool, user: User) {}
+  - |
+    #[instrument(fields(skip_all = true))]
+    fn fetch(user: User) {}
