@@ -27,6 +27,7 @@ Feature: The context limit of the Free plan
       And Todoist creates the project "Sprint" under the project "W" as "S", once
       When I create the context "Sprint" under my context "Work"
       Then the app answers 201
+      And the context I created is named "Sprint", under "Work", and bound to the Todoist project "S"
 
     Scenario: An archived context frees its place
       Given I own the context "Garden", bound to no project
@@ -43,6 +44,11 @@ Feature: The context limit of the Free plan
       And I unarchive my context "Home" through the API
       Then the app answers 402, asking to upgrade past 2 active contexts
       And my context "Home" is Archived
+
+    Scenario: Unarchiving a context that is already active keeps its own error at the limit
+      Given I own the context "Garden", bound to no project
+      When I unarchive my context "Home" through the API
+      Then the app answers 400
 
     Scenario: Keeping a deleted project as a local context at the limit is refused
       Given I own the context "Garden", bound to no project
