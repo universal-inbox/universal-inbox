@@ -122,9 +122,3 @@ record-landing-screencast output="./screen.webm" base-url="http://localhost:8080
 
 anonymize-db:
     cargo run -- test anonymize-db
-    
-test-ci:
-    cargo nextest run --profile ci -E 'not binary(browser_features)'
-
-test-ci-browser:
-    cargo nextest run --profile ci-browser -E 'binary(browser_features)'

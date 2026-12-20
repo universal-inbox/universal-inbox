@@ -35,8 +35,8 @@ jobs:
           command: check advisories sources bans licenses
           arguments: --workspace --all-features
 
-  rustfmt:
-    name: Rustfmt
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -45,27 +45,11 @@ jobs:
         uses: ./.github/actions/setup-devenv
       - name: Check formatting
         run: just check-format
-
-  unused-deps:
-    name: Check unused Rust dependencies
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-      - name: Setup devenv
-        uses: ./.github/actions/setup-devenv
-      - name: Check formatting
+      - name: Check unused Rust dependencies
+        if: success() || failure()
         run: just check-unused-dependencies
-
-  vet:
-    name: Vet Rust dependencies
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-      - name: Setup devenv
-        uses: ./.github/actions/setup-devenv
-      - name: Run cargo vet
+      - name: Vet Rust dependencies
+        if: success() || failure()
         run: just check-vet
 
   build:
@@ -166,63 +150,6 @@ jobs:
           prefix-key: v1-rust
           shared-key: ci
           save-if: false
-      - name: Tune Postgres for disposable test data
-        run: |
-          PGPASSWORD=password psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
-          ALTER SYSTEM SET fsync = off;
-          ALTER SYSTEM SET synchronous_commit = off;
-          ALTER SYSTEM SET full_page_writes = off;
-          ALTER SYSTEM SET max_wal_size = '4GB';
-          ALTER SYSTEM SET checkpoint_timeout = '3600s';
-          SELECT pg_reload_conf();
-          SQL
-      - name: Run API tests (excluding browser tests)
-        env:
-          RUST_MIN_STACK: 104857600
-          RUST_BACKTRACE: "full"
-        run: just api test-ci
-      - name: API test Report
-        uses: dorny/test-reporter@3eeb9fc888e82e8be2fb356bbeec2750231672bc # v1
-        if: success() || failure()
-        with:
-          name: Tests API
-          path: target/nextest/ci/junit.xml
-          reporter: java-junit
-
-  test-browser:
-    name: Browser tests
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:15.1
-        env:
-          POSTGRES_PASSWORD: password
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-      redis:
-        image: redis
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 6379:6379
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-      - name: Setup devenv
-        uses: ./.github/actions/setup-devenv
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2.9.1
-        with:
-          prefix-key: v1-rust
-          shared-key: ci
-          save-if: false
       - name: Install web dependencies and build WASM frontend
         run: just web build-ci
       - name: Tune Postgres for disposable test data
@@ -235,15 +162,15 @@ jobs:
           ALTER SYSTEM SET checkpoint_timeout = '3600s';
           SELECT pg_reload_conf();
           SQL
-      - name: Run browser tests
+      - name: Run API tests
         env:
           RUST_MIN_STACK: 104857600
           RUST_BACKTRACE: "full"
-        run: just api test-ci-browser
-      - name: Browser test Report
+        run: just api test-ci
+      - name: API test Report
         uses: dorny/test-reporter@3eeb9fc888e82e8be2fb356bbeec2750231672bc # v1
         if: success() || failure()
         with:
-          name: Tests Browser
-          path: target/nextest/ci-browser/junit.xml
+          name: Tests API
+          path: target/nextest/ci/junit.xml
           reporter: java-junit

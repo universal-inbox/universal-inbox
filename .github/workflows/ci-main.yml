@@ -38,8 +38,8 @@ jobs:
           command: check advisories sources bans licenses
           arguments: --workspace --all-features
 
-  rustfmt:
-    name: Rustfmt
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -48,27 +48,11 @@ jobs:
         uses: ./.github/actions/setup-devenv
       - name: Check formatting
         run: just check-format
-
-  unused-deps:
-    name: Check unused Rust dependencies
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-      - name: Setup devenv
-        uses: ./.github/actions/setup-devenv
-      - name: Check formatting
+      - name: Check unused Rust dependencies
+        if: success() || failure()
         run: just check-unused-dependencies
-
-  vet:
-    name: Vet Rust dependencies
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-      - name: Setup devenv
-        uses: ./.github/actions/setup-devenv
-      - name: Run cargo vet
+      - name: Vet Rust dependencies
+        if: success() || failure()
         run: just check-vet
 
   build:
