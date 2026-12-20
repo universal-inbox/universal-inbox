@@ -107,6 +107,8 @@ Feature: One context provider when Todoist and TickTick are both connected
       Given I sync my TickTick tasks, whatever the time since the last sync
       When I sync the tasks of my Todoist connection, which reports no item
       Then a Linear or Slack task for the TickTick list "l1" starts in the context "Inbox"
+      When my TickTick connection is disconnected
+      Then a Linear or Slack task for the TickTick list "l1" fails, as a default that no longer exists
 
     Scenario: A new top-level context is local while the context provider's connection is paused
       Given I set my context provider to TickTick
