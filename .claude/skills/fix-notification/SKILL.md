@@ -2,6 +2,7 @@
 name: fix-notification
 description: Load a specific Universal Inbox notification into a fresh worktree for debugging — creates a worktree with isolated ports, restores the prod DB backup, gives the owning user a Local password auth, starts the API/workers/web, and leaves the user logged in at /notifications/{id}. USE WHEN debug notification, reproduce notification bug, load notification, fix notification, notification preview bug.
 user-invocable: true
+disable-model-invocation: true
 ---
 
 # `fix-notification`
