@@ -19,19 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  base:
-    name: Base
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-      - name: Setup devenv
-        uses: ./.github/actions/setup-devenv
-        with:
-          save-cache: "true"
-
   lint-dockerfile:
-    needs: base
     name: Dockerfile lint
     runs-on: ubuntu-latest
     steps:
@@ -50,9 +38,8 @@ jobs:
           command: check advisories sources bans licenses
           arguments: --workspace --all-features
 
-  rustfmt:
-    needs: base
-    name: Rustfmt
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -61,33 +48,14 @@ jobs:
         uses: ./.github/actions/setup-devenv
       - name: Check formatting
         run: just check-format
-
-  unused-deps:
-    needs: base
-    name: Check unused Rust dependencies
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-      - name: Setup devenv
-        uses: ./.github/actions/setup-devenv
-      - name: Check formatting
+      - name: Check unused Rust dependencies
+        if: success() || failure()
         run: just check-unused-dependencies
-
-  vet:
-    needs: base
-    name: Vet Rust dependencies
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-      - name: Setup devenv
-        uses: ./.github/actions/setup-devenv
-      - name: Run cargo vet
+      - name: Vet Rust dependencies
+        if: success() || failure()
         run: just check-vet
 
   build:
-    needs: base
     name: Build
     runs-on: ubuntu-latest
     steps:
@@ -95,17 +63,24 @@ jobs:
         uses: actions/checkout@v6
       - name: Setup devenv
         uses: ./.github/actions/setup-devenv
+        with:
+          save-cache: "true"
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
         with:
+          prefix-key: v1-rust
           shared-key: ci
       - name: Clippy check
         env:
           # Clippy never launches a browser; skip the ~90 MB driver assembly.
           PLAYWRIGHT_SKIP_DRIVER_DOWNLOAD: "1"
         run: just check-all
+      - name: Build the test dependencies for the Rust cache
+        run: |
+          cargo nextest run --no-run
+          (cd api && cargo nextest run --no-run)
+          (cd web && cargo test --no-run)
 
   test-ui:
-    needs: build
     name: Test shared package with coverage
     runs-on: ubuntu-latest
     steps:
@@ -115,7 +90,9 @@ jobs:
         uses: ./.github/actions/setup-devenv
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
         with:
+          prefix-key: v1-rust
           shared-key: ci
+          save-if: false
       - name: Collect shared package coverage data
         env:
           RUST_MIN_STACK: 104857600
@@ -136,7 +113,6 @@ jobs:
           path-to-lcov: "./lcov.info"
 
   test-ui-web:
-    needs: build
     name: Test web frontend
     runs-on: ubuntu-latest
     steps:
@@ -146,14 +122,15 @@ jobs:
         uses: ./.github/actions/setup-devenv
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
         with:
+          prefix-key: v1-rust
           shared-key: ci
+          save-if: false
       - name: Collect web coverage data
         env:
           RUST_MIN_STACK: 104857600
         run: just web/test-ci
 
   test-ui-api:
-    needs: build
     name: Test API with coverage
     runs-on: ubuntu-latest
     services:
@@ -178,23 +155,15 @@ jobs:
         ports:
           - 6379:6379
     steps:
-      - name: Free Disk Space (Ubuntu)
-        uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # main @ 2023-10-18 (== v1.3.1)
-        with:
-          tool-cache: false
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: true
-          docker-images: true
-          swap-storage: true
       - name: Checkout repository
         uses: actions/checkout@v6
       - name: Setup devenv
         uses: ./.github/actions/setup-devenv
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
         with:
+          prefix-key: v1-rust
           shared-key: ci
+          save-if: false
       - name: Install web dependencies and build WASM frontend
         run: just web build-ci
       - name: Collect API coverage data
