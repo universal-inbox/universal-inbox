@@ -124,7 +124,7 @@ anonymize-db:
     cargo run -- test anonymize-db
     
 test-ci:
-    cargo nextest run --profile ci -E 'not binary(browser_features)'
+    NEXTEST_TEST_THREADS=8 cargo nextest run --profile ci -E 'not binary(browser_features)'
 
 test-ci-browser:
     cargo nextest run --profile ci-browser -E 'binary(browser_features)'
