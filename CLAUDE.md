@@ -1,56 +1,65 @@
-# Universal Inbox — Claude Code Guide
+# Universal Inbox
 
-> Slim navigation hub. Detail lives in the `.claude/` docs. Load only what the task needs. Keep this file under 200 lines —
-> link to the dedicated docs, don't duplicate them.
+Universal Inbox centralizes notifications and tasks from GitHub, Linear, Slack, Notion, Todoist,
+TickTick and Google Mail/Calendar/Drive into one inbox. All-Rust cargo workspace: shared domain
+crate (`src/`), Actix-web API (`api/`), Dioxus WASM frontend (`web/`).
 
-Universal Inbox centralizes notifications and tasks from many sources (GitHub, Linear, Slack,
-Todoist, Google Mail/Calendar/Drive) into one unified inbox so knowledge workers triage fast and
-regain focus. All-Rust cargo workspace: shared domain crate (`src/`), Actix-web API (`api/`), and
-a Dioxus WASM frontend (`web/`).
+## Commands
 
-## Session Start Protocol
+```bash
+just check-all                    # lint + compile api, web and the domain crate (`just check`: domain crate only)
+just test "<filter>" [RUST_LOG]   # domain crate tests; `cd api && just test` / `cd web && just test` for the others
+just api test-browser [filter]    # Playwright scenarios; rebuilds web/public first
+just run-detached                 # start Postgres + Redis headless (`just run` needs a TTY)
+just start <process>              # ui-api, ui-workers, ui-web, ...; also `just stop`, `just logs`, `just status`
+just down                         # stop this worktree's stack
+just api ensure-db                # create the DB if missing, run migrations
+cd api && just check-db           # refresh api/.sqlx/ after changing a query! or the schema
+just check-docs                   # links, paths and recipes in the agent docs
+devenv shell -- git commit        # the pre-commit hook needs this worktree's env
+```
 
-At the start of each session, read these 3 files:
+More commands, ports and env: [`.claude/QUICK_START.md`](.claude/QUICK_START.md).
 
-- `.claude/COMMON_MISTAKES.md` — the six failures that recur on this stack
-- `.claude/QUICK_START.md` — build/test/DB/service commands + required env
-- `.claude/ARCHITECTURE_MAP.md` — directory map + "where to find X"
+## Gotchas
 
-**Then load task-specific docs (~500–800 each) — see [`.claude/docs/INDEX.md`](.claude/docs/INDEX.md):**
+- Each worktree has its own Postgres/Redis/API ports in `devenv.local.nix`. Outside the devenv
+  env (`devenv shell --`), commands fall back to 5432/6379 and hit the wrong DB.
+- The pre-commit hook runs `just test` when `.rs` files are staged, and `just api test-browser`
+  for `api/` ones: start Postgres and Redis first. Don't use `--no-verify`.
+- With `SQLX_OFFLINE=true`, a changed `query!` fails to build until `cd api && just check-db`
+  refreshes `api/.sqlx/`; commit those files with the change.
+- Tests overflow the stack when a `RUST_MIN_STACK` below `104857600` is exported: `unset` it
+  (`.cargo/config.toml` sets the right value).
+- `target` is a per-worktree symlink: if a build sees another branch's code, `rm target` (the
+  link only) and rebuild. Never `mbx clean`: it deletes the shared directory.
+- Stop the worktree's processes (`just down`, then `just status`) before `wt remove` or `wt merge`.
+- `just web run` rewrites the backend port in `web/Dioxus.toml`: revert it before committing.
 
-- API / backend work → [`api-design.md`](.claude/docs/learnings/api-design.md) + [`database-patterns.md`](.claude/docs/learnings/database-patterns.md)
-- Frontend work / styling → [`frontend-dioxus.md`](.claude/docs/learnings/frontend-dioxus.md)
-- Adding an integration → [`integrations.md`](.claude/docs/learnings/integrations.md) + `database-patterns.md` + `testing-patterns.md`
-- Writing tests → [`testing-patterns.md`](.claude/docs/learnings/testing-patterns.md)
-- Tracing / span attributes → [`observability.md`](.claude/docs/learnings/observability.md)
-- Stuck / error → [`common-pitfalls.md`](.claude/docs/learnings/common-pitfalls.md) + `COMMON_MISTAKES.md`
-- Fast lookups / code patterns / style → [`QUICK_REFERENCE.md`](.claude/docs/QUICK_REFERENCE.md)
+## Area rules
 
-Read `.claude/completions/**`, `.claude/sessions/**`, and `.claude/docs/archive/**` only when
-asked: they are historical records, not current guidance.
+`.claude/rules/` holds the conventions of each area. Claude Code loads a rule when it reads or
+edits a matching file. Other agents (Codex reads this file as `AGENTS.md`) read the rule that
+matches the files they change:
 
-## Documentation Navigation
+- [`api.md`](.claude/rules/api.md): `api/src/routes/`, `api/src/universal_inbox/`, `api/src/mcp/`, `api/src/billing/`
+- [`database.md`](.claude/rules/database.md): `api/src/repository/`, `api/migrations/`, `api/.sqlx/`
+- [`frontend.md`](.claude/rules/frontend.md): `web/`
+- [`integrations.md`](.claude/rules/integrations.md): `api/src/integrations/`, `api/src/jobs/`, `src/third_party/`, `web/src/components/integrations/`
+- [`observability.md`](.claude/rules/observability.md): `api/src/`
+- [`testing.md`](.claude/rules/testing.md): `api/tests/`
 
-| File | Purpose |
-|------|---------|
-| [`.claude/COMMON_MISTAKES.md`](.claude/COMMON_MISTAKES.md) | ⚠️ Top-6 critical mistakes (auto-load) |
-| [`.claude/QUICK_START.md`](.claude/QUICK_START.md) | Commands: build/test, DB, services, env (auto-load) |
-| [`.claude/ARCHITECTURE_MAP.md`](.claude/ARCHITECTURE_MAP.md) | Directory map + file locations (auto-load) |
-| [`.claude/LEARNINGS_INDEX.md`](.claude/LEARNINGS_INDEX.md) | Pointers to topic docs |
-| [`.claude/docs/INDEX.md`](.claude/docs/INDEX.md) | Master navigation + token estimates |
-| [`.claude/docs/QUICK_REFERENCE.md`](.claude/docs/QUICK_REFERENCE.md) | Fast lookups, code patterns, code style |
-| [`.claude/docs/learnings/`](.claude/docs/learnings) | testing · database · api-design · frontend-dioxus · integrations · common-pitfalls |
-| [`.claude/DOCUMENTATION_MAINTENANCE.md`](.claude/DOCUMENTATION_MAINTENANCE.md) | When to update/archive docs |
+Put a new convention in the rule of its area. `.claude/sessions/` and `.claude/docs/archive/`
+are past records, not guidance.
 
-## Issue Tracking & Session Close
+## Issue tracking and session close
 
-Use **beads** (`bd ready` / `bd show <id>` / `bd update <id> --claim` / `bd close <id>`) for all
-task tracking — never TodoWrite or markdown TODOs. `bd remember` for persistent knowledge.
-Run `bd prime` for the full workflow.
+Use beads for all task tracking (`bd ready`, `bd show <id>`, `bd update <id> --claim`,
+`bd close <id>`), not TodoWrite or markdown TODOs. `bd remember` stores lasting knowledge;
+`bd prime` prints the full workflow.
 
-**Before ending a session:** file follow-up issues, run quality gates (`just check`, `just test`),
-then `bd dolt push`.
+Before ending a session: file follow-up issues, run `just check-all` and the tests of what you
+changed, then `bd dolt push`. Push git branches only when asked.
 
-_Last updated: 2026-05-30_
-
-If `AGENTS.local.md` exists at the repository root, read it: it holds local, untracked agent instructions.
+If `AGENTS.local.md` exists at the repository root, read it: it holds local, untracked agent
+instructions.

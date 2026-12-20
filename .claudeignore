@@ -1,6 +1,3 @@
-# Task completion documents (load only when explicitly requested)
-.claude/completions/**
-
 # Session files (load only when explicitly requested)
 .claude/sessions/**
 

@@ -1,7 +1,6 @@
 # Session: <short title>
 
-> Copy to `.claude/sessions/YYYY-MM-DD-<slug>.md`. Not auto-loaded — see
-> [DOCUMENTATION_MAINTENANCE.md](../DOCUMENTATION_MAINTENANCE.md).
+> Copy to `.claude/sessions/YYYY-MM-DD-<slug>.md`. Not auto-loaded.
 
 ## Goal
 
