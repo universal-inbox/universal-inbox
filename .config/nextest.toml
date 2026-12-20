@@ -15,6 +15,7 @@ filter = 'not binary(browser_features)'
 slow-timeout = { period = "30s", terminate-after = 4 }
 
 [profile.ci]
+test-threads = 8
 junit.path = "junit.xml"
 failure-output = "immediate-final"
 fail-fast = false
