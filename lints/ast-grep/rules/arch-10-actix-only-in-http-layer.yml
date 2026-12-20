@@ -1,0 +1,27 @@
+id: arch-10-actix-only-in-http-layer
+language: rust
+severity: error
+message: actix_web and HttpResponse belong to the HTTP layer
+note: |
+  Services and repositories stay independent of the web framework. Return a
+  UniversalInboxError variant from the service and map it to an HTTP status in
+  api/src/routes/mod.rs. For a byte buffer, use bytes::Bytes.
+files:
+  - api/src/**
+ignores:
+  - api/src/routes/**
+  - api/src/middlewares/**
+  - api/src/mcp/**
+  - api/src/billing/routes.rs
+  - api/src/utils/origin.rs
+  - api/src/utils/rate_limit.rs
+  - api/src/lib.rs
+  - api/src/observability.rs
+rule:
+  any:
+    - kind: identifier
+      regex: '^actix_web$'
+    - kind: identifier
+      regex: '^HttpResponse$'
+    - kind: type_identifier
+      regex: '^HttpResponse$'

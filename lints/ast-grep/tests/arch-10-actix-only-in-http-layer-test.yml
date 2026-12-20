@@ -1,0 +1,16 @@
+id: arch-10-actix-only-in-http-layer
+valid:
+  - |
+    use bytes::Bytes;
+    fn event() -> Bytes { Bytes::from_static(b"data") }
+  - |
+    async fn list_tasks(service: &TaskService) -> Result<Vec<Task>, UniversalInboxError> {
+        service.list_tasks().await
+    }
+invalid:
+  - |
+    use actix_web::web::Bytes;
+  - |
+    fn respond() -> actix_web::HttpResponse { todo!() }
+  - |
+    fn respond() -> HttpResponse { HttpResponse::Ok().finish() }

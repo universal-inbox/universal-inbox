@@ -1,0 +1,4 @@
+ruleDirs:
+  - lints/ast-grep/rules
+testConfigs:
+  - testDir: lints/ast-grep/tests

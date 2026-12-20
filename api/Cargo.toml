@@ -49,6 +49,7 @@ async-stripe-shared = { workspace = true }
 async-stripe-webhook = { workspace = true }
 async-trait = "0.1.0"
 base64 = { workspace = true }
+bytes = "1.12.2"
 cached = { version = "4.0", features = [
   "async",
   "redis_tokio",

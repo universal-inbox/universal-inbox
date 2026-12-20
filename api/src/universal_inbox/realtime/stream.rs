@@ -6,8 +6,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use actix_web::web::Bytes;
 use async_trait::async_trait;
+use bytes::Bytes;
 use chrono::Utc;
 use futures::Stream;
 use serde_json::json;

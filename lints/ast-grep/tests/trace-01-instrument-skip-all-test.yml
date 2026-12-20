@@ -1,0 +1,27 @@
+id: trace-01-instrument-skip-all
+valid:
+  - |
+    #[tracing::instrument(level = "debug", skip_all)]
+    async fn fetch() {}
+  - |
+    #[instrument(skip_all, fields(user.id = %user_id))]
+    fn fetch(user_id: UserId) {}
+  - |
+    #[instrumented(level = "debug")]
+    fn fetch() {}
+invalid:
+  - |
+    #[tracing::instrument(level = "debug")]
+    async fn fetch() {}
+  - |
+    #[instrument]
+    fn fetch(user: User) {}
+  - |
+    #[tracing::instrument(skip(self))]
+    fn fetch(&self) {}
+  - |
+    #[instrument(level = "debug", skip(skip_all))]
+    fn fetch(skip_all: bool, user: User) {}
+  - |
+    #[instrument(fields(skip_all = true))]
+    fn fetch(user: User) {}
