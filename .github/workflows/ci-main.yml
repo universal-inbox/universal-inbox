@@ -83,12 +83,18 @@ jobs:
           save-cache: "true"
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
         with:
+          prefix-key: v1-rust
           shared-key: ci
       - name: Clippy check
         env:
           # Clippy never launches a browser; skip the ~90 MB driver assembly.
           PLAYWRIGHT_SKIP_DRIVER_DOWNLOAD: "1"
         run: just check-all
+      - name: Build the test dependencies for the Rust cache
+        run: |
+          cargo nextest run --no-run
+          (cd api && cargo nextest run --no-run)
+          (cd web && cargo test --no-run)
 
   test-ui:
     name: Test shared package with coverage
@@ -100,7 +106,9 @@ jobs:
         uses: ./.github/actions/setup-devenv
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
         with:
+          prefix-key: v1-rust
           shared-key: ci
+          save-if: false
       - name: Collect shared package coverage data
         env:
           RUST_MIN_STACK: 104857600
@@ -130,7 +138,9 @@ jobs:
         uses: ./.github/actions/setup-devenv
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
         with:
+          prefix-key: v1-rust
           shared-key: ci
+          save-if: false
       - name: Collect web coverage data
         env:
           RUST_MIN_STACK: 104857600
@@ -167,7 +177,9 @@ jobs:
         uses: ./.github/actions/setup-devenv
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
         with:
+          prefix-key: v1-rust
           shared-key: ci
+          save-if: false
       - name: Install web dependencies and build WASM frontend
         run: just web build-ci
       - name: Collect API coverage data
