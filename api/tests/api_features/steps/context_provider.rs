@@ -14,7 +14,7 @@ use universal_inbox::{
         provider::IntegrationProviderKind,
     },
     task::{
-        DefaultProject, ProjectId, ProjectSummary, TaskDestination, TaskId,
+        DefaultProject, ProjectId, ProjectSummary, TaskDestination, TaskId, TaskProject,
         integrations::ticktick::TickTickProject, service::TaskPatch,
     },
     user::UserPreferences,
@@ -23,7 +23,7 @@ use universal_inbox::{
 use universal_inbox_api::{
     integrations::todoist::TodoistCommandStatus,
     repository::integration_connection::IntegrationConnectionRepository,
-    universal_inbox::task::destination,
+    universal_inbox::{UniversalInboxError, task::destination},
 };
 
 use crate::{
@@ -286,15 +286,34 @@ async fn a_task_for_a_ticktick_list_starts_in_the_context(
     list_id: String,
     name: String,
 ) {
-    let user_id = world.user().id;
     let context = context_named(world, &name).await;
+    let project = seed_from_a_ticktick_list(world, list_id).await.unwrap();
+    assert_eq!(project.context_id, context.id);
+}
+
+#[then(
+    expr = "a Linear or Slack task for the TickTick list {string} fails, as a default that no longer exists"
+)]
+async fn a_task_for_a_ticktick_list_fails(world: &mut ApiWorld, list_id: String) {
+    let error = seed_from_a_ticktick_list(world, list_id).await.unwrap_err();
+    assert!(
+        matches!(&error, UniversalInboxError::UnresolvedTaskDestination(message) if message.contains("no longer exists")),
+        "expected a missing default, got: {error:?}"
+    );
+}
+
+async fn seed_from_a_ticktick_list(
+    world: &mut ApiWorld,
+    list_id: String,
+) -> Result<TaskProject, UniversalInboxError> {
+    let user_id = world.user().id;
     let app = world.app.get().await;
     let mut transaction = app.repository.begin().await.unwrap();
     let default_project = DefaultProject::TickTick(ProjectSummary {
         source_id: ProjectId(list_id),
         name: "Errands".to_string(),
     });
-    let project = destination::seed_task_project(
+    destination::seed_task_project(
         &app.repository,
         &mut transaction,
         user_id,
@@ -302,8 +321,6 @@ async fn a_task_for_a_ticktick_list_starts_in_the_context(
         IntegrationProviderKind::TickTick,
     )
     .await
-    .unwrap();
-    assert_eq!(project.context_id, context.id);
 }
 
 #[then(expr = "the context I created is named {string}, at the root, and local")]

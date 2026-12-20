@@ -151,9 +151,9 @@ fn stale_default(name: Option<&str>) -> UniversalInboxError {
 /// project: its context, or the inbox context of the task manager without a default.
 ///
 /// A default that does not resolve to a context is an error, never the inbox, but for a TickTick
-/// list of a task manager that is not the context provider: its lists are not mirrored, so the
-/// task starts in its inbox context, and goes to the list upstream. Resolved once per sync and
-/// passed in the task creation config.
+/// list of a connected task manager that is not the context provider: its lists are not mirrored,
+/// so the task starts in its inbox context, and goes to the list upstream. Resolved once per sync
+/// and passed in the task creation config.
 pub async fn seed_task_project(
     repository: &Repository,
     executor: &mut Transaction<'_, Postgres>,
@@ -178,11 +178,18 @@ pub async fn seed_task_project(
             match mirrored {
                 Some(context_id) => context_id,
                 None => {
-                    let is_context_provider = context_provider(repository, executor, user_id)
-                        .await?
-                        .map(IntegrationProviderKind::from)
-                        == Some(task_manager);
-                    if is_context_provider {
+                    let inputs = repository
+                        .get_context_provider_inputs(executor, user_id)
+                        .await?;
+                    let is_task_manager = |provider: &UpstreamProvider| {
+                        IntegrationProviderKind::from(*provider) == task_manager
+                    };
+                    if inputs
+                        .context_provider()
+                        .as_ref()
+                        .is_some_and(is_task_manager)
+                        || !inputs.connected.iter().any(is_task_manager)
+                    {
                         return Err(stale_default(Some(&project.name)));
                     }
                     inbox_context_id(repository, executor, user_id, task_manager).await?
