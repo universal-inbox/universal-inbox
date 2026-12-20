@@ -14,6 +14,7 @@ mod context_api;
 mod context_attachments;
 mod context_notes;
 mod context_ownership;
+mod context_provider;
 mod context_tombstones;
 mod cron;
 mod data_encryption;

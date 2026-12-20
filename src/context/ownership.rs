@@ -17,10 +17,11 @@ use crate::{integration_connection::provider::IntegrationProviderKind, task::Pro
 pub enum ContextCreation {
     /// In Universal Inbox only: unbound, no provider is called
     Local,
-    /// In the provider first, under `parent_source_id`, then bound to the project it returns
+    /// In the provider first, under `parent_source_id` (`None`: at the root), then bound to the
+    /// project it returns
     Upstream {
         provider: UpstreamProvider,
-        parent_source_id: ProjectId,
+        parent_source_id: Option<ProjectId>,
     },
 }
 
@@ -41,7 +42,7 @@ impl From<UpstreamProvider> for IntegrationProviderKind {
 }
 
 impl UpstreamProvider {
-    fn of(provider: IntegrationProviderKind) -> Option<Self> {
+    pub fn of(provider: IntegrationProviderKind) -> Option<Self> {
         match provider {
             IntegrationProviderKind::Todoist => Some(UpstreamProvider::Todoist),
             IntegrationProviderKind::TickTick => Some(UpstreamProvider::TickTick),
@@ -205,15 +206,22 @@ impl fmt::Display for ContextWriteError {
 impl std::error::Error for ContextWriteError {}
 
 /// Where a context is created under `parent` (`None`: at the root): the provider owns the
-/// children of a mirrored parent. An archived parent takes no child, and a TickTick list none
-/// either: TickTick lists only sit in folders. `parent_of_parent` names the folder holding such a
-/// list.
+/// children of a mirrored parent, and the `context_provider` the root, when there is one. An
+/// archived parent takes no child, and a TickTick list none either: TickTick lists only sit in
+/// folders. `parent_of_parent` names the folder holding such a list.
 pub fn plan_context_creation(
     parent: Option<&Context>,
     parent_of_parent: Option<&Context>,
+    context_provider: Option<UpstreamProvider>,
 ) -> Result<ContextCreation, ContextWriteError> {
     let Some(parent) = parent else {
-        return Ok(ContextCreation::Local);
+        return Ok(match context_provider {
+            Some(provider) => ContextCreation::Upstream {
+                provider,
+                parent_source_id: None,
+            },
+            None => ContextCreation::Local,
+        });
     };
     let upstream = parent.upstream_parent_of();
     if parent.status == ContextStatus::Archived {
@@ -241,7 +249,7 @@ pub fn plan_context_creation(
     match UpstreamProvider::of(binding.provider) {
         Some(provider) => Ok(ContextCreation::Upstream {
             provider,
-            parent_source_id: binding.source_id.clone(),
+            parent_source_id: Some(binding.source_id.clone()),
         }),
         None => Err(ContextWriteError::UpstreamCreationUnsupported {
             parent: parent.name.clone(),
@@ -370,14 +378,14 @@ pub struct ContextCapabilities {
 /// The capabilities of `context`, under `parent`
 pub fn context_capabilities(context: &Context, parent: Option<&Context>) -> ContextCapabilities {
     let owned = context.mirrored_from().is_none();
-    let (create_goes_to, create_blocked_reason) = match plan_context_creation(Some(context), parent)
-    {
-        Ok(ContextCreation::Local) => (Some(CreateGoesTo::Local), None),
-        Ok(ContextCreation::Upstream { provider, .. }) => {
-            (Some(CreateGoesTo::Upstream(provider.into())), None)
-        }
-        Err(err) => (None, Some(err.to_string())),
-    };
+    let (create_goes_to, create_blocked_reason) =
+        match plan_context_creation(Some(context), parent, None) {
+            Ok(ContextCreation::Local) => (Some(CreateGoesTo::Local), None),
+            Ok(ContextCreation::Upstream { provider, .. }) => {
+                (Some(CreateGoesTo::Upstream(provider.into())), None)
+            }
+            Err(err) => (None, Some(err.to_string())),
+        };
     ContextCapabilities {
         can_rename: owned,
         can_move: owned,
@@ -449,10 +457,25 @@ mod tests {
     }
 
     #[test]
-    fn test_a_root_context_is_created_locally() {
+    fn test_a_root_context_is_created_locally_without_a_context_provider() {
         assert_eq!(
-            plan_context_creation(None, None),
+            plan_context_creation(None, None, None),
             Ok(ContextCreation::Local)
+        );
+    }
+
+    #[rstest]
+    #[case::todoist(UpstreamProvider::Todoist)]
+    #[case::ticktick(UpstreamProvider::TickTick)]
+    fn test_a_root_context_is_created_at_the_root_of_the_context_provider(
+        #[case] provider: UpstreamProvider,
+    ) {
+        assert_eq!(
+            plan_context_creation(None, None, Some(provider)),
+            Ok(ContextCreation::Upstream {
+                provider,
+                parent_source_id: None,
+            })
         );
     }
 
@@ -462,7 +485,7 @@ mod tests {
     fn test_a_child_of_a_local_parent_is_created_locally(#[case] status: ContextStatus) {
         let parent = with_status(unbound("Home"), status);
         assert_eq!(
-            plan_context_creation(Some(&parent), None),
+            plan_context_creation(Some(&parent), None, None),
             Ok(ContextCreation::Local)
         );
     }
@@ -471,7 +494,7 @@ mod tests {
     fn test_a_child_of_a_tombstoned_mirrored_parent_is_created_locally() {
         let parent = with_status(mirrored("Gone"), ContextStatus::Tombstoned);
         assert_eq!(
-            plan_context_creation(Some(&parent), None),
+            plan_context_creation(Some(&parent), None, None),
             Ok(ContextCreation::Local)
         );
     }
@@ -480,7 +503,7 @@ mod tests {
     fn test_a_child_of_a_not_mirrored_bound_parent_is_created_locally() {
         let parent = context("Shared", Some((TODOIST, false)));
         assert_eq!(
-            plan_context_creation(Some(&parent), None),
+            plan_context_creation(Some(&parent), None, None),
             Ok(ContextCreation::Local)
         );
     }
@@ -489,10 +512,10 @@ mod tests {
     fn test_a_child_of_an_active_mirrored_parent_is_created_upstream() {
         let parent = mirrored("Work");
         assert_eq!(
-            plan_context_creation(Some(&parent), None),
+            plan_context_creation(Some(&parent), None, None),
             Ok(ContextCreation::Upstream {
                 provider: UpstreamProvider::Todoist,
-                parent_source_id: "Work-id".into(),
+                parent_source_id: Some("Work-id".into()),
             })
         );
     }
@@ -500,7 +523,7 @@ mod tests {
     #[test]
     fn test_an_archived_parent_takes_no_child() {
         let parent = with_status(mirrored("Old"), ContextStatus::Archived);
-        let err = plan_context_creation(Some(&parent), None).unwrap_err();
+        let err = plan_context_creation(Some(&parent), None, None).unwrap_err();
         assert_eq!(
             err,
             ContextWriteError::ArchivedMirroredParent {
@@ -515,7 +538,7 @@ mod tests {
         );
 
         let parent = with_status(unbound("Old"), ContextStatus::Archived);
-        let err = plan_context_creation(Some(&parent), None).unwrap_err();
+        let err = plan_context_creation(Some(&parent), None, None).unwrap_err();
         assert_eq!(
             err.to_string(),
             "‘Old’ is archived, so nothing can be added under it. Choose another parent."
@@ -565,10 +588,10 @@ mod tests {
     fn test_a_child_of_a_ticktick_folder_is_created_upstream() {
         let folder = ticktick("Personal", "group:f1");
         assert_eq!(
-            plan_context_creation(Some(&folder), None),
+            plan_context_creation(Some(&folder), None, None),
             Ok(ContextCreation::Upstream {
                 provider: UpstreamProvider::TickTick,
-                parent_source_id: "group:f1".into(),
+                parent_source_id: Some("group:f1".into()),
             })
         );
     }
@@ -577,7 +600,7 @@ mod tests {
     fn test_a_ticktick_list_in_a_folder_takes_no_child() {
         let folder = ticktick("Personal", "group:f1");
         let list = under(ticktick("Errands", "l1"), &folder);
-        let err = plan_context_creation(Some(&list), Some(&folder)).unwrap_err();
+        let err = plan_context_creation(Some(&list), Some(&folder), None).unwrap_err();
         assert_eq!(
             err,
             ContextWriteError::UnderTickTickList {
@@ -597,7 +620,7 @@ mod tests {
     #[case::under_a_local_context(Some(unbound("Home")))]
     fn test_a_ticktick_list_without_a_folder_takes_no_child(#[case] above: Option<Context>) {
         let list = ticktick("Errands", "l1");
-        let err = plan_context_creation(Some(&list), above.as_ref()).unwrap_err();
+        let err = plan_context_creation(Some(&list), above.as_ref(), None).unwrap_err();
         assert_eq!(
             err,
             ContextWriteError::UnderTickTickList {
@@ -617,7 +640,7 @@ mod tests {
     fn test_the_ticktick_inbox_takes_no_child() {
         let inbox = ticktick("Inbox", "inbox");
         assert!(matches!(
-            plan_context_creation(Some(&inbox), None),
+            plan_context_creation(Some(&inbox), None, None),
             Err(ContextWriteError::UnderTickTickList { folder: None, .. })
         ));
     }
@@ -793,7 +816,7 @@ mod tests {
                 can_move: false,
                 create_goes_to: None,
                 create_blocked_reason: Some(
-                    plan_context_creation(Some(&archive), None)
+                    plan_context_creation(Some(&archive), None, None)
                         .unwrap_err()
                         .to_string()
                 ),

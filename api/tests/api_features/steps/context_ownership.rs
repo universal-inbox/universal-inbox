@@ -25,7 +25,10 @@ use crate::{
     world::{ApiWorld, Response},
 };
 
-fn status_response(status: TodoistCommandStatus, new_id: Option<&str>) -> ResponseTemplate {
+pub(super) fn status_response(
+    status: TodoistCommandStatus,
+    new_id: Option<&str>,
+) -> ResponseTemplate {
     ResponseTemplate::new(200).set_body_json(TodoistSyncStatusResponse {
         sync_status: HashMap::from([(Uuid::new_v4(), status)]),
         full_sync: false,

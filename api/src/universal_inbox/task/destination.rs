@@ -9,7 +9,7 @@
 use sqlx::{Postgres, Transaction};
 
 use universal_inbox::{
-    context::{Context, ContextId, ContextStatus},
+    context::{Context, ContextId, ContextStatus, UpstreamProvider},
     integration_connection::{
         IntegrationConnection, config::IntegrationConnectionConfig,
         provider::IntegrationProviderKind,
@@ -189,7 +189,13 @@ pub async fn seed_task_project(
 
 /// The context a task of the task manager `provider` is bound to from its project `project_id`.
 /// The task manager owns the binding: the mirrored context is the value, the inbox context only
-/// seeds a task whose project is not mirrored yet, and never moves a bound task.
+/// seeds a task whose project is not mirrored yet, and never moves a bound task. A task manager
+/// that is not the context provider mirrors only its inbox, which only seeds: the user assigns
+/// its tasks to contexts and the sync keeps that.
+///
+/// The sync has applied the context provider first (`TaskService::apply_context_provider`): a
+/// stored setting names it, and without one the syncing task manager is the only one connected,
+/// so the context provider.
 pub async fn task_context(
     repository: &Repository,
     executor: &mut Transaction<'_, Postgres>,
@@ -197,14 +203,32 @@ pub async fn task_context(
     provider: IntegrationProviderKind,
     project_id: &ProjectId,
 ) -> Result<DefaultValue<ContextId>, UniversalInboxError> {
-    let mirrored = repository
-        .get_mirrored_context_id(executor, user_id, provider, project_id)
+    let (mirrored, setting) = repository
+        .get_mirrored_context_id_and_context_provider_setting(
+            executor, user_id, provider, project_id,
+        )
         .await?;
-    let seed = match mirrored {
-        Some(context_id) => context_id,
-        None => inbox_context_id(repository, executor, user_id, provider).await?,
+    let Some(context_id) = mirrored else {
+        let seed = inbox_context_id(repository, executor, user_id, provider).await?;
+        return Ok(DefaultValue::new(seed, None));
     };
-    Ok(DefaultValue::new(seed, mirrored))
+    let is_context_provider = setting.is_none_or(|context_provider| context_provider == provider);
+    Ok(DefaultValue::new(
+        context_id,
+        is_context_provider.then_some(context_id),
+    ))
+}
+
+/// The context provider of the user (see [`universal_inbox::context::context_provider`])
+pub async fn context_provider(
+    repository: &Repository,
+    executor: &mut Transaction<'_, Postgres>,
+    user_id: UserId,
+) -> Result<Option<UpstreamProvider>, UniversalInboxError> {
+    Ok(repository
+        .get_context_provider_inputs(executor, user_id)
+        .await?
+        .context_provider())
 }
 
 pub async fn inbox_context_id(
