@@ -1,6 +1,6 @@
 //! Span boundary helpers.
 //!
-//! Rules (see the tracing section of `.claude/docs/learnings/api-design.md`):
+//! Rules (see `.claude/rules/observability.md`):
 //! - INFO spans only at boundaries: HTTP root, job consumer, cron tick, CLI
 //!   command, service entry points doing I/O, and external calls (client spans).
 //!   Boundary spans declare `error.type = tracing::field::Empty` and end with

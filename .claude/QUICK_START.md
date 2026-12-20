@@ -1,6 +1,7 @@
 # Quick Start
 
-> Auto-loaded at session start. Build/test/service commands, per-worktree ports, browser tests.
+> Reference, read on demand: the everyday commands are in `CLAUDE.md`. Build/test/service
+> commands, per-worktree ports, browser tests.
 
 ## Build & Test (run from the relevant project dir)
 
@@ -47,7 +48,7 @@ explicitly. `stripe-listen` (`just api stripe-listen`) forwards Stripe webhooks 
 API; it is only useful with `[application.billing]` configured.
 
 ```bash
-just run               # start pg+redis then open the processes TUI — HUMANS ONLY, needs a TTY
+just run               # start pg+redis then open the processes TUI (needs a TTY: people only)
 just run-detached      # AGENTS: start pg+redis headless (no TUI) and wait until ready; idempotent
 just down              # stop the stack started by run or run-detached
 just start ui-api      # start one process: ui-api | ui-workers | ui-web | postgres | redis
@@ -86,7 +87,7 @@ so **Postgres and Redis must be running or the commit fails**.
 
 ```bash
 devenv shell -- just run-detached         # pg + redis (idempotent)
-devenv shell -- git commit -m "..."       # hook uses this worktree's ports
+direnv exec . git commit -m "..."         # hook uses this worktree's ports
 ```
 
 Don't skip the hook with `--no-verify`.
@@ -101,10 +102,10 @@ just api generate-user   # seeds test+{uuid}@test.com / test-password-123456 wit
 
 ```bash
 wt switch --create my-feature --yes   # isolated ports, written into devenv.local.nix
-devenv shell -- <command>            # REQUIRED: run with the worktree env loaded
+devenv shell -- <command>            # run with the worktree env loaded
 ```
 
-Each worktree gets **its own ports**, NOT 5432/6379. On create, worktrunk
+Each worktree gets its own ports, not 5432/6379. On create, worktrunk
 (`.config/wt.toml` pre-start hook) writes `devenv.local.nix` with branch-hashed ports:
 `services.postgres.port`, `services.redis.port` and `processes.<name>.ports.http.allocate` for
 `ui-api` `ui-workers` `ui-web` `caddy`. devenv merges `devenv.local.nix` into `devenv.nix` (whose
@@ -116,7 +117,7 @@ derived from the port devenv allocated, which moves up when the base port is bus
 
 - **`devenv.local.nix` is the source of truth for this worktree's ports** — read it (or
   `just print-env-info`) to learn where pg/redis/API/web live.
-- **Always prefix with `devenv shell --`.** A bare command outside a devenv shell does NOT
+- **Always prefix with `devenv shell --`.** A bare command outside a devenv shell does not
   load `devenv.local.nix`, so it silently falls back to ports 5432/6379 — wrong DB, and it
   collides with any local Docker postgres on 5432.
 - **Claude Code Bash calls load the worktree env automatically** (`SessionStart` hook

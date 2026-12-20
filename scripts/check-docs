@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Checks the agent docs. With file arguments, checks only those files.
 #   DOC-01: relative links in CLAUDE.md, AGENTS.md and .claude/**/*.md resolve.
-#   DOC-02: backticked repo paths in .claude/*.md exist; every `just <recipe>` named exists.
+#   DOC-02: backticked repo paths in .claude/*.md and .claude/rules/*.md exist; every `just <recipe>` named exists.
 #   DOC-03: AGENTS.md is a symlink to CLAUDE.md or byte-identical to it.
-# .claude/completions, .claude/sessions and .claude/docs/archive are historical and skipped.
+#   DOC-04: every .claude/rules/*.md has a paths: list and each glob matches a tracked file.
+# .claude/sessions and .claude/docs/archive are historical and skipped.
 set -euo pipefail
 
 caller_dir=$(pwd -P)
@@ -20,7 +21,7 @@ fail() {
 
 is_historical() {
     case "$1" in
-        .claude/completions/* | .claude/sessions/* | .claude/docs/archive/*) return 0 ;;
+        .claude/sessions/* | .claude/docs/archive/*) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -59,6 +60,19 @@ check_refs() {
     done < <(rg --no-heading --line-number --only-matching --replace '$1' '`([^`]+)`' "$file" || true)
 }
 
+check_rule_paths() {
+    local file=$1 globs glob
+    globs=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1' "$file" |
+        sed -n 's/^  - "\(.*\)"$/\1/p')
+    [[ -n "$globs" ]] || {
+        fail "$file:1" "DOC-04 rule without a paths: list"
+        return
+    }
+    while read -r glob; do
+        [[ -n "$(git ls-files -- ":(glob)$glob")" ]] || fail "$file:1" "DOC-04 paths glob matches no tracked file: $glob"
+    done <<< "$globs"
+}
+
 check_agents_md() {
     [[ "$(readlink AGENTS.md)" == "CLAUDE.md" ]] || cmp -s AGENTS.md CLAUDE.md ||
         fail "AGENTS.md:1" "DOC-03 AGENTS.md is neither a symlink to CLAUDE.md nor identical to it"
@@ -70,6 +84,11 @@ check_file() {
         CLAUDE.md | AGENTS.md)
             check_links "$file"
             check_agents_md
+            ;;
+        .claude/rules/*.md)
+            check_links "$file"
+            check_refs "$file"
+            check_rule_paths "$file"
             ;;
         .claude/*.md)
             is_historical "$file" && return

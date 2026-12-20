@@ -1,8 +1,13 @@
-# Observability — spans and attributes
+---
+paths:
+  - "api/src/**/*.rs"
+---
+
+# Observability: spans and attributes
 
 The API traces with `tracing` + OpenTelemetry. The source of truth is the module docs of
-[`spans.rs`](../../../api/src/observability/spans.rs) (span boundaries) and
-[`attributes.rs`](../../../api/src/observability/attributes.rs) (attribute names).
+[`spans.rs`](../../api/src/observability/spans.rs) (span boundaries) and
+[`attributes.rs`](../../api/src/observability/attributes.rs) (attribute names).
 
 ## Attribute names
 
@@ -13,16 +18,16 @@ The API traces with `tracing` + OpenTelemetry. The source of truth is the module
 - Domain attributes: dotted lower-case `<entity>.<attr>`, no `app.` prefix
   (`integration_connection.id`, `third_party_item.source_id`).
 - Vendor attributes under the vendor name: `slack.*`, `stripe.*`, `linear.*`.
-- New key → add a constant to `attributes.rs` first.
+- New key: add a constant to `attributes.rs` first.
 - Never put PII in span fields (e.g. `provider_user_id`, the email for Google).
   `just check-pii-logging` fails on `Pii::expose()` / `into_inner()` inside tracing macros.
 
 ## Span levels
 
-- **INFO spans only at boundaries**: HTTP root, job consumer, cron tick, CLI command, service
+- INFO spans only at boundaries: HTTP root, job consumer, cron tick, CLI command, service
   entry points doing I/O, external calls (client spans).
-- **DEBUG spans for internals**, never with `err`: the boundary records the failure once.
-- **No span** on per-item lookups, pure helpers and conversions.
+- DEBUG spans for internals, never with `err`: the boundary records the failure once.
+- No span on per-item lookups, pure helpers and conversions.
 
 ## Boundary spans and errors
 

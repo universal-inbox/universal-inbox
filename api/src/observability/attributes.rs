@@ -1,7 +1,7 @@
 //! Span and event attribute names, the single registry of every key the API
 //! records in its traces.
 //!
-//! Convention (see `.claude/docs/learnings/observability.md`):
+//! Convention (see `.claude/rules/observability.md`):
 //! - OpenTelemetry semantic conventions where they exist (`user.id`,
 //!   `error.type`, `http.*`, `url.*`, ...).
 //! - Domain attributes are dotted lower-case `<entity>.<attr>`, without any
