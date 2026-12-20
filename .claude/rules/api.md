@@ -19,9 +19,9 @@ MCP tools live in `api/src/mcp/` and follow the same rule.
 
 ## Services
 
-Services in `api/src/universal_inbox/` (`NotificationService`, `TaskService`,
-`IntegrationConnectionService`, `UserService`, `AuditService`, ...) are `async`, take a
-`&mut Transaction<'_, Postgres>`, and return `Result<_, UniversalInboxError>`.
+Services live in `api/src/universal_inbox/` (`NotificationService`, `TaskService`,
+`IntegrationConnectionService`, `UserService`, `AuditService`, ...). Their database operations are
+`async`, take a `&mut Transaction<'_, Postgres>`, and return `Result<_, UniversalInboxError>`.
 
 - `Arc<Service>` for shared ownership across the app.
 - `Weak<RwLock<Service>>` to break circular references (`NotificationService` <-> `TaskService`):
@@ -110,5 +110,7 @@ impl RegisterUserParameters {
 
 ## One transaction per request
 
-`begin()` -> one service method -> `commit()`, with `.context(...)` on each step. Transactions and
-repositories: [database patterns](database.md).
+`begin()` -> one service method -> `commit()`, with `.context(...)` on each step. Best-effort work
+that must not fail the request runs after the commit in its own transaction and only logs its
+error (sync scheduling in `list_notifications`). Transactions and repositories:
+[database patterns](database.md).

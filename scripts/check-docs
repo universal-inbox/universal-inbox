@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks the agent docs. With file arguments, checks only those files.
 #   DOC-01: relative links in CLAUDE.md, AGENTS.md and .claude/**/*.md resolve.
-#   DOC-02: backticked repo paths in .claude/*.md and .claude/rules/*.md exist; every `just <recipe>` named exists.
+#   DOC-02: backticked repo paths in CLAUDE.md, .claude/*.md and .claude/rules/*.md exist; every `just <recipe>` named exists.
 #   DOC-03: AGENTS.md is a symlink to CLAUDE.md or byte-identical to it.
 #   DOC-04: every .claude/rules/*.md has a paths: list and each glob matches a tracked file.
 # .claude/sessions and .claude/docs/archive are historical and skipped.
@@ -62,10 +62,14 @@ check_refs() {
 
 check_rule_paths() {
     local file=$1 globs glob
-    globs=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1' "$file" |
+    globs=$(awk 'NR == 1 && $0 != "---" { exit }
+        NR > 1 && $0 == "---" { exit }
+        /^paths:[[:space:]]*$/ { in_paths = 1; next }
+        /^[^ ]/ { in_paths = 0 }
+        in_paths' "$file" |
         sed -n 's/^  - "\(.*\)"$/\1/p')
     [[ -n "$globs" ]] || {
-        fail "$file:1" "DOC-04 rule without a paths: list"
+        fail "$file:1" "DOC-04 rule without a paths: list of '  - \"<glob>\"' lines"
         return
     }
     while read -r glob; do
@@ -81,7 +85,12 @@ check_agents_md() {
 check_file() {
     local file=$1
     case "$file" in
-        CLAUDE.md | AGENTS.md)
+        CLAUDE.md)
+            check_links "$file"
+            check_refs "$file"
+            check_agents_md
+            ;;
+        AGENTS.md)
             check_links "$file"
             check_agents_md
             ;;

@@ -7,7 +7,7 @@ paths:
 
 # Database patterns
 
-SQLx 0.8 and PostgreSQL.
+SQLx 0.9 and PostgreSQL.
 
 ## Repository traits
 
@@ -47,7 +47,8 @@ let mut transaction = service
 
 let result = service
     .list_tasks(&mut transaction, ...)
-    .await?;
+    .await
+    .context("Failed to list tasks")?;
 
 transaction
     .commit()
@@ -84,7 +85,7 @@ changes (e.g. only re-notify on `Created` / `Updated`).
 
 ## Sensitive data at rest
 
-Personal data and secrets are not stored in plaintext. `api/src/repository/data_encryption.rs`
+Emails, task bodies, third-party payloads and secrets are encrypted at rest (user names are not). `api/src/repository/data_encryption.rs`
 lists every encrypted column in `ENCRYPTED_COLUMNS` (`*_enc` columns, sealed with AAD tied to the
 row id; OAuth tokens too). Lookups by email use blind indexes. Add a new sensitive column there so
 the `data-encryption` CLI (encrypt-plaintext, key rotation, status) covers it. In the domain crate

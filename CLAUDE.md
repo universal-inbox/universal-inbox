@@ -8,15 +8,15 @@ crate (`src/`), Actix-web API (`api/`), Dioxus WASM frontend (`web/`).
 
 ```bash
 just check-all                    # lint + compile api, web and the domain crate (`just check`: domain crate only)
-just test "<filter>" [debug]      # domain crate tests; `cd api && just test` / `cd web && just test` for the others
+just test "<filter>" [RUST_LOG]   # domain crate tests; `cd api && just test` / `cd web && just test` for the others
 just api test-browser [filter]    # Playwright scenarios; rebuilds web/public first
 just run-detached                 # start Postgres + Redis headless (`just run` needs a TTY)
-just start|stop|logs <process>    # ui-api, ui-workers, ui-web, ...; `just status` lists them
+just start <process>              # ui-api, ui-workers, ui-web, ...; also `just stop`, `just logs`, `just status`
 just down                         # stop this worktree's stack
 just api ensure-db                # create the DB if missing, run migrations
 cd api && just check-db           # refresh api/.sqlx/ after changing a query! or the schema
 just check-docs                   # links, paths and recipes in the agent docs
-direnv exec . git commit          # the pre-commit hook needs this worktree's env
+devenv shell -- git commit        # the pre-commit hook needs this worktree's env
 ```
 
 More commands, ports and env: [`.claude/QUICK_START.md`](.claude/QUICK_START.md).
@@ -24,7 +24,7 @@ More commands, ports and env: [`.claude/QUICK_START.md`](.claude/QUICK_START.md)
 ## Gotchas
 
 - Each worktree has its own Postgres/Redis/API ports in `devenv.local.nix`. Outside the devenv
-  env (`devenv shell --` or `direnv exec .`), commands fall back to 5432/6379 and hit the wrong DB.
+  env (`devenv shell --`), commands fall back to 5432/6379 and hit the wrong DB.
 - The pre-commit hook runs `just test` when `.rs` files are staged, and `just api test-browser`
   for `api/` ones: start Postgres and Redis first. Don't use `--no-verify`.
 - With `SQLX_OFFLINE=true`, a changed `query!` fails to build until `cd api && just check-db`

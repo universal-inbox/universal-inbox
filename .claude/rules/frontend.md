@@ -35,9 +35,9 @@ mapping); don't fork a parallel one.
 
 ## CSS class hooks
 
-Some components (`Tag`, `StatusLeaf`, the `Card` Integration variant, the notification row
+Some components (`Tag`, the `Card` Integration variant, the notification row
 `.ui-nrow*`) emit legacy CSS class names beside their utilities. Pseudo-element dots, keyframe
-animations (`card-body-in`, `notif-enter`, `notif-dismiss-*`, `inbox-zero-pop`) and `:checked +`
+animations (`card-body-in`, `notif-enter`, `inbox-zero-pop`) and `:checked +`
 sibling cascades are anchored to those names: keep the class strings intact, and document
 load-bearing class names in the module doc-comment.
 

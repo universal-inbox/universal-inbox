@@ -87,7 +87,7 @@ so **Postgres and Redis must be running or the commit fails**.
 
 ```bash
 devenv shell -- just run-detached         # pg + redis (idempotent)
-direnv exec . git commit -m "..."         # hook uses this worktree's ports
+devenv shell -- git commit -m "..."       # hook uses this worktree's ports
 ```
 
 Don't skip the hook with `--no-verify`.
