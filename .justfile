@@ -47,6 +47,10 @@ check-pii-logging:
         exit 1
     fi
 
+check-sg:
+    ast-grep test
+    ast-grep scan
+
 [positional-arguments]
 check-docs *files:
     scripts/check-docs "$@"

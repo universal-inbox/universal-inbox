@@ -1,0 +1,16 @@
+id: trace-01-instrument-skip-all
+language: rust
+severity: error
+message: "#[instrument] must use skip_all"
+note: |
+  Without skip_all, every argument is recorded through its Debug impl, which can
+  send personal data and large payloads to telemetry. Use skip_all and record the
+  fields you need explicitly with fields(...).
+rule:
+  kind: attribute_item
+  regex: '^#\[(tracing::)?instrument\b'
+  not:
+    has:
+      stopBy: end
+      kind: identifier
+      regex: '^skip_all$'

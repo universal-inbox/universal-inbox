@@ -1,0 +1,20 @@
+id: trace-01-instrument-skip-all
+snapshots:
+  "#[instrument]\nfn fetch(user: User) {}\n":
+    labels:
+    - source: "#[instrument]"
+      style: primary
+      start: 0
+      end: 13
+  "#[tracing::instrument(level = \"debug\")]\nasync fn fetch() {}\n":
+    labels:
+    - source: "#[tracing::instrument(level = \"debug\")]"
+      style: primary
+      start: 0
+      end: 39
+  "#[tracing::instrument(skip(self))]\nfn fetch(&self) {}\n":
+    labels:
+    - source: "#[tracing::instrument(skip(self))]"
+      style: primary
+      start: 0
+      end: 34

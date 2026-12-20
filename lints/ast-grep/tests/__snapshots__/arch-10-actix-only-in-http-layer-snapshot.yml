@@ -1,0 +1,20 @@
+id: arch-10-actix-only-in-http-layer
+snapshots:
+  "fn respond() -> HttpResponse { HttpResponse::Ok().finish() }\n":
+    labels:
+    - source: HttpResponse
+      style: primary
+      start: 16
+      end: 28
+  "fn respond() -> actix_web::HttpResponse { todo!() }\n":
+    labels:
+    - source: actix_web
+      style: primary
+      start: 16
+      end: 25
+  "use actix_web::web::Bytes;\n":
+    labels:
+    - source: actix_web
+      style: primary
+      start: 4
+      end: 13
