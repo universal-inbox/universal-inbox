@@ -46,6 +46,7 @@ in
       fzf
       jq
       prek
+      ripgrep
       sccache
       hadolint
       pinact

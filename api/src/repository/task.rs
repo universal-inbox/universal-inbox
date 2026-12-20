@@ -459,10 +459,9 @@ impl TaskRepository for Repository {
         provider_kind: Option<IntegrationProviderKind>,
         user_id: UserId,
     ) -> Result<Vec<TaskSummary>, UniversalInboxError> {
-        // TODO: cleanup, only keep [a-zA-Z0-9]
         let ts_query = matches
             .split_whitespace()
-            .map(|word| format!("{word}:*"))
+            .map(|word| format!("'{}':*", word.replace('\\', "\\\\").replace('\'', "''")))
             .collect::<Vec<String>>()
             .join(" & ");
 

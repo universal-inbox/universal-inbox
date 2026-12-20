@@ -126,6 +126,22 @@ Feature: The tasks
       When that other user searches their tasks for "Task"
       Then I find no task
 
+    Scenario: Search operators typed in the query are ignored
+      Given I am connected to Todoist
+      And Todoist can list my projects
+      And a Todoist task called "release"
+      And a Todoist task called "mail" titled "Mail foo@example.com about 1.2", with the description "x"
+      When I search my tasks for "Release! (new) version:"
+      Then I find only the task "release"
+      When I search my tasks for "don't release"
+      Then I find only the task "release"
+      When I search my tasks for "foo@example.com"
+      Then I find only the task "mail"
+      When I search my tasks for "1.2"
+      Then I find only the task "mail"
+      When I search my tasks for "! | ()"
+      Then I find no task
+
     Scenario: Tasks are searched across providers or in one of them
       Given I am connected to Todoist
       And Todoist can list my projects

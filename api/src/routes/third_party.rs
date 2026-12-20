@@ -18,7 +18,6 @@ pub fn scope() -> Scope {
     ))
 }
 
-// TODO Claims should be limited to this usage (ie. not a general Claims type)
 pub async fn create_notification_third_party_item(
     third_party_item_data: web::Json<Box<ThirdPartyItemData>>,
     third_party_item_service: web::Data<Arc<RwLock<ThirdPartyItemService>>>,
