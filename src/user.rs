@@ -433,6 +433,9 @@ pub struct UserPreferences {
     /// shortcut) opens it in a background tab so focus stays on Universal
     /// Inbox. Defaults to `false` (foreground).
     pub open_links_in_background: bool,
+    /// The task manager whose project tree is mirrored into contexts (see
+    /// [`crate::context::context_provider`]). `None`: not chosen yet.
+    pub context_provider_kind: Option<IntegrationProviderKind>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -441,6 +444,7 @@ pub struct UserPreferences {
 pub struct UserPreferencesPatch {
     pub default_task_manager_provider_kind: Option<Option<IntegrationProviderKind>>,
     pub open_links_in_background: Option<bool>,
+    pub context_provider_kind: Option<Option<IntegrationProviderKind>>,
 }
 
 #[cfg(test)]

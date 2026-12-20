@@ -18,9 +18,11 @@ use crate::{
 
 mod attachment;
 mod ownership;
+mod provider;
 
 pub use attachment::*;
 pub use ownership::*;
+pub use provider::*;
 
 /// A named place work belongs to. Contexts form a tree and each has exactly one [`Note`].
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]

@@ -16,7 +16,7 @@ use universal_inbox::{
     HasHtmlUrl, Page,
     context::{
         Context as UiContext, ContextId, ContextSearchPurpose, ContextSearchResult, ContextStatus,
-        ContextStatusChange, MirroredProject, RootedParent, capabilities_of,
+        ContextStatusChange, MirroredProject, RootedParent, UpstreamProvider, capabilities_of,
         resolve_mirrored_parents, summarize_contexts,
     },
     integration_connection::provider::{IntegrationProviderKind, IntegrationProviderSource},
@@ -841,6 +841,10 @@ impl TaskService {
     /// lists), mirror them as contexts and bind the user's tasks living there to them, in one
     /// transaction. For Todoist, the stored default projects then migrate to contexts. Nothing
     /// for a task manager whose projects are not mirrored.
+    ///
+    /// Only the context provider mirrors its tree: the other task manager mirrors its inbox
+    /// alone, and the contexts mirrored from it are unbound first (see
+    /// [`TaskService::apply_context_provider`]).
     pub async fn sync_project_contexts(
         &self,
         user_id: UserId,
@@ -852,6 +856,11 @@ impl TaskService {
         let mut transaction = self.begin().await.context(format!(
             "Failed to create new transaction while syncing {provider} contexts for user {user_id}"
         ))?;
+        let context_provider = self
+            .apply_context_provider(&mut transaction, user_id)
+            .await?;
+        let is_context_provider =
+            context_provider.is_some_and(|context_provider| context_provider == provider);
         let mirrored: Vec<UiContext> = self
             .repository
             .list_contexts_for_user(&mut transaction, user_id)
@@ -859,9 +868,21 @@ impl TaskService {
             .into_iter()
             .filter(|context| context.mirrored_from() == Some(provider))
             .collect();
-        let projects = source
+        let projects: Vec<MirroredProject> = source
             .list_mirrored_projects(&mut transaction, user_id, &mirrored)
-            .await?;
+            .await?
+            .into_iter()
+            .filter(|project| is_context_provider || project.is_inbox)
+            .collect();
+        if !is_context_provider {
+            let upserts = self
+                .upsert_mirrored_contexts(&mut transaction, user_id, provider, projects)
+                .await?;
+            transaction.commit().await.context(format!(
+                "Failed to commit while syncing the {provider} inbox context for user {user_id}"
+            ))?;
+            return Ok(upserts);
+        }
         let listed: HashSet<ProjectId> = projects
             .iter()
             .map(|project| project.source_id.clone())
@@ -1737,12 +1758,31 @@ impl TaskService {
             )));
         }
 
-        let destination = match &patch.destination {
-            Some(destination) => Some(
+        let local_assignment = match &patch.destination {
+            Some(TaskDestination::Context(context_id)) => {
+                self.local_task_assignment(executor, task_id, *context_id, for_user_id)
+                    .await?
+            }
+            _ => None,
+        };
+        let patch_without_move;
+        let upstream_patch = match local_assignment {
+            Some(_) => {
+                patch_without_move = TaskPatch {
+                    destination: None,
+                    ..patch.clone()
+                };
+                &patch_without_move
+            }
+            None => patch,
+        };
+        let destination = match (local_assignment, &patch.destination) {
+            (Some(assignment), _) => Some(assignment),
+            (None, Some(destination)) => Some(
                 self.resolve_task_destination(executor, destination, for_user_id)
                     .await?,
             ),
-            None => None,
+            (None, None) => None,
         };
         let mut updated_task = self
             .repository
@@ -1790,7 +1830,7 @@ impl TaskService {
             } => {
                 self.apply_task_third_party_item_side_effect(
                     executor,
-                    patch,
+                    upstream_patch,
                     &task.source_item,
                     for_user_id,
                 )
@@ -1801,7 +1841,7 @@ impl TaskService {
                 {
                     self.apply_task_third_party_item_side_effect(
                         executor,
-                        patch,
+                        upstream_patch,
                         sink_item,
                         for_user_id,
                     )
@@ -1974,6 +2014,53 @@ impl TaskService {
         Ok(found.into_iter().map(|(_, result)| result).collect())
     }
 
+    /// The context `context_id` the task `task_id` is assigned to in Universal Inbox only, never
+    /// moved upstream: a task of the task manager that is not the context provider can go to any
+    /// active context. `None` for any other task: its task manager places it.
+    async fn local_task_assignment(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        task_id: TaskId,
+        context_id: ContextId,
+        user_id: UserId,
+    ) -> Result<Option<TaskProject>, UniversalInboxError> {
+        let Some(task_manager) = self
+            .repository
+            .get_one_task(executor, task_id)
+            .await?
+            .filter(|task| task.user_id == user_id)
+            .and_then(|task| task.task_manager())
+        else {
+            return Ok(None);
+        };
+        let context_provider = destination::context_provider(&self.repository, executor, user_id)
+            .await?
+            .map(IntegrationProviderKind::from);
+        if context_provider.is_none_or(|context_provider| context_provider == task_manager) {
+            return Ok(None);
+        }
+        let context = self
+            .repository
+            .get_context(executor, context_id)
+            .await?
+            .filter(|context| context.user_id == user_id)
+            .ok_or_else(|| {
+                UniversalInboxError::UnresolvedTaskDestination(format!(
+                    "Project {context_id} does not exist"
+                ))
+            })?;
+        if context.status != ContextStatus::Active {
+            return Err(UniversalInboxError::UnresolvedTaskDestination(format!(
+                "‘{}’ is {}, so it takes no task. Choose another context.",
+                context.name,
+                context.status.to_string().to_lowercase()
+            )));
+        }
+        Ok(Some(TaskProject {
+            context_id: context.id,
+        }))
+    }
+
     /// `destination` as the task is bound to it: its context, which for a TickTick project must
     /// be mirrored already. A destination that does not resolve is an error, nothing is created.
     pub async fn resolve_task_destination(
@@ -2000,7 +2087,7 @@ impl TaskService {
                 self.ticktick_service
                     .resolve_project_for_user(executor, project_id, user_id)
                     .await?;
-                let context_id = self
+                let mirrored = self
                     .repository
                     .get_mirrored_context_id(
                         executor,
@@ -2008,12 +2095,25 @@ impl TaskService {
                         IntegrationProviderKind::TickTick,
                         &TickTickList::of_project_id(&project_id.0).source_id(),
                     )
-                    .await?
-                    .ok_or_else(|| {
-                        UniversalInboxError::UnresolvedTaskDestination(format!(
-                            "The TickTick project {project_id} is not synchronized yet"
-                        ))
-                    })?;
+                    .await?;
+                if let Some(context_id) = mirrored {
+                    return Ok(TaskProject { context_id });
+                }
+                let ticktick_is_context_provider =
+                    destination::context_provider(&self.repository, executor, user_id).await?
+                        == Some(UpstreamProvider::TickTick);
+                if ticktick_is_context_provider {
+                    return Err(UniversalInboxError::UnresolvedTaskDestination(format!(
+                        "The TickTick project {project_id} is not synchronized yet"
+                    )));
+                }
+                let context_id = destination::inbox_context_id(
+                    &self.repository,
+                    executor,
+                    user_id,
+                    IntegrationProviderKind::TickTick,
+                )
+                .await?;
                 Ok(TaskProject { context_id })
             }
         }

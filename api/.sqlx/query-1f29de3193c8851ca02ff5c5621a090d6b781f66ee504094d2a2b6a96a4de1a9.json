@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT\n                  (\n                    SELECT id\n                    FROM context\n                    WHERE user_id = $1\n                      AND binding_provider = $2::integration_provider_kind\n                      AND binding_source_id = $3\n                      AND binding_mirrored\n                  ) as context_id,\n                  (\n                    SELECT context_provider_kind\n                    FROM user_preferences\n                    WHERE user_id = $1\n                  ) as setting\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "context_id",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "setting",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "integration_provider_kind",
+            "kind": {
+              "Enum": [
+                "Github",
+                "Todoist",
+                "Linear",
+                "GoogleMail",
+                "Slack",
+                "TickTick",
+                "GoogleCalendar",
+                "API",
+                "GoogleDrive",
+                "Notion"
+              ]
+            }
+          }
+        },
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "1f29de3193c8851ca02ff5c5621a090d6b781f66ee504094d2a2b6a96a4de1a9"
+}
