@@ -205,3 +205,6 @@ pub mod test_helpers {
         serde_json::from_str::<T>(&input_str).unwrap()
     }
 }
+
+#[tracing::instrument]
+fn seeded_violation() {}
