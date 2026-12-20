@@ -222,7 +222,7 @@ in
 
   profiles.dylint.module = {
     enterShell = ''
-      rustup toolchain install ${dylintNightly} --profile minimal \
+      rustup toolchain list | grep -q '^${dylintNightly}-' || rustup toolchain install ${dylintNightly} --profile minimal \
         --component rustc-dev,llvm-tools-preview,rust-src --target wasm32-unknown-unknown
       rustup toolchain link devenv-stable ${config.languages.rust.toolchainPackage}
       rustup default devenv-stable
