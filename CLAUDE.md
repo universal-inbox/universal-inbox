@@ -35,6 +35,8 @@ More commands, ports and env: [`.claude/QUICK_START.md`](.claude/QUICK_START.md)
   link only) and rebuild.
 - Stop the worktree's processes (`just down`, then `just status`) before `wt remove` or `wt merge`.
 - `just web run` rewrites the backend port in `web/Dioxus.toml`: revert it before committing.
+- Project lint rules take no inline exception. When one is wrong for your case, file an
+  exception request instead of bending the code: [`lints/README.md`](lints/README.md).
 
 ## Area rules
 

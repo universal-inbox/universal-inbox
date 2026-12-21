@@ -1,0 +1,69 @@
+id: hyg-02-no-inline-exception
+valid:
+  - |
+    // A plain comment about ast-grep rules.
+    fn fetch() {}
+  - |
+    #[expect(clippy::too_many_lines, reason = "one match per provider")]
+    fn dispatch() {}
+  - |
+    #[cfg_attr(test, derive(Debug))]
+    struct Item;
+  - |
+    #[expect(clippy::large_enum_variant, reason = "boxed elsewhere")]
+    enum Event { A }
+  - |
+    #[expect(clippy::allow_attributes, reason = "generated code")]
+    fn generated() {}
+  - |
+    #[expect(clippy::too_many_lines, reason = "clippy::all and dylint_lib mention")]
+    fn dispatch() {}
+  - |
+    #[cfg(all(test, unix))]
+    fn unix_only() {}
+  - |
+    #[deny(clippy::all)]
+    fn strict() {}
+  - |
+    #[doc = "dylint_lib"]
+    fn documented() {}
+invalid:
+  - |
+    #[allow /* why */ (clippy::disallowed_methods)]
+    fn fetch() {}
+  - |
+    #[cfg_attr(test, allow(clippy::disallowed_types))]
+    fn fetch() {}
+  - |
+    // ast-grep-ignore
+    fn fetch() {}
+  - |
+    // ast-grep-ignore: arch-10-actix-only-in-http-layer
+    use actix_web::HttpResponse;
+  - |
+    /* ast-grep-ignore */
+    fn fetch() {}
+  - |
+    #[cfg_attr(dylint_lib = "ui_lints", expect(ui_lints::pii_in_tracing))]
+    fn fetch() {}
+  - |
+    #![cfg_attr(dylint_lib = "ui_lints", allow(ui_lints::pii_in_tracing))]
+  - |
+    #[expect(clippy::disallowed_methods, reason = "legacy")]
+    fn fetch() {}
+  - |
+    #[allow(clippy::disallowed_types)]
+    struct Item;
+  - |
+    #![expect(clippy::too_many_lines, clippy::disallowed_macros, reason = "x")]
+  - |
+    #[allow(clippy::style)]
+    fn fetch() {}
+  - |
+    #[expect(clippy::all, reason = "x")]
+    fn fetch() {}
+  - |
+    #![allow(clippy::restriction)]
+  - |
+    #[expect(clippy::too_many_lines, reason = "see (x)", clippy :: disallowed_methods)]
+    fn fetch() {}
