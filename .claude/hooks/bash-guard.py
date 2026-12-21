@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
-SEPARATORS = {";", "&", "&&", "|", "||", "(", ")", "\n", ";;", "|&"}
+PUNCTUATION = ";&|()\n"
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 TRANSPARENT_COMMANDS = {"command", "exec", "time", "nohup", "rtk"}
 ENV_OPTIONS_WITH_ARG = {"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}
@@ -48,6 +48,21 @@ JUST_OPTIONS_WITH_ARG = {
     "--list-prefix",
 }
 JUST_OPTIONS_CHANGING_JUSTFILE = {"-f", "--justfile", "-d", "--working-directory"}
+JUST_OPTIONS_NOT_RUNNING = {
+    "-s",
+    "--show",
+    "-l",
+    "--list",
+    "--summary",
+    "--dump",
+    "--evaluate",
+    "--edit",
+    "-n",
+    "--dry-run",
+    "--usage",
+    "--groups",
+    "--variables",
+}
 JUSTFILE_NAMES = {"justfile", ".justfile"}
 
 NO_VERIFY_FIX = (
@@ -69,7 +84,8 @@ MBX_CLEAN_FIX = (
 
 
 def tokenize(command):
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|()\n")
+    command = command.replace("\\\n", "")
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=PUNCTUATION)
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
     try:
@@ -78,10 +94,14 @@ def tokenize(command):
         return command.replace("\n", " \n ").split(" ")
 
 
+def is_separator(token):
+    return bool(token) and all(char in PUNCTUATION for char in token)
+
+
 def segments(command):
     segment = []
     for token in tokenize(command):
-        if token in SEPARATORS:
+        if is_separator(token):
             if segment:
                 yield segment
             segment = []
@@ -172,18 +192,26 @@ def nearest_justfile_dir(cwd):
 
 
 def runs_root_just_run(args, cwd):
-    if any(arg.split("=", 1)[0] in JUST_OPTIONS_CHANGING_JUSTFILE for arg in args):
+    options = {arg.split("=", 1)[0] for arg in args}
+    if options & (JUST_OPTIONS_CHANGING_JUSTFILE | JUST_OPTIONS_NOT_RUNNING):
         return False
     if first_positional(args, JUST_OPTIONS_WITH_ARG) != "run":
         return False
     return nearest_justfile_dir(cwd) == PROJECT_DIR
 
 
-def change_directory(cwd, args):
-    if not args or args[0] in {"-", "~"}:
-        return None
-    target = Path(os.path.expanduser(args[-1]))
-    return (cwd / target).resolve()
+def change_directory(cwd, previous, args):
+    targets = [arg for arg in args if not arg.startswith("-") or arg == "-"]
+    if not targets:
+        return Path.home().resolve(), cwd
+    if targets[-1] == "-":
+        return previous, cwd
+    target = Path(os.path.expanduser(targets[-1]))
+    if target.is_absolute():
+        return target.resolve(), cwd
+    if cwd is None:
+        return None, cwd
+    return (cwd / target).resolve(), cwd
 
 
 def violation(argv, cwd):
@@ -216,9 +244,10 @@ def main():
     payload = json.load(sys.stdin)
     command = payload.get("tool_input", {}).get("command", "")
     cwd = Path(payload.get("cwd") or os.getcwd()).resolve()
+    previous = None
     for argv in segments(command):
         if argv[0] == "cd":
-            cwd = change_directory(cwd, argv[1:])
+            cwd, previous = change_directory(cwd, previous, argv[1:])
             continue
         message = violation(argv, cwd)
         if message:

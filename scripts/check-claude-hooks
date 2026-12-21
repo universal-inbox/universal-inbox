@@ -1,61 +1,88 @@
 #!/usr/bin/env bash
-# Runs .claude/hooks/bash-guard.py on a table of commands and checks each verdict.
+# Runs .claude/hooks/bash-guard.py on a table of commands and checks each verdict:
+# allow, or the rule whose fix message the guard printed.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 guard="$root/.claude/hooks/bash-guard.py"
 failures=0
 
+rule_of() {
+    case "$1" in
+        *"pre-commit hook is a required gate"*) echo no-verify ;;
+        *"SKIP= turns prek hooks off"*) echo skip ;;
+        *"needs a TTY"*) echo just-run ;;
+        *"shared by every worktree"*) echo mbx-clean ;;
+        *) echo "unknown message: $1" ;;
+    esac
+}
+
 check() {
-    local expected=$1 cwd=$2 command=$3 status=0
-    jq -n --arg command "$command" --arg cwd "$cwd" \
+    local expected=$1 cwd=$2 command=$3 status=0 message verdict
+    message=$(jq -n --arg command "$command" --arg cwd "$cwd" \
         '{tool_name: "Bash", tool_input: {command: $command}, cwd: $cwd}' \
-        | python3 -I "$guard" 2>/dev/null || status=$?
-    local verdict=allow
-    [ "$status" -eq 2 ] && verdict=deny
-    if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then
-        verdict="error($status)"
-    fi
+        | python3 -I "$guard" 2>&1) || status=$?
+    case "$status" in
+        0) verdict=allow ;;
+        2) verdict=$(rule_of "$message") ;;
+        *) verdict="error($status)" ;;
+    esac
     if [ "$verdict" != "$expected" ]; then
         echo "HOOK-01: expected $expected, got $verdict (cwd $cwd): $command" >&2
         failures=$((failures + 1))
     fi
 }
 
-deny() { check deny "$root" "$1"; }
+deny() { check "$1" "$root" "$2"; }
 allow() { check allow "$root" "$1"; }
 
-deny 'git commit --no-verify -m x'
-deny 'git commit --no-ver -m x'
-deny 'git commit -n -m x'
-deny 'git commit -nm x'
-deny 'git commit -an -m x'
-deny 'git commit --amend --no-edit -n'
-deny 'git -C . commit --no-verify -m x'
-deny 'git -c user.name=x commit -n -m x'
-deny 'devenv shell -- git commit -n -m x'
-deny 'direnv exec . git commit --no-verify -m x'
-deny 'rtk git commit --no-verify -m x'
-deny 'git add -A && git commit --no-verify -m x'
-deny 'git status
+deny no-verify 'git commit --no-verify -m x'
+deny no-verify 'git commit --no-ver -m x'
+deny no-verify 'git commit -n -m x'
+deny no-verify 'git commit -nm x'
+deny no-verify 'git commit -an -m x'
+deny no-verify 'git commit --amend --no-edit -n'
+deny no-verify 'git -C . commit --no-verify -m x'
+deny no-verify 'git -c user.name=x commit -n -m x'
+deny no-verify 'devenv shell -- git commit -n -m x'
+deny no-verify 'direnv exec . git commit --no-verify -m x'
+deny no-verify 'rtk git commit --no-verify -m x'
+deny no-verify 'git add -A && git commit --no-verify -m x'
+deny no-verify 'git status
 git commit -n -m x'
-deny 'SKIP=test git commit -m x'
-deny 'env SKIP=fmt git commit -m x'
-deny 'devenv shell -- env SKIP=test git commit -m x'
-deny 'SKIP=clippy prek run -a'
-deny 'export SKIP=test && git commit -m x'
-deny 'just run'
-deny 'devenv shell -- just run'
-deny 'cd api && cd .. && just run'
-deny 'mbx clean'
-deny 'rm target && mbx clean'
+deny no-verify 'git status
+
+git commit --no-verify -m x'
+deny no-verify 'git status &&
+git commit --no-verify -m x'
+deny no-verify 'git commit -m x \
+  --no-verify'
+deny skip 'SKIP=test git commit -m x'
+deny skip 'env SKIP=fmt git commit -m x'
+deny skip 'devenv shell -- env SKIP=test git commit -m x'
+deny skip 'SKIP=clippy prek run -a'
+deny skip 'export SKIP=test && git commit -m x'
+deny just-run 'just run'
+deny just-run 'devenv shell -- just run'
+deny just-run 'cd api && cd .. && just run'
+deny just-run 'cd api && cd - && just run'
+deny just-run "cd && cd $root && just run"
+deny mbx-clean 'mbx clean'
+deny mbx-clean 'rm target && mbx clean'
 
 allow 'just run-detached'
 allow 'devenv shell -- just run-detached'
 allow 'just api run'
 allow 'just web run false'
+allow 'just --show run'
+allow 'just -n run'
 allow 'cd api && just run'
+allow 'cd && cd /tmp && pwd'
+allow 'cd ~ && ls'
+allow 'cd - && ls'
 allow 'git commit -m "no -n or --no-verify here"'
+allow 'git commit -m "first line
+-n on a quoted second line"'
 allow 'git commit -m -n'
 allow 'git commit -mn'
 allow 'git commit --message --no-verify'
@@ -74,7 +101,7 @@ allow 'echo "unterminated'
 
 check allow "$root/api" 'just run'
 check allow "$root/web" 'just run'
-check deny "$root/src" 'just run'
+check just-run "$root/src" 'just run'
 
 if [ "$failures" -gt 0 ]; then
     echo "check-claude-hooks: $failures failure(s)" >&2
