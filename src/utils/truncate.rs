@@ -68,3 +68,5 @@ mod tests {
         );
     }
 }
+
+pub const MBX_CI_TEST_MARKER: u32 = 1;
