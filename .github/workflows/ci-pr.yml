@@ -56,6 +56,12 @@ jobs:
       - name: Vet Rust dependencies
         if: success() || failure()
         run: just check-vet
+      - name: Check ast-grep rules
+        if: success() || failure()
+        run: just check-sg
+      - name: Check agent docs
+        if: success() || failure()
+        run: just check-docs
 
   build:
     name: Build
