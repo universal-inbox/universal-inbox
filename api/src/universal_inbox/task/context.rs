@@ -217,12 +217,12 @@ impl TaskService {
             .await
     }
 
-    /// The context provider of the user (see [`universal_inbox::context::context_provider`]),
-    /// stored once both task managers are connected, and the contexts mirrored from the other
-    /// task manager no longer mirrored, its inbox aside: they stay bound to their project, so a
-    /// Linear or Slack default set to one still sends its tasks there. The context tree stays
-    /// locked until the transaction ends: a sync mirrors the tree of the provider it read, while
-    /// a change of provider waits.
+    /// Returns the context provider of the user (see
+    /// [`universal_inbox::context::context_provider`]), stored once both task managers are
+    /// connected. The contexts mirrored from the other task manager, its inbox aside, stop being
+    /// mirrored: they stay bound to their project, so a Linear or Slack default set to one still
+    /// sends its tasks there. The context tree stays locked until the transaction ends: a sync
+    /// mirrors the tree of the provider it read, while a change of provider waits.
     #[tracing::instrument(
         level = "debug",
         skip_all,
