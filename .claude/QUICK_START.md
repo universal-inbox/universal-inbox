@@ -60,7 +60,7 @@ just print-env-info    # URLs/ports for web, API, Postgres, Redis
 
 Always run service/test commands through `devenv shell --` (or inside a shell auto-activated by
 `devenv hook`) so the worktree's ports load — see **Worktree** below. `just run-detached` is the headless
-equivalent of `just run`; agents must never call bare `just run` (TUI needs a TTY).
+equivalent of `just run`.
 
 ## Browser tests (`api/tests/browser_features/`, features in `api/tests/features/browser/`)
 
@@ -89,8 +89,6 @@ so **Postgres and Redis must be running or the commit fails**.
 devenv shell -- just run-detached         # pg + redis (idempotent)
 devenv shell -- git commit -m "..."       # hook uses this worktree's ports
 ```
-
-Don't skip the hook with `--no-verify`.
 
 ## Test Data
 

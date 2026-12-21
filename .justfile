@@ -55,6 +55,9 @@ check-sg:
 check-docs *files:
     scripts/check-docs "$@"
 
+check-claude-hooks:
+    scripts/check-claude-hooks
+
 format-all:
     cargo fmt --all
 

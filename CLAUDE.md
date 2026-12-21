@@ -26,13 +26,13 @@ More commands, ports and env: [`.claude/QUICK_START.md`](.claude/QUICK_START.md)
 - Each worktree has its own Postgres/Redis/API ports in `devenv.local.nix`. Outside the devenv
   env (`devenv shell --`), commands fall back to 5432/6379 and hit the wrong DB.
 - The pre-commit hook runs `just test` when `.rs` files are staged, and `just api test-browser`
-  for `api/` ones: start Postgres and Redis first. Don't use `--no-verify`.
+  for `api/` ones: start Postgres and Redis first.
 - With `SQLX_OFFLINE=true`, a changed `query!` fails to build until `cd api && just check-db`
   refreshes `api/.sqlx/`; commit those files with the change.
 - Tests overflow the stack when a `RUST_MIN_STACK` below `104857600` is exported: `unset` it
   (`.cargo/config.toml` sets the right value).
 - `target` is a per-worktree symlink: if a build sees another branch's code, `rm target` (the
-  link only) and rebuild. Never `mbx clean`: it deletes the shared directory.
+  link only) and rebuild.
 - Stop the worktree's processes (`just down`, then `just status`) before `wt remove` or `wt merge`.
 - `just web run` rewrites the backend port in `web/Dioxus.toml`: revert it before committing.
 
