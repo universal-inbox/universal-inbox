@@ -1,7 +1,14 @@
 #![recursion_limit = "256"]
 #[path = "../common/mod.rs"]
+#[expect(
+    dead_code,
+    reason = "shared with api_features, which uses helpers this binary doesn't"
+)]
 mod common;
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "shared with api_features, which uses helpers this binary doesn't"
+)]
 #[path = "../common/helpers/mod.rs"]
 mod helpers;
 mod test_api_client;

@@ -145,7 +145,10 @@ pub async fn mock_ticktick_create_task_service(
 /// Like [`mock_ticktick_create_task_service`] but also asserts the schedule
 /// fields derived from a `TaskTimeConfig` (`timeZone`, `startDate`, `dueDate`,
 /// `isAllDay`) are present in the outgoing create request body.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "besides the mock server and its response, each argument is a field the mock asserts in the TickTick create request body"
+)]
 pub async fn mock_ticktick_create_task_service_with_schedule(
     ticktick_mock_server: &MockServer,
     expected_title: &str,

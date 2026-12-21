@@ -132,7 +132,10 @@ pub async fn create_linear_task(
 
 /// Same shape as [`create_linear_task`] — a Linear-sourced task mirrored into a
 /// distinct sink item — but with TickTick as the task manager.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the Linear source and the TickTick sink each need their own connection and ids"
+)]
 pub async fn create_linear_task_with_ticktick_sink(
     app: &TestedApp,
     linear_issue: &LinearIssue,

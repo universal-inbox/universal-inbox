@@ -37,11 +37,9 @@ const CREATE_ATTEMPTS: u32 = 3;
 /// A leased test database. Dropping it releases the slot.
 pub struct TestDb {
     pub pool: Arc<PgPool>,
-    #[allow(dead_code)]
     pub database_name: String,
     /// Holds the slot's advisory lock for as long as this value lives. Never used directly:
     /// closing the socket — including by dying — is what releases the lock.
-    #[allow(dead_code)]
     lease: PgConnection,
 }
 
