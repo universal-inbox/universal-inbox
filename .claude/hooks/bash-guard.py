@@ -84,7 +84,8 @@ MBX_CLEAN_FIX = (
 
 
 def tokenize(command):
-    command = command.replace("\\\n", "")
+    # shlex drops the newline that ends a comment: doubling it keeps the command boundary.
+    command = command.replace("\\\n", "").replace("\n", "\n\n")
     lexer = shlex.shlex(command, posix=True, punctuation_chars=PUNCTUATION)
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True

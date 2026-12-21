@@ -57,6 +57,10 @@ deny no-verify 'git status &&
 git commit --no-verify -m x'
 deny no-verify 'git commit -m x \
   --no-verify'
+deny no-verify 'git status # check first
+git commit --no-verify -m x'
+deny no-verify '# commit without the hook
+git commit -n -m x'
 deny skip 'SKIP=test git commit -m x'
 deny skip 'env SKIP=fmt git commit -m x'
 deny skip 'devenv shell -- env SKIP=test git commit -m x'
