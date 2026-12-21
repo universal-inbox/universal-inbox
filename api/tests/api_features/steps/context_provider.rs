@@ -302,6 +302,51 @@ async fn a_task_for_a_ticktick_list_fails(world: &mut ApiWorld, list_id: String)
     );
 }
 
+#[then(
+    expr = "a Linear or Slack task for the context {string} starts in it, and goes to the Todoist project {string}"
+)]
+async fn a_task_for_a_context_goes_to_its_todoist_project(
+    world: &mut ApiWorld,
+    name: String,
+    project_id: String,
+) {
+    let context = context_named(world, &name).await;
+    let user_id = world.user().id;
+    let app = world.app.get().await;
+    let mut transaction = app.repository.begin().await.unwrap();
+    let default_project = DefaultProject::Context(context.id);
+
+    let project = destination::seed_task_project(
+        &app.repository,
+        &mut transaction,
+        user_id,
+        Some(&default_project),
+        IntegrationProviderKind::Todoist,
+    )
+    .await
+    .unwrap();
+    assert_eq!(project.context_id, context.id);
+
+    let sink = destination::resolve_default_destination(
+        &app.repository,
+        &mut transaction,
+        user_id,
+        Some(&default_project),
+    )
+    .await
+    .unwrap();
+    assert_eq!(sink, Some(TaskDestination::Context(context.id)));
+    let (_, upstream_project) = destination::resolve_todoist_context(
+        &app.repository,
+        &mut transaction,
+        user_id,
+        context.id,
+    )
+    .await
+    .unwrap();
+    assert_eq!(upstream_project, ProjectId(project_id));
+}
+
 async fn seed_from_a_ticktick_list(
     world: &mut ApiWorld,
     list_id: String,

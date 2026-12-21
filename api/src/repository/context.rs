@@ -75,10 +75,11 @@ pub trait ContextRepository {
         executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
     ) -> Result<ContextProviderInputs, UniversalInboxError>;
-    /// Unbind the contexts mirrored from any task manager but `kept`, their inbox aside: they
-    /// become Universal Inbox's own and keep their name, parent, status, note, attachments and
-    /// tasks. Returns the contexts unbound.
-    async fn unbind_mirrored_contexts(
+    /// Stop mirroring the contexts mirrored from any task manager but `kept`, their inbox aside:
+    /// Universal Inbox owns their name and parent from then on, and they keep their status, note,
+    /// attachments, tasks and the project they are bound to, where a new task for them goes.
+    /// Returns the contexts no longer mirrored.
+    async fn stop_mirroring_contexts(
         &self,
         executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
@@ -582,7 +583,7 @@ impl ContextRepository for Repository {
         skip_all,
         fields({ attr::USER_ID } = user_id.to_string())
     )]
-    async fn unbind_mirrored_contexts(
+    async fn stop_mirroring_contexts(
         &self,
         executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
@@ -592,11 +593,7 @@ impl ContextRepository for Repository {
             ContextRow,
             r#"
                 UPDATE context
-                SET
-                  binding_provider = NULL,
-                  binding_source_id = NULL,
-                  binding_mirrored = NULL,
-                  updated_at = $3
+                SET binding_mirrored = FALSE, updated_at = $3
                 WHERE user_id = $1
                   AND binding_mirrored
                   AND binding_provider <> $2::integration_provider_kind
@@ -621,7 +618,7 @@ impl ContextRepository for Repository {
         )
         .fetch_all(&mut **executor)
         .await
-        .context("Failed to unbind mirrored contexts in storage")?
+        .context("Failed to stop mirroring contexts in storage")?
         .into_iter()
         .map(Context::try_from)
         .collect()

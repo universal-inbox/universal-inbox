@@ -3,7 +3,8 @@ Feature: One context provider when Todoist and TickTick are both connected
   default, or the one already mirrored when the second task manager connects. The other task
   manager keeps working as a task sink: its inbox is its one mirrored context, its projects
   create no context, and its tasks can go to any context, here only. Switching keeps the old
-  provider's contexts, as local ones, and mirrors the new tree on the next sync.
+  provider's contexts, as local ones still bound to their project, and mirrors the new tree on
+  the next sync.
 
   Background:
     Given I am signed in
@@ -49,11 +50,29 @@ Feature: One context provider when Todoist and TickTick are both connected
       Then my contexts are, each with an empty note:
         | name          | project  | mirrored | parent   | status |
         | Todoist Inbox | T0       | yes      |          | Active |
-        | Work          |          | no       |          | Active |
+        | Work          | W        | no       |          | Active |
         | Personal      | group:f1 | yes      |          | Active |
         | Errands       | l1       | yes      | Personal | Active |
         | Inbox         | inbox    | yes      |          | Active |
       And the task of the TickTick item "t_errand" is in the context "Errands"
+
+    Scenario: Switching back to Todoist keeps its former contexts as they are, with no duplicate
+      Given I sync my TickTick tasks, whatever the time since the last sync
+      When I sync the tasks of my Todoist connection, which reports no item
+      And I set my context provider to TickTick
+      And I set my context provider to Todoist
+      And I sync the tasks of my Todoist connection again, which reports no item
+      Then my contexts are, each with an empty note:
+        | name          | project | mirrored | parent | status |
+        | Todoist Inbox | T0      | yes      |        | Active |
+        | Work          | W       | no       |        | Active |
+        | Inbox         | inbox   | yes      |        | Active |
+
+    Scenario: After a switch to TickTick, a Linear or Slack task for a former Todoist context stays in it here, and goes to its Todoist project
+      Given I sync my TickTick tasks, whatever the time since the last sync
+      When I sync the tasks of my Todoist connection, which reports no item
+      And I set my context provider to TickTick
+      Then a Linear or Slack task for the context "Work" starts in it, and goes to the Todoist project "W"
 
     Scenario: Disconnecting the context provider and connecting it again moves nothing, and a new top-level context is local meanwhile
       Given I set my context provider to TickTick
