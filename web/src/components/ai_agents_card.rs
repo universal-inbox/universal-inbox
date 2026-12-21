@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 //! "AI Agents (MCP)" settings card.
 //!
 //! Rendered in the **Utility services** section of the integrations settings

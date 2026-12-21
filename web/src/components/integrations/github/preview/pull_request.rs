@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use std::{collections::HashMap, default::Default};
 
 use chrono::{DateTime, Utc};

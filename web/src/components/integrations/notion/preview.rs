@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use chrono::{DateTime, Utc};
 use dioxus::prelude::*;
 use notion_blocks_render::{NotionRenderOptions, render_rich_text_as_html};

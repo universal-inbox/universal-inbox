@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 //! Building blocks of the audit log page and of the History drawer.
 
 use chrono::{DateTime, Local, NaiveDateTime, Utc};

@@ -32,9 +32,6 @@
 //! }
 //! ```
 
-#![allow(non_snake_case)]
-#![allow(dead_code)]
-
 use dioxus::prelude::*;
 
 /// Two-column label/value grid. Container for [`MetadataItem`] rows used in

@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use std::{fmt::Display, marker::PhantomData, str::FromStr};
 
 use dioxus::prelude::*;

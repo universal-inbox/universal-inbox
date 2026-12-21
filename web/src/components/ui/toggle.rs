@@ -48,8 +48,10 @@
 //! }
 //! ```
 
-#![allow(non_snake_case)]
-#![allow(dead_code)]
+#![expect(
+    dead_code,
+    reason = "ToggleSize::Sm has no caller: the sidebar keeps raw ui-toggle markup because ToggleSwitch would nest its label and input inside a button"
+)]
 
 use dioxus::prelude::*;
 

@@ -56,9 +56,6 @@
 //! }
 //! ```
 
-#![allow(non_snake_case)]
-#![allow(dead_code)]
-
 use dioxus::prelude::*;
 
 use crate::route::Route;

@@ -11,9 +11,6 @@
 //! modal (`DeleteAllConfirmationModal`) uses FlyonUI's stock
 //! `.modal-header` / `.modal-body` / `.modal-footer` instead.
 
-#![allow(non_snake_case)]
-#![allow(dead_code)]
-
 use dioxus::prelude::*;
 
 /// Modal header with an UPPERCASE eyebrow, an h2 title, and a top-right close

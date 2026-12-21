@@ -5,8 +5,6 @@
 //! plumbing so call sites only need to provide an `on_change` and (optionally)
 //! a `provider_kind` to filter against.
 
-#![allow(non_snake_case)]
-
 use dioxus::prelude::*;
 use gloo_timers::future::TimeoutFuture;
 use log::error;

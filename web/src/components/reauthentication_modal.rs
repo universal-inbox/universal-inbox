@@ -1,4 +1,3 @@
-#![allow(non_snake_case)]
 //! Re-authentication modal driven by `REAUTHENTICATION_TRIGGER`. Mounted once
 //! at app level so any sensitive account operation the API refuses for lack
 //! of a recent login can ask the user to confirm their identity, with any of

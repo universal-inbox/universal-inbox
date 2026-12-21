@@ -1,6 +1,3 @@
-#![allow(non_snake_case)]
-#![allow(dead_code)]
-
 //! Card compound component family.
 //!
 //! Three card surfaces map to three outer class hooks:

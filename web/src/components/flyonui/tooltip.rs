@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use std::fmt;
 
 use dioxus::prelude::dioxus_core::use_drop;
@@ -61,7 +59,10 @@ pub fn Tooltip(
     }
 }
 
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "mirrors every FlyonUI tooltip placement; screens use only Top, Bottom, Left and Right"
+)]
 #[derive(PartialEq, Clone)]
 pub enum TooltipPlacement {
     Top,

@@ -47,9 +47,6 @@
 //! a single `<div>` with text-only styling so it can be reused as a section
 //! label inside cards, settings panels, and detail panes.
 
-#![allow(non_snake_case)]
-#![allow(dead_code)]
-
 use dioxus::prelude::*;
 
 /// Page-level title block with an optional subtitle and an optional trailing

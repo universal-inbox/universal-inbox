@@ -23,10 +23,10 @@
 //! - [`Tag`] — semantic state tag in lists and previews (open/review/urgent).
 //! - [`StatusLeaf`] — integration connection-status pill with leading dot.
 
-#![allow(non_snake_case)]
-// Variants and helpers are enumerated up-front for the design-system surface,
-// so some are unused for now.
-#![allow(dead_code)]
+#![expect(
+    dead_code,
+    reason = "the Open, Review, Urgent and Mention tag variants and the Syncing status are part of the design-system palette before a screen uses them"
+)]
 
 use dioxus::prelude::*;
 

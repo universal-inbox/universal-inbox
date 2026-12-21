@@ -13,9 +13,6 @@
 //! `data-ui-select-popover` attributes published by `UISelect` (see
 //! `web/src/components/ui/select.rs`).
 
-#![allow(non_snake_case)]
-#![allow(dead_code)]
-
 use dioxus::prelude::*;
 
 use universal_inbox::integration_connection::provider::IntegrationProviderKind;

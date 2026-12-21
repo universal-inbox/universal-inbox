@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use std::ops::Deref;
 
 use chrono::{DateTime, Utc};

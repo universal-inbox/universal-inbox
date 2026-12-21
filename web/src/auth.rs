@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use log::{debug, error};
 
 use anyhow::{Context, Result};
@@ -33,7 +31,6 @@ use crate::{
 };
 
 #[component]
-#[allow(unused_variables)]
 pub fn AuthPage(query: String) -> Element {
     rsx! { Loading { label: "Authenticating..." } }
 }

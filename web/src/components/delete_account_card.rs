@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 //! "Delete my account" danger zone of the Profile page (GDPR right to
 //! erasure). The user re-types their email address (or `DELETE` when the
 //! account has no email) before the destructive button is enabled; the API

@@ -33,8 +33,6 @@
 //! }
 //! ```
 
-#![allow(non_snake_case)]
-
 use dioxus::prelude::*;
 
 /// Visual variant for [`ReactionChip`].

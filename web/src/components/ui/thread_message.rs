@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 //! Threaded-message row used by every detail preview that renders a
 //! conversation — Drive comments, Gmail threads, Slack threads, Linear issue
 //! comments, GitHub PR comments.

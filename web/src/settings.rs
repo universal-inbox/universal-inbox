@@ -32,7 +32,10 @@ impl Default for UISettings {
 impl UserSettings {
     pub const STORAGE_KEY: &'static str = "universal-inbox-settings";
 
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "only LocalStorageService::save_settings serializes settings, and only the unused details panel setters in model.rs reach it"
+    )]
     pub fn to_json(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string(self)
     }

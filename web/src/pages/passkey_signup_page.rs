@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use dioxus::prelude::dioxus_core::needs_update;
 use dioxus::prelude::*;
 use log::error;

@@ -1,4 +1,3 @@
-#![allow(non_snake_case)]
 //! Upgrade modal driven by `UPGRADE_TRIGGER`. Mounted once at app level
 //! (`NavBarLayout`) and pops whenever any API call sets a trigger. Calling
 //! services don't need to know it exists — they just write the trigger.

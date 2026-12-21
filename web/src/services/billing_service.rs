@@ -34,7 +34,10 @@ pub enum BillingAvailability {
 impl BillingAvailability {
     /// Returns `Some(state)` when billing is active, otherwise `None`.
     /// Useful for component-level `if let Some(state) = ...` guards.
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "guard helper for billing-gated components; none uses it yet"
+    )]
     pub fn as_state(&self) -> Option<&BillingState> {
         match self {
             BillingAvailability::Enabled(s) => Some(s),

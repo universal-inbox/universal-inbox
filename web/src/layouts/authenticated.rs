@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use chrono::Utc;
 use dioxus::prelude::{dioxus_core::use_drop, *};
 use gloo_timers::future::TimeoutFuture;

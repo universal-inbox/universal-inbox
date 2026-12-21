@@ -38,8 +38,6 @@
 //! }
 //! ```
 
-#![allow(non_snake_case)]
-
 use dioxus::prelude::*;
 
 /// Variant for status rows and dots — drives row background tint and dot

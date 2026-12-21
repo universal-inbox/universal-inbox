@@ -31,9 +31,6 @@
 //! (per the WHATWG HTML spec: "user input from a keyboard"), and
 //! `KeyboardHint` wraps the keys and the descriptive label in a flex row.
 
-#![allow(non_snake_case)]
-#![allow(dead_code)]
-
 use dioxus::prelude::*;
 
 /// Visual size of a [`Kbd`] keycap.
