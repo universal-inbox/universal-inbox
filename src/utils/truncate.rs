@@ -1,5 +1,7 @@
 use unicode_segmentation::UnicodeSegmentation;
 
+pub const MBX_CI_TEST_MARKER: u32 = 1;
+
 pub fn truncate_with_ellipse(
     s: &str,
     len: usize,
@@ -68,5 +70,3 @@ mod tests {
         );
     }
 }
-
-pub const MBX_CI_TEST_MARKER: u32 = 1;
