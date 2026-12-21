@@ -64,7 +64,7 @@ pub async fn list_integration_connections(
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "each argument sets one column of the stored connection that tests vary independently"
+    reason = "besides the app and user, each argument is a part of the stored connection that tests vary independently"
 )]
 pub async fn create_integration_connection(
     app: &TestedApp,
@@ -216,7 +216,7 @@ pub async fn create_and_mock_integration_connection(
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "each argument sets one part of the connection, its OAuth credential or its sync backoff state"
+    reason = "besides the app and user, each argument sets the connection, its OAuth credential or its sync backoff state"
 )]
 pub async fn create_and_mock_integration_connection_with_backoff(
     app: &TestedApp,

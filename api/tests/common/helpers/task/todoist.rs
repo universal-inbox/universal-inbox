@@ -90,7 +90,7 @@ pub async fn mock_todoist_item_add_service_expecting_one_call(
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "each argument is one field the mock matches in the Todoist item_add command"
+    reason = "besides the mock server, its returned item id and expected call count, each argument is a field the mock matches in the Todoist item_add command"
 )]
 async fn mount_item_add_mock(
     todoist_mock_server: &MockServer,

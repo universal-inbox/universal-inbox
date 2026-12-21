@@ -147,7 +147,7 @@ pub async fn mock_ticktick_create_task_service(
 /// `isAllDay`) are present in the outgoing create request body.
 #[expect(
     clippy::too_many_arguments,
-    reason = "each argument is one field the mock asserts in the TickTick create request body"
+    reason = "besides the mock server and its response, each argument is a field the mock asserts in the TickTick create request body"
 )]
 pub async fn mock_ticktick_create_task_service_with_schedule(
     ticktick_mock_server: &MockServer,
