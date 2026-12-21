@@ -50,7 +50,7 @@
 
 #![expect(
     dead_code,
-    reason = "UISelect keeps its full API (with_group, disabled, right placement, chips, multi-select list) before every part has a screen"
+    reason = "no screen uses UIMultiSelect, UISelectOption::with_group or PopoverPlacement::Right"
 )]
 
 use std::{

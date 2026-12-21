@@ -50,7 +50,7 @@
 
 #![expect(
     dead_code,
-    reason = "ToggleSize::Sm completes the design-system size scale before a screen uses it"
+    reason = "ToggleSize::Sm has no caller: the sidebar keeps raw ui-toggle markup because ToggleSwitch would nest its label and input inside a button"
 )]
 
 use dioxus::prelude::*;

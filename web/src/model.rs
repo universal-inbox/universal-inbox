@@ -32,17 +32,17 @@ pub struct UniversalInboxUIModel {
     pub is_history_open: bool,
     #[expect(
         dead_code,
-        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+        reason = "only ResizablePanel reads and sets the details panel layout, and no page renders it"
     )]
     details_panel_width: f64,
     #[expect(
         dead_code,
-        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+        reason = "only ResizablePanel reads and sets the details panel layout, and no page renders it"
     )]
     details_panel_height: f64,
     #[expect(
         dead_code,
-        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+        reason = "only ResizablePanel reads and sets the details panel layout, and no page renders it"
     )]
     details_panel_position: PanelPosition,
 }
@@ -86,7 +86,7 @@ impl UniversalInboxUIModel {
 
     #[expect(
         dead_code,
-        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+        reason = "only ResizablePanel reads and sets the details panel layout, and no page renders it"
     )]
     pub fn set_details_panel_width(&mut self, width: f64) {
         let clamped_width = width.clamp(20.0, 60.0);
@@ -100,7 +100,7 @@ impl UniversalInboxUIModel {
 
     #[expect(
         dead_code,
-        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+        reason = "only ResizablePanel reads and sets the details panel layout, and no page renders it"
     )]
     pub fn get_details_panel_width(&self) -> f64 {
         self.details_panel_width
@@ -108,7 +108,7 @@ impl UniversalInboxUIModel {
 
     #[expect(
         dead_code,
-        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+        reason = "only ResizablePanel reads and sets the details panel layout, and no page renders it"
     )]
     pub fn set_details_panel_height(&mut self, height: f64) {
         let clamped_height = height.clamp(20.0, 80.0);
@@ -122,7 +122,7 @@ impl UniversalInboxUIModel {
 
     #[expect(
         dead_code,
-        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+        reason = "only ResizablePanel reads and sets the details panel layout, and no page renders it"
     )]
     pub fn get_details_panel_height(&self) -> f64 {
         self.details_panel_height
@@ -130,7 +130,7 @@ impl UniversalInboxUIModel {
 
     #[expect(
         dead_code,
-        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+        reason = "only ResizablePanel reads and sets the details panel layout, and no page renders it"
     )]
     pub fn set_details_panel_position(&mut self, position: PanelPosition) {
         self.details_panel_position = position.clone();
@@ -143,7 +143,7 @@ impl UniversalInboxUIModel {
 
     #[expect(
         dead_code,
-        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+        reason = "only ResizablePanel reads and sets the details panel layout, and no page renders it"
     )]
     pub fn get_details_panel_position(&self) -> &PanelPosition {
         &self.details_panel_position
@@ -151,7 +151,7 @@ impl UniversalInboxUIModel {
 
     #[expect(
         dead_code,
-        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+        reason = "only ResizablePanel reads and sets the details panel layout, and no page renders it"
     )]
     pub fn toggle_details_panel_position(&mut self) {
         let new_position = match self.details_panel_position {

@@ -34,7 +34,7 @@ impl UserSettings {
 
     #[expect(
         dead_code,
-        reason = "only LocalStorageService::save_settings serializes settings, and nothing calls it yet"
+        reason = "only LocalStorageService::save_settings serializes settings, and only the unused details panel setters in model.rs reach it"
     )]
     pub fn to_json(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string(self)
