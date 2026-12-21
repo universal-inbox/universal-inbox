@@ -858,12 +858,13 @@ impl TaskService {
     /// for a task manager whose projects are not mirrored.
     ///
     /// Only the context provider mirrors its tree: the other task manager mirrors its inbox
-    /// alone, and the contexts mirrored from it are unbound first (see
+    /// alone, and the contexts mirrored from it stop being mirrored first (see
     /// [`TaskService::apply_context_provider`]). The projects are fetched before the context
     /// tree is locked: the context provider is read, and the tree written, under the lock only.
     /// Two syncs of the same task manager do not overlap, so no other sync rewrites the contexts
-    /// read before the fetch. A change of provider can still unbind them meanwhile: the sync then
-    /// mirrors the inbox alone, and the sweep re-reads the mirrored contexts under the lock.
+    /// read before the fetch. A change of provider can still stop mirroring them meanwhile: the
+    /// sync then mirrors the inbox alone, and the sweep re-reads the mirrored contexts under the
+    /// lock.
     pub async fn sync_project_contexts(
         &self,
         user_id: UserId,

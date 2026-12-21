@@ -219,8 +219,10 @@ impl TaskService {
 
     /// The context provider of the user (see [`universal_inbox::context::context_provider`]),
     /// stored once both task managers are connected, and the contexts mirrored from the other
-    /// task manager unbound, its inbox aside. The context tree stays locked until the transaction
-    /// ends: a sync mirrors the tree of the provider it read, while a change of provider waits.
+    /// task manager no longer mirrored, its inbox aside: they stay bound to their project, so a
+    /// Linear or Slack default set to one still sends its tasks there. The context tree stays
+    /// locked until the transaction ends: a sync mirrors the tree of the provider it read, while
+    /// a change of provider waits.
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -252,23 +254,23 @@ impl TaskService {
                 )
                 .await?;
         }
-        let unbound = self
+        let released = self
             .repository
-            .unbind_mirrored_contexts(executor, user_id, context_provider)
+            .stop_mirroring_contexts(executor, user_id, context_provider)
             .await?;
-        if !unbound.is_empty() {
+        if !released.is_empty() {
             info!(
                 { attr::USER_ID } = user_id.to_string(),
-                "Unbound {} context(s) mirrored from a task manager other than the context \
+                "Stopped mirroring {} context(s) of a task manager other than the context \
                  provider {context_provider}",
-                unbound.len()
+                released.len()
             );
         }
         Ok(Some(context_provider))
     }
 
-    /// Patch the preferences of the user. A change of context provider unbinds the contexts
-    /// mirrored from the previous one at once; the tree of the new one is mirrored on its next
+    /// Patch the preferences of the user. A change of context provider stops mirroring the
+    /// contexts of the previous one at once; the tree of the new one is mirrored on its next
     /// sync.
     #[tracing::instrument(
         level = "debug",
