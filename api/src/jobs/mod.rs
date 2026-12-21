@@ -41,7 +41,10 @@ pub mod sync;
 
 pub use envelope::{JobEnvelope, JobMakeSpan, JobStorage, connect_job_storage, push_job};
 
-#[allow(clippy::large_enum_variant)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a job is serialized to the queue right after it is built, so the size gap only affects short-lived values"
+)]
 #[derive(Debug, Serialize, Deserialize)]
 pub enum UniversalInboxJob {
     SyncNotifications(sync::SyncNotificationsJob),
@@ -107,7 +110,10 @@ impl UniversalInboxJob {
 /// Runs a job. Its root span is the `process` consumer span made by
 /// [`JobMakeSpan`], so the job's status and `error.type` are recorded on that
 /// span.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "job dispatch: receives every service a job variant may need"
+)]
 pub async fn handle_universal_inbox_job(
     JobEnvelope {
         job,
@@ -165,7 +171,10 @@ fn job_audit_actor(job: &UniversalInboxJob, enqueued_by: Option<AuditActor>) -> 
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "job dispatch: receives every service a job variant may need"
+)]
 async fn run_universal_inbox_job(
     job: UniversalInboxJob,
     task_id: TaskId,

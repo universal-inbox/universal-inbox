@@ -46,7 +46,10 @@ use manifest::{Action, Capture, MANIFEST, MANUAL, ScreenshotSpec, SeedState};
         { attr::ERROR_TYPE } = tracing::field::Empty
     )
 )]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "doc screenshot tool: receives every service it seeds data through, plus browser and output settings"
+)]
 pub async fn generate_doc_screenshots(
     user_service: Arc<UserService>,
     integration_connection_service: Arc<RwLock<IntegrationConnectionService>>,
@@ -243,7 +246,10 @@ async fn run_with_browser(
 /// navigates to the target path. Avoids re-downloading the ~74 MB debug WASM
 /// bundle for every spec, which is the main reason individual specs would
 /// time out at the 60s assertion deadline.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "doc screenshot tool: receives every service it seeds data through, plus browser and output settings"
+)]
 async fn run_state_group(
     browser: &playwright_rs::Browser,
     base_url: &str,

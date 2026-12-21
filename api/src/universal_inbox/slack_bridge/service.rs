@@ -45,7 +45,10 @@ impl SlackBridgeService {
         self.repository.begin().await
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one argument per field of the pending Slack action it records"
+    )]
     #[tracing::instrument(
         level = "debug",
         skip_all,

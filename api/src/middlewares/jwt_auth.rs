@@ -347,7 +347,10 @@ where
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "receives the request plus each JWT, session and bearer-token setting of the middleware"
+)]
 async fn authenticate<S, B, ClaimsType>(
     svc: Rc<S>,
     req: ServiceRequest,

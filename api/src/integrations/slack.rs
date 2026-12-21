@@ -617,7 +617,6 @@ impl SlackService {
         Ok(())
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(level = "debug", skip_all)]
     pub async fn fetch_item_from_event(
         &self,
@@ -764,7 +763,10 @@ impl SlackService {
         Ok(Some(references))
     }
 
-    #[allow(clippy::blocks_in_conditions, clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one argument per field of the Slack reaction event it turns into an item"
+    )]
     #[tracing::instrument(level = "debug", skip_all)]
     pub async fn fetch_item_from_slack_reaction(
         &self,
@@ -873,7 +875,6 @@ impl SlackService {
         ))
     }
 
-    #[allow(clippy::blocks_in_conditions, clippy::too_many_arguments)]
     #[tracing::instrument(level = "debug", skip_all)]
     pub async fn fetch_item_from_slack_message(
         &self,
@@ -1823,7 +1824,6 @@ impl ThirdPartyNotificationSourceService<SlackReaction> for SlackService {
         }))
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1854,7 +1854,6 @@ impl ThirdPartyNotificationSourceService<SlackReaction> for SlackService {
         .await
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1935,7 +1934,6 @@ impl ThirdPartyNotificationSourceService<SlackThread> for SlackService {
         }))
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1961,7 +1959,6 @@ impl ThirdPartyNotificationSourceService<SlackThread> for SlackService {
         .await
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -2001,7 +1998,6 @@ impl ThirdPartyNotificationSourceService<SlackThread> for SlackService {
 
 #[async_trait]
 impl ThirdPartyTaskService<SlackReaction> for SlackService {
-    #[allow(clippy::blocks_in_conditions)]
     async fn third_party_item_into_task(
         &self,
         _executor: &mut Transaction<'_, Postgres>,
@@ -2058,7 +2054,6 @@ impl ThirdPartyTaskService<SlackReaction> for SlackService {
         }))
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -2083,7 +2078,6 @@ impl ThirdPartyTaskService<SlackReaction> for SlackService {
         .await
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -2130,7 +2124,6 @@ impl ThirdPartyTaskService<SlackReaction> for SlackService {
         Ok(())
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -2175,7 +2168,6 @@ impl ThirdPartyTaskService<SlackReaction> for SlackService {
         .await
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(level = "debug", skip_all)]
     async fn update_task(
         &self,
@@ -2310,7 +2302,6 @@ mod without_response_body_tests {
     fn protocol_error_keeps_a_schema_serde_message_and_drops_the_body() {
         #[derive(Debug, serde::Deserialize)]
         enum BlockType {
-            #[allow(dead_code)]
             Section,
         }
         let json_error = serde_json::from_str::<BlockType>(r#""plan""#).unwrap_err();

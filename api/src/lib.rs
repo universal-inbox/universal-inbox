@@ -122,7 +122,10 @@ pub mod routes;
 pub mod universal_inbox;
 pub mod utils;
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "startup wiring: receives every shared service and setting it hands on"
+)]
 pub async fn run_server(
     listener: TcpListener,
     redis_storage: JobStorage,
@@ -760,7 +763,10 @@ impl<E: Display + Debug> OnFailure<E> for WorkerOnFailure {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "startup wiring: receives every shared service and setting it hands on"
+)]
 pub async fn run_worker(
     workers_count: Option<usize>,
     redis_storage: JobStorage,
@@ -929,7 +935,10 @@ fn with_revocation_url_override<P>(
     }
 }
 
-#[allow(clippy::too_many_arguments)] // ignore for now, to revisit later
+#[expect(
+    clippy::too_many_arguments,
+    reason = "builds every service from the shared repository, clients and settings"
+)]
 pub async fn build_services(
     pool: Arc<PgPool>,
     settings: &Settings,

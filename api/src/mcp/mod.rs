@@ -84,7 +84,10 @@ const SUPPORTED_PROTOCOL_VERSIONS: &[&str] =
 ///
 /// `allowed_hosts` is the `Host` header allow-list rmcp enforces against DNS
 /// rebinding (see [`mcp_allowed_hosts`]); it must not be empty.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "startup wiring: receives every shared service and setting it hands on"
+)]
 pub fn build_http_service(
     notification_service: Arc<RwLock<NotificationService>>,
     task_service: Arc<RwLock<TaskService>>,
@@ -464,10 +467,10 @@ where
 #[derive(Clone)]
 pub struct UniversalInboxMcpServer {
     services: McpServices,
-    // Consumed by `#[tool_handler]`'s macro-generated `call_tool` impl below;
-    // the rmcp 1.6 macro expansion no longer references the field by name,
-    // so static analysis does not see the read.
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "never read: the call_tool that #[tool_handler] generates rebuilds the router with Self::tool_router()"
+    )]
     tool_router: ToolRouter<Self>,
 }
 

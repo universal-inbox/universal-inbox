@@ -499,7 +499,6 @@ pub async fn reauthenticate_with_password(
 /// Start confirming the identity of the logged-in user with their passkey.
 /// The ceremony state is kept in Redis for this user and bound to a nonce the
 /// client echoes back on `finish`.
-#[allow(dependency_on_unit_never_type_fallback)]
 pub async fn start_passkey_reauthentication(
     req: HttpRequest,
     user_service: web::Data<Arc<UserService>>,
@@ -566,7 +565,10 @@ pub async fn start_passkey_reauthentication(
     ))
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "actix-web handler: each argument is an extractor the handler needs"
+)]
 pub async fn finish_passkey_reauthentication(
     req: HttpRequest,
     user_service: web::Data<Arc<UserService>>,
@@ -677,7 +679,10 @@ pub async fn add_local_auth_method(
 /// Change the password of the authenticated user. Their other sessions are
 /// revoked by the service, so the current session is re-issued to keep the
 /// caller logged in.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "actix-web handler: each argument is an extractor the handler needs"
+)]
 pub async fn change_password(
     req: HttpRequest,
     user_service: web::Data<Arc<UserService>>,
@@ -731,7 +736,10 @@ pub async fn change_password(
     Ok(HttpResponse::NoContent().finish())
 }
 
-#[allow(clippy::too_many_arguments, dependency_on_unit_never_type_fallback)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "actix-web handler: each argument is an extractor the handler needs"
+)]
 pub async fn start_add_passkey_registration(
     req: HttpRequest,
     user_service: web::Data<Arc<UserService>>,
@@ -821,7 +829,10 @@ pub async fn start_add_passkey_registration(
     ))
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "actix-web handler: each argument is an extractor the handler needs"
+)]
 pub async fn finish_add_passkey_registration(
     req: HttpRequest,
     user_service: web::Data<Arc<UserService>>,
@@ -1389,7 +1400,6 @@ pub async fn patch_user_preferences(
     Ok(HttpResponse::Ok().json(preferences))
 }
 
-#[allow(dependency_on_unit_never_type_fallback)]
 pub async fn start_passkey_registration(
     req: HttpRequest,
     user_service: web::Data<Arc<UserService>>,
@@ -1461,7 +1471,10 @@ pub async fn start_passkey_registration(
     ))
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "actix-web handler: each argument is an extractor the handler needs"
+)]
 pub async fn finish_passkey_registration(
     req: HttpRequest,
     user_service: web::Data<Arc<UserService>>,
@@ -1549,7 +1562,6 @@ pub async fn finish_passkey_registration(
         .body(serde_json::to_string(&new_user).context("Cannot serialize user")?))
 }
 
-#[allow(dependency_on_unit_never_type_fallback)]
 pub async fn start_passkey_authentication(
     req: HttpRequest,
     user_service: web::Data<Arc<UserService>>,
@@ -1693,7 +1705,10 @@ pub async fn revoke_oauth2_authorized_client(
     }))
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "actix-web handler: each argument is an extractor the handler needs"
+)]
 pub async fn finish_passkey_authentication(
     req: HttpRequest,
     user_service: web::Data<Arc<UserService>>,

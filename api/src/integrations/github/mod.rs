@@ -749,7 +749,6 @@ impl GithubService {
 
 #[async_trait]
 impl ThirdPartyItemSourceService<GithubNotification> for GithubService {
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -850,7 +849,6 @@ impl ThirdPartyNotificationSourceService<GithubNotification> for GithubService {
         }))
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -876,7 +874,6 @@ impl ThirdPartyNotificationSourceService<GithubNotification> for GithubService {
             .await
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,

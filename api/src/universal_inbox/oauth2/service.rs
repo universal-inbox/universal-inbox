@@ -188,7 +188,10 @@ impl OAuth2Service {
         skip_all,
         fields({ attr::OAUTH_CLIENT_ID } = %client_id, { attr::USER_ID } = user_id.to_string())
     )]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one argument per OAuth2 authorization request parameter it stores"
+    )]
     pub async fn create_authorization_code(
         &self,
         transaction: &mut Transaction<'_, Postgres>,

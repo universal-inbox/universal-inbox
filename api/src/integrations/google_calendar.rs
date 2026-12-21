@@ -342,7 +342,6 @@ impl ThirdPartyNotificationSourceService<GoogleCalendarEvent> for GoogleCalendar
     }
 
     /// Deleting the Google Calendar event when unsubscribing from the notification
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,

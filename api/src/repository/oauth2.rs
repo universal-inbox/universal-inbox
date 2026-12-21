@@ -25,7 +25,10 @@ pub struct CachedClientMetadata {
     pub expires_at: DateTime<Utc>,
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "create_authorization_code takes one argument per column of the authorization code row"
+)]
 #[async_trait]
 pub trait OAuth2Repository {
     async fn create_oauth2_client(

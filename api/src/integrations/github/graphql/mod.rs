@@ -1,4 +1,7 @@
-#![allow(clippy::upper_case_acronyms)]
+#![expect(
+    clippy::upper_case_acronyms,
+    reason = "graphql_client maps the GitHub schema HTML and URI scalars to types of these exact names"
+)]
 
 use chrono::{DateTime as ChronoDateTime, Utc};
 use graphql_client::GraphQLQuery;

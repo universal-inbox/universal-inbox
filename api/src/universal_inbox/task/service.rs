@@ -77,7 +77,10 @@ pub struct TaskService {
 }
 
 impl TaskService {
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "constructor takes each repository, client and sibling service this service depends on"
+    )]
     pub fn new(
         repository: Arc<Repository>,
         todoist_service: Arc<TodoistService>,
@@ -1299,9 +1302,10 @@ impl TaskService {
                 .await?;
         }
 
-        // The nested `if` cannot be collapsed into a match guard because its
-        // condition is an async, fallible (`?`) repository call.
-        #[allow(clippy::collapsible_match)]
+        #[expect(
+            clippy::collapsible_match,
+            reason = "the nested if awaits a fallible repository call, which a match guard cannot do"
+        )]
         match updated_task {
             UpdateStatus {
                 updated: true,

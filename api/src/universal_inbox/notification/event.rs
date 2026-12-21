@@ -31,7 +31,6 @@ impl NotificationEventService<SlackPushEventCallback> for NotificationService {
     // `otel_trace_directive = "info"`). The INFO per-user spans of the callers
     // (`handle_slack_message_push_event_if_enabled`, `handle_slack_reaction_push_event`) carry
     // the Slack event attributes and the outcome this returns.
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,

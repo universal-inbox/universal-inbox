@@ -93,7 +93,10 @@ pub struct NotificationService {
 }
 
 impl NotificationService {
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "constructor takes each repository, client and sibling service this service depends on"
+    )]
     pub fn new(
         repository: Arc<Repository>,
         github_service: Arc<GithubService>,
@@ -433,8 +436,10 @@ impl NotificationService {
             { attr::USER_ID } = user_id.to_string()
         )
     )]
-    #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one argument per optional notification list filter"
+    )]
     pub async fn list_notifications(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -920,9 +925,10 @@ impl NotificationService {
             return Ok(updated_notification);
         }
 
-        // The nested `if` cannot be collapsed into a match guard because its
-        // condition is an async, fallible (`?`) repository call.
-        #[allow(clippy::collapsible_match)]
+        #[expect(
+            clippy::collapsible_match,
+            reason = "the nested if awaits a fallible repository call, which a match guard cannot do"
+        )]
         match updated_notification {
             UpdateStatus {
                 updated: true,
@@ -1824,7 +1830,10 @@ impl NotificationService {
         Ok(cancellation_status)
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes the task, its third-party item and provider plus the service that owns the source"
+    )]
     pub async fn save_task_as_notification<T, U>(
         &self,
         executor: &mut Transaction<'_, Postgres>,

@@ -59,7 +59,6 @@ pub fn scope() -> Scope {
 /// It will also store the auth ID token given in the request body and associate it to
 /// the current user.
 /// If the user is unknown, it will create a new one.
-#[allow(clippy::too_many_arguments)]
 pub async fn authenticate_session(
     params: web::Json<SessionAuthValidationParameters>,
     user_service: web::Data<Arc<UserService>>,
@@ -504,7 +503,6 @@ pub async fn close_session(
 
 /// Link an OIDC auth method to the currently authenticated user via the PKCE flow.
 /// Similar to `authenticate_session` but links instead of creating/updating a user.
-#[allow(clippy::too_many_arguments)]
 pub async fn link_oidc_pkce_session(
     params: web::Json<SessionAuthValidationParameters>,
     user_service: web::Data<Arc<UserService>>,

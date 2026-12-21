@@ -462,7 +462,10 @@ impl Cli {
             && data_encryption_mode == data_encryption::OutputMode::Interactive
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "startup wiring: receives every shared service and setting it hands on"
+    )]
     pub async fn execute(
         &self,
         settings: Settings,
@@ -530,7 +533,10 @@ impl Cli {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "startup wiring: receives every shared service and setting it hands on"
+    )]
     async fn execute_command(
         &self,
         settings: Settings,
