@@ -47,9 +47,24 @@ check-pii-logging:
         exit 1
     fi
 
+# The rg line backs HYG-02: a trailing `// ast-grep-ignore` silences every rule on
+# its own line, HYG-02 included, and ast-grep has no flag to turn suppressions off.
 check-sg:
-    ast-grep test
-    ast-grep scan
+    #!/usr/bin/env bash
+    set -uo pipefail
+    status=0
+    ast-grep test || status=1
+    ast-grep scan || status=1
+    rg -n 'ast-grep-ignore' -g '*.rs' src api web
+    case $? in
+        0) echo "error[hyg-02-no-inline-exception]: ast-grep-ignore silences project rules" >&2; status=1 ;;
+        1) ;;
+        *) status=1 ;;
+    esac
+    if [ "$status" -ne 0 ]; then
+        echo "Project rules cannot be silenced in source. If a rule is wrong for this case, file an exception request: see lints/README.md." >&2
+    fi
+    exit "$status"
 
 [positional-arguments]
 check-docs *files:

@@ -1,0 +1,23 @@
+id: hyg-02-no-inline-exception
+language: rust
+severity: error
+message: Project rules cannot be silenced in source
+note: |
+  ast-grep rules, ui_lints::* and clippy::disallowed_* take no inline exception:
+  no ast-grep-ignore comment, no cfg_attr(dylint_lib ...), no expect or allow of
+  clippy::disallowed_* or of a group holding them (clippy::all, clippy::style,
+  clippy::restriction). Fix the code. If the rule is wrong for this case, file an
+  exception request as lints/README.md describes; the maintainer decides.
+rule:
+  any:
+    - kind: line_comment
+      regex: 'ast-grep-ignore'
+    - kind: block_comment
+      regex: 'ast-grep-ignore'
+    - all:
+        - any:
+            - kind: attribute_item
+            - kind: inner_attribute_item
+        - any:
+            - regex: '\bdylint_lib\b'
+            - regex: '\b(expect|allow)\s*\([\s\S]*\bclippy\s*::\s*(disallowed_|all\b|style\b|restriction\b)'

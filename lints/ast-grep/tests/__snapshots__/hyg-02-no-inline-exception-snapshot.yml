@@ -1,0 +1,74 @@
+id: hyg-02-no-inline-exception
+snapshots:
+  "#![allow(clippy::restriction)]\n":
+    labels:
+    - source: "#![allow(clippy::restriction)]"
+      style: primary
+      start: 0
+      end: 30
+  "#![cfg_attr(dylint_lib = \"ui_lints\", allow(ui_lints::pii_in_tracing))]\n":
+    labels:
+    - source: "#![cfg_attr(dylint_lib = \"ui_lints\", allow(ui_lints::pii_in_tracing))]"
+      style: primary
+      start: 0
+      end: 70
+  "#![expect(clippy::too_many_lines, clippy::disallowed_macros, reason = \"x\")]\n":
+    labels:
+    - source: "#![expect(clippy::too_many_lines, clippy::disallowed_macros, reason = \"x\")]"
+      style: primary
+      start: 0
+      end: 75
+  "#[allow(clippy::disallowed_types)]\nstruct Item;\n":
+    labels:
+    - source: "#[allow(clippy::disallowed_types)]"
+      style: primary
+      start: 0
+      end: 34
+  "#[allow(clippy::style)]\nfn fetch() {}\n":
+    labels:
+    - source: "#[allow(clippy::style)]"
+      style: primary
+      start: 0
+      end: 23
+  "#[cfg_attr(dylint_lib = \"ui_lints\", expect(ui_lints::pii_in_tracing))]\nfn fetch() {}\n":
+    labels:
+    - source: "#[cfg_attr(dylint_lib = \"ui_lints\", expect(ui_lints::pii_in_tracing))]"
+      style: primary
+      start: 0
+      end: 70
+  "#[expect(clippy::all, reason = \"x\")]\nfn fetch() {}\n":
+    labels:
+    - source: "#[expect(clippy::all, reason = \"x\")]"
+      style: primary
+      start: 0
+      end: 36
+  "#[expect(clippy::disallowed_methods, reason = \"legacy\")]\nfn fetch() {}\n":
+    labels:
+    - source: "#[expect(clippy::disallowed_methods, reason = \"legacy\")]"
+      style: primary
+      start: 0
+      end: 56
+  "#[expect(clippy::too_many_lines, reason = \"see (x)\", clippy :: disallowed_methods)]\nfn fetch() {}\n":
+    labels:
+    - source: "#[expect(clippy::too_many_lines, reason = \"see (x)\", clippy :: disallowed_methods)]"
+      style: primary
+      start: 0
+      end: 83
+  "/* ast-grep-ignore */\nfn fetch() {}\n":
+    labels:
+    - source: /* ast-grep-ignore */
+      style: primary
+      start: 0
+      end: 21
+  "// ast-grep-ignore\nfn fetch() {}\n":
+    labels:
+    - source: // ast-grep-ignore
+      style: primary
+      start: 0
+      end: 18
+  "// ast-grep-ignore: arch-10-actix-only-in-http-layer\nuse actix_web::HttpResponse;\n":
+    labels:
+    - source: "// ast-grep-ignore: arch-10-actix-only-in-http-layer"
+      style: primary
+      start: 0
+      end: 52
