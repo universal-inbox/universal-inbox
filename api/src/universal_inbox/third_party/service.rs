@@ -51,7 +51,10 @@ pub struct ThirdPartyItemService {
 }
 
 impl ThirdPartyItemService {
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "constructor takes each repository, client and sibling service this service depends on"
+    )]
     pub fn new(
         repository: Arc<Repository>,
         task_service: Weak<RwLock<TaskService>>,

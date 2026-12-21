@@ -198,7 +198,10 @@ impl fmt::Display for IntegrationConnectionSyncType {
 }
 
 impl IntegrationConnectionService {
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "constructor takes each repository, client and sibling service this service depends on"
+    )]
     pub fn new(
         repository: Arc<Repository>,
         required_oauth_scopes: HashMap<IntegrationProviderKind, Vec<String>>,

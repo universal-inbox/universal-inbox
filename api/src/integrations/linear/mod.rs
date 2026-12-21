@@ -589,7 +589,6 @@ impl ThirdPartyNotificationSourceService<LinearNotification> for LinearService {
         }
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -618,7 +617,6 @@ impl ThirdPartyNotificationSourceService<LinearNotification> for LinearService {
         Ok(())
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -677,7 +675,6 @@ impl ThirdPartyNotificationSourceService<LinearNotification> for LinearService {
             .await
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -731,7 +728,6 @@ impl TaskSource for LinearService {
 
 #[async_trait]
 impl ThirdPartyItemSourceService<LinearIssue> for LinearService {
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -773,7 +769,6 @@ impl ThirdPartyItemSourceService<LinearIssue> for LinearService {
 
 #[async_trait]
 impl ThirdPartyTaskService<LinearIssue> for LinearService {
-    #[allow(clippy::blocks_in_conditions)]
     async fn third_party_item_into_task(
         &self,
         _executor: &mut Transaction<'_, Postgres>,
@@ -824,7 +819,6 @@ impl ThirdPartyTaskService<LinearIssue> for LinearService {
         }))
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -870,7 +864,6 @@ impl ThirdPartyTaskService<LinearIssue> for LinearService {
         .await
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -916,7 +909,6 @@ impl ThirdPartyTaskService<LinearIssue> for LinearService {
         .await
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -962,7 +954,6 @@ impl ThirdPartyTaskService<LinearIssue> for LinearService {
         .await
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,

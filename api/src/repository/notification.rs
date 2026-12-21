@@ -47,7 +47,10 @@ pub trait NotificationRepository {
         executor: &mut Transaction<'_, Postgres>,
         id: NotificationId,
     ) -> Result<bool, UniversalInboxError>;
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one argument per optional notification list filter"
+    )]
     async fn fetch_all_notifications(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -399,7 +402,6 @@ impl NotificationRepository for Repository {
             { attr::USER_ID } = user_id.to_string()
         )
     )]
-    #[allow(clippy::too_many_arguments)]
     async fn fetch_all_notifications(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -412,7 +414,10 @@ impl NotificationRepository for Repository {
         page_token: Option<PageToken>,
         user_id: UserId,
     ) -> Result<Page<NotificationWithTask>, UniversalInboxError> {
-        #[allow(clippy::too_many_arguments)]
+        #[expect(
+            clippy::too_many_arguments,
+            reason = "one argument per optional notification list filter"
+        )]
         fn add_filters(
             query_builder: &mut QueryBuilder<Postgres>,
             status: Vec<NotificationStatus>,
@@ -1951,7 +1956,10 @@ enum PgNotificationSourceKind {
     Notion,
     Slack,
     TickTick,
-    #[allow(clippy::upper_case_acronyms)]
+    #[expect(
+        clippy::upper_case_acronyms,
+        reason = "variant name must match the Postgres notification_source_kind enum value"
+    )]
     API,
 }
 

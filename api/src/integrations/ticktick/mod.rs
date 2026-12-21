@@ -531,7 +531,10 @@ impl TickTickService {
             .context("Failed to create TickTick project")?)
     }
 
-    #[allow(dead_code, clippy::blocks_in_conditions)]
+    #[expect(
+        dead_code,
+        reason = "single-task TickTick lookup with no caller since TickTick support landed"
+    )]
     async fn fetch_task_by_source_id(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -602,7 +605,6 @@ async fn cached_fetch_all_ticktick_projects(
 
 #[async_trait]
 impl ThirdPartyItemSourceService<TickTickItem> for TickTickService {
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -661,7 +663,6 @@ impl ThirdPartyItemSourceService<TickTickItem> for TickTickService {
 
 #[async_trait]
 impl ThirdPartyTaskService<TickTickItem> for TickTickService {
-    #[allow(clippy::blocks_in_conditions)]
     async fn third_party_item_into_task(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -700,7 +701,6 @@ impl ThirdPartyTaskService<TickTickItem> for TickTickService {
         .await)
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -733,7 +733,6 @@ impl ThirdPartyTaskService<TickTickItem> for TickTickService {
         .await
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -766,7 +765,6 @@ impl ThirdPartyTaskService<TickTickItem> for TickTickService {
         .await
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -788,7 +786,6 @@ impl ThirdPartyTaskService<TickTickItem> for TickTickService {
         ))
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -865,7 +862,6 @@ impl ThirdPartyTaskService<TickTickItem> for TickTickService {
 
 #[async_trait]
 impl ThirdPartyTaskSourceService<TickTickItem> for TickTickService {
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -940,7 +936,6 @@ impl ThirdPartyTaskSourceService<TickTickItem> for TickTickService {
             .await
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -981,7 +976,6 @@ impl ThirdPartyTaskSourceService<TickTickItem> for TickTickService {
             .collect())
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1061,7 +1055,6 @@ impl ThirdPartyNotificationSourceService<TickTickItem> for TickTickService {
         }))
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1076,7 +1069,6 @@ impl ThirdPartyNotificationSourceService<TickTickItem> for TickTickService {
         unimplemented!("TickTick notifications cannot be deleted, only TickTick Task can");
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,

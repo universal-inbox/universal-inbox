@@ -354,7 +354,10 @@ pub async fn connect_integration_for_user(
     result.record_span_error()
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "dev data generator: receives every service it seeds data through"
+)]
 #[tracing::instrument(name = "generate-notifications-for-user", level = "info", skip_all, fields({ attr::USER_ID } = %user_id, { attr::ERROR_TYPE } = tracing::field::Empty))]
 pub async fn generate_notifications_for_user(
     user_service: Arc<UserService>,
@@ -409,7 +412,10 @@ pub async fn generate_notifications_for_user(
     result.record_span_error()
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "dev data generator: receives every service it seeds data through"
+)]
 async fn generate_all_notifications(
     transaction: &mut Transaction<'_, Postgres>,
     integration_connection_service: Arc<RwLock<IntegrationConnectionService>>,
@@ -722,7 +728,10 @@ async fn generate_github_notifications(
     Ok(integration_connection)
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "dev data generator: receives every service it seeds data through"
+)]
 async fn generate_linear_notifications_and_tasks(
     executor: &mut Transaction<'_, Postgres>,
     integration_connection_service: Arc<RwLock<IntegrationConnectionService>>,
@@ -858,7 +867,10 @@ async fn create_linear_notification(
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "dev data generator: receives every service it seeds data through"
+)]
 async fn generate_slack_notifications_and_tasks(
     executor: &mut Transaction<'_, Postgres>,
     integration_connection_service: Arc<RwLock<IntegrationConnectionService>>,
@@ -1217,7 +1229,10 @@ fn google_mail_thread(user_email: &str) -> Result<GoogleMailThread, UniversalInb
     Ok(raw_google_mail_thread.into_google_mail_thread(user_email_address))
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "dev data generator: receives every service it seeds data through"
+)]
 async fn generate_google_calendar_notifications(
     executor: &mut Transaction<'_, Postgres>,
     integration_connection_service: Arc<RwLock<IntegrationConnectionService>>,
@@ -1327,7 +1342,10 @@ async fn generate_google_calendar_notifications(
     Ok(google_calendar_integration_connection)
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "dev data generator: receives every service it seeds data through"
+)]
 async fn generate_todoist_notifications(
     executor: &mut Transaction<'_, Postgres>,
     integration_connection_service: Arc<RwLock<IntegrationConnectionService>>,
@@ -1404,7 +1422,10 @@ async fn generate_todoist_notifications(
     Ok(integration_connection)
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "dev data generator: receives every service it seeds data through"
+)]
 async fn generate_ticktick_notifications(
     executor: &mut Transaction<'_, Postgres>,
     integration_connection_service: Arc<RwLock<IntegrationConnectionService>>,
@@ -1641,7 +1662,10 @@ async fn generate_user(
     user_service.register_user(executor, user, user_auth).await
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "dev data generator: receives every service it seeds data through"
+)]
 pub async fn create_notification_from_source_item<T, U>(
     executor: &mut Transaction<'_, Postgres>,
     source_item_id: String,
@@ -1686,7 +1710,10 @@ where
     Ok(Box::new(notification))
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "dev data generator: receives every service it seeds data through"
+)]
 pub async fn create_task_from_source_item<T, U>(
     executor: &mut Transaction<'_, Postgres>,
     source_item_id: String,

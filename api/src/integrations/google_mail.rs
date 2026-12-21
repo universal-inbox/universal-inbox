@@ -636,7 +636,6 @@ impl GoogleMailService {
 
 #[async_trait]
 impl ThirdPartyItemSourceService<GoogleMailThread> for GoogleMailService {
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -883,7 +882,6 @@ impl ThirdPartyNotificationSourceService<GoogleMailThread> for GoogleMailService
         }))
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -916,7 +914,6 @@ impl ThirdPartyNotificationSourceService<GoogleMailThread> for GoogleMailService
         .await
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,

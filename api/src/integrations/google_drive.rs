@@ -406,7 +406,6 @@ impl GoogleDriveService {
 
 #[async_trait]
 impl ThirdPartyItemSourceService<GoogleDriveComment> for GoogleDriveService {
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,

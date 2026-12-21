@@ -777,7 +777,6 @@ impl TodoistService {
         cached_fetch_all_projects(self, user_id, access_token, sync_token).await
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     async fn fetch_task(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -885,7 +884,6 @@ fn hydrate_item_label_colors(item: &mut TodoistItem, index: &HashMap<String, Tod
 
 #[async_trait]
 impl ThirdPartyItemSourceService<TodoistItem> for TodoistService {
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -975,7 +973,6 @@ impl ThirdPartyItemSourceService<TodoistItem> for TodoistService {
 
 #[async_trait]
 impl ThirdPartyTaskService<TodoistItem> for TodoistService {
-    #[allow(clippy::blocks_in_conditions)]
     async fn third_party_item_into_task(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -1009,7 +1006,6 @@ impl ThirdPartyTaskService<TodoistItem> for TodoistService {
         .await)
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1044,7 +1040,6 @@ impl ThirdPartyTaskService<TodoistItem> for TodoistService {
         Ok(())
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1079,7 +1074,6 @@ impl ThirdPartyTaskService<TodoistItem> for TodoistService {
         Ok(())
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1114,7 +1108,6 @@ impl ThirdPartyTaskService<TodoistItem> for TodoistService {
         Ok(())
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1194,7 +1187,6 @@ impl ThirdPartyTaskService<TodoistItem> for TodoistService {
 
 #[async_trait]
 impl ThirdPartyTaskSourceService<TodoistItem> for TodoistService {
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1277,7 +1269,6 @@ impl ThirdPartyTaskSourceService<TodoistItem> for TodoistService {
         })
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1320,7 +1311,6 @@ impl ThirdPartyTaskSourceService<TodoistItem> for TodoistService {
             .collect())
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1418,7 +1408,6 @@ impl ThirdPartyNotificationSourceService<TodoistItem> for TodoistService {
         }))
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1433,7 +1422,6 @@ impl ThirdPartyNotificationSourceService<TodoistItem> for TodoistService {
         unimplemented!("Todoist notifications cannot be deleted, only Todoist Task can");
     }
 
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "debug",
         skip_all,

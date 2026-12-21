@@ -254,7 +254,10 @@ const SCENARIO: &[ScenarioBeat] = &[
         { attr::ERROR_TYPE } = tracing::field::Empty
     )
 )]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "doc screenshot tool: receives every service it seeds data through, plus browser and output settings"
+)]
 pub async fn record_landing_screencast(
     user_service: Arc<UserService>,
     integration_connection_service: Arc<RwLock<IntegrationConnectionService>>,
@@ -319,7 +322,10 @@ pub async fn record_landing_screencast(
     result.record_span_error()
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "doc screenshot tool: receives every service it seeds data through, plus browser and output settings"
+)]
 async fn run_recording(
     base_url: &str,
     email: &str,
@@ -479,7 +485,10 @@ fn beats_sidecar_path(output: &Path) -> PathBuf {
     parent.join(format!("{stem}.beats.json"))
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "doc screenshot tool: receives every service it seeds data through, plus browser and output settings"
+)]
 async fn run_action(
     page: &Page,
     base_url: &str,

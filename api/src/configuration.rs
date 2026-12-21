@@ -1648,7 +1648,10 @@ impl SecuritySettings {
 
 #[cfg(test)]
 mod tests {
-    #![allow(unused_variables)]
+    #![expect(
+        unused_variables,
+        reason = "matches!(result, Some(x)) binds x as a fresh pattern variable instead of comparing it"
+    )]
     use super::*;
     use openidconnect::{IntrospectionUrl, IssuerUrl};
     use url::Url;

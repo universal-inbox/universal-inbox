@@ -76,7 +76,10 @@ pub trait OAuthGrantRevocationRepository {
     /// Count a failed attempt and store the tokens to use for the next one
     /// (a refresh may have rotated them). `next_attempt_at = None` abandons
     /// the revocation.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one argument per column of the revocation retry row"
+    )]
     async fn record_oauth_grant_revocation_failure(
         &self,
         executor: &mut Transaction<'_, Postgres>,

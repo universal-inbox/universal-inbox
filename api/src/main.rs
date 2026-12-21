@@ -26,8 +26,10 @@ use universal_inbox_api::{
 async fn main() -> std::io::Result<()> {
     color_backtrace::install();
 
-    // ring stays the process provider, like reqwest (see Cargo.toml)
-    #[allow(deprecated)]
+    #[expect(
+        deprecated,
+        reason = "ring stays the process-level rustls provider, matching reqwest (see Cargo.toml)"
+    )]
     let provider = rustls::crypto::ring::default_provider();
     provider
         .install_default()

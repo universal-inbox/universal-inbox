@@ -414,7 +414,6 @@ impl SmtpMailer {
 
 #[async_trait]
 impl Mailer for SmtpMailer {
-    #[allow(clippy::blocks_in_conditions)]
     #[tracing::instrument(
         level = "info",
         skip_all,

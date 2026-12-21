@@ -729,7 +729,10 @@ impl UserService {
 
     /// Link an OIDC auth method to an existing user via the PKCE flow.
     #[tracing::instrument(level = "debug", skip_all, fields({ attr::USER_ID } = user_id.to_string()))]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes the OIDC settings and the tokens of the finished PKCE flow it links to the user"
+    )]
     pub async fn link_for_auth_code_pkce_flow(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -1379,7 +1382,10 @@ impl UserService {
             .build_google_authorization_code_flow_auth_url())
     }
 
-    #[allow(clippy::type_complexity)]
+    #[expect(
+        clippy::type_complexity,
+        reason = "the openidconnect IdToken generics are spelled out once, in this return type only"
+    )]
     #[tracing::instrument(level = "debug", skip_all)]
     pub async fn fetch_access_token(
         &self,
