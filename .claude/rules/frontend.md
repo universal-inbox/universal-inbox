@@ -66,5 +66,7 @@ just web run false             # dx serve, non-interactive; rewrites the backend
   worktrees: after adding classes, or when edits don't show, `just stop ui-web && just start ui-web`.
 - After editing `web/js/index.js`: `cd web && just bundle-js`, touch a `web/src` file, restart `ui-web`.
 - Missing `web/public/js/index.js` after pre-commit: run `just check` in `web/`.
+- Before closing the issue of a web change, verify it in the real app with the
+  `run-universal-inbox` skill and cite the screenshot (its path or the Inbox attachment).
 - Health: `curl -s http://localhost:${API_PORT:-8000}/ping`, then
   `curl -o /dev/null -w "%{http_code}" http://localhost:${DX_SERVE_PORT:-8080}/`.

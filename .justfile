@@ -47,6 +47,18 @@ check-pii-logging:
         exit 1
     fi
 
+# Checks the tools agents need beyond the devenv shell (the run-universal-inbox skill
+# drives the web app with agent-browser).
+ai-doctor:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v agent-browser >/dev/null; then
+        echo "error: agent-browser not found: npm i -g agent-browser && agent-browser install" >&2
+        exit 1
+    fi
+    agent-browser --version
+    agent-browser doctor --offline
+
 # The rg line backs HYG-02: a trailing `// ast-grep-ignore` silences every rule on
 # its own line, HYG-02 included, and ast-grep has no flag to turn suppressions off.
 check-sg:
