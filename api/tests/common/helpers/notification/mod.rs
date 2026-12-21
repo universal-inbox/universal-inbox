@@ -1,5 +1,3 @@
-#![allow(clippy::useless_conversion)]
-
 use std::{fmt::Debug, sync::Arc};
 
 use anyhow::anyhow;

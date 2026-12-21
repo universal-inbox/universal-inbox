@@ -84,7 +84,6 @@ pub struct TestedApp {
     pub notion_mock_server: LazyMockServer,
     pub slack_mock_server: LazyMockServer,
     pub todoist_mock_server: LazyMockServer,
-    #[allow(dead_code)] // Will be used in Phase 5 TickTick integration tests
     pub ticktick_mock_server: LazyMockServer,
     pub oidc_issuer_mock_server: Option<LazyMockServer>,
     pub stripe_mock_server: Option<LazyMockServer>,
@@ -140,7 +139,7 @@ impl Drop for TestedApp {
 #[fixture]
 pub async fn tested_app(
     mut settings: Settings,
-    #[allow(unused, clippy::let_unit_value)] tracing_setup: (),
+    #[from(tracing_setup)] _tracing_setup: (),
     #[future] db_connection: TestDb,
     #[future] redis_storage: JobStorage,
 ) -> TestedApp {
@@ -244,7 +243,7 @@ pub const TEST_MAX_ACCOUNT_EMAILS_PER_ADDRESS: u32 = 3;
 #[fixture]
 pub async fn tested_app_with_local_auth(
     settings: Settings,
-    #[allow(unused, clippy::let_unit_value)] tracing_setup: (),
+    #[from(tracing_setup)] _tracing_setup: (),
     #[future] db_connection: TestDb,
     #[future] redis_storage: JobStorage,
 ) -> TestedApp {
@@ -262,7 +261,7 @@ pub async fn tested_app_with_local_auth(
 #[fixture]
 pub async fn tested_app_with_local_auth_without_passkey(
     settings: Settings,
-    #[allow(unused, clippy::let_unit_value)] tracing_setup: (),
+    #[from(tracing_setup)] _tracing_setup: (),
     #[future] db_connection: TestDb,
     #[future] redis_storage: JobStorage,
 ) -> TestedApp {
@@ -280,7 +279,7 @@ pub async fn tested_app_with_local_auth_without_passkey(
 #[fixture]
 pub async fn tested_app_with_local_auth_without_email(
     mut settings: Settings,
-    #[allow(unused, clippy::let_unit_value)] tracing_setup: (),
+    #[from(tracing_setup)] _tracing_setup: (),
     #[future] db_connection: TestDb,
     #[future] redis_storage: JobStorage,
 ) -> TestedApp {
@@ -304,7 +303,7 @@ pub const TEST_REAUTHENTICATION_WINDOW_SECONDS: u32 = 2;
 #[fixture]
 pub async fn tested_app_with_short_reauthentication_window(
     mut settings: Settings,
-    #[allow(unused, clippy::let_unit_value)] tracing_setup: (),
+    #[from(tracing_setup)] _tracing_setup: (),
     #[future] db_connection: TestDb,
     #[future] redis_storage: JobStorage,
 ) -> TestedApp {
@@ -325,7 +324,7 @@ pub async fn tested_app_with_short_reauthentication_window(
 #[fixture]
 pub async fn tested_app_with_account_rate_limits(
     settings: Settings,
-    #[allow(unused, clippy::let_unit_value)] tracing_setup: (),
+    #[from(tracing_setup)] _tracing_setup: (),
     #[future] db_connection: TestDb,
     #[future] redis_storage: JobStorage,
 ) -> TestedApp {
@@ -558,7 +557,7 @@ pub async fn build_tested_app(
 #[fixture]
 pub async fn tested_app_with_domain_blacklist(
     mut settings: Settings,
-    #[allow(unused, clippy::let_unit_value)] tracing_setup: (),
+    #[from(tracing_setup)] _tracing_setup: (),
     #[future] db_connection: TestDb,
     #[future] redis_storage: JobStorage,
 ) -> TestedApp {

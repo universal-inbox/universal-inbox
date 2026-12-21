@@ -1,9 +1,3 @@
-// Shared test-support module included by both the `api` and `browser` test
-// binaries. Some helpers (e.g. the billing/Stripe fakes) are exercised by only
-// one binary, so each binary sees the others' helpers as unused — expected for
-// a shared `common` module.
-#![allow(dead_code)]
-
 use std::{
     net::{SocketAddr, TcpListener},
     ops::Deref,
@@ -393,7 +387,10 @@ pub async fn spawn_test_worker(
 pub async fn setup_test_env(settings: &Settings) -> (TcpListener, u16, Cache, MockServers) {
     // Use `let _ =` because `install_default` can only succeed once per process.
     // Subsequent calls (from other tests in the same binary) return Err, which is harmless.
-    #[allow(deprecated)] // ring stays the process provider, like reqwest (see Cargo.toml)
+    #[expect(
+        deprecated,
+        reason = "ring stays the process crypto provider, like reqwest (see Cargo.toml)"
+    )]
     let _ = rustls::crypto::ring::default_provider().install_default();
 
     let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");

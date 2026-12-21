@@ -138,7 +138,10 @@ pub async fn mock_slack_fetch_reply(
         .await;
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument shapes one part of the mocked Slack thread replies"
+)]
 pub async fn mock_slack_fetch_thread(
     slack_mock_server: &MockServer,
     channel_id: &str,

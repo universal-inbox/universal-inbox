@@ -72,7 +72,7 @@ impl Drop for BrowserTestedApp {
 #[fixture]
 pub async fn browser_tested_app(
     mut settings: Settings,
-    #[allow(unused, clippy::let_unit_value)] tracing_setup: (),
+    #[from(tracing_setup)] _tracing_setup: (),
     #[future] db_connection: TestDb,
     #[future] redis_storage: JobStorage,
 ) -> BrowserTestedApp {
@@ -155,7 +155,7 @@ pub async fn browser_tested_app(
 #[fixture]
 pub async fn browser_tested_app_with_billing(
     mut settings: Settings,
-    #[allow(unused, clippy::let_unit_value)] tracing_setup: (),
+    #[from(tracing_setup)] _tracing_setup: (),
     #[future] db_connection: TestDb,
     #[future] redis_storage: JobStorage,
 ) -> BrowserTestedApp {

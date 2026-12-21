@@ -149,7 +149,10 @@ pub async fn post_signed_notion_event(
         .expect("Failed to execute request")
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is one field of the Notion comment webhook payload"
+)]
 pub fn notion_comment_event(
     workspace_id: &str,
     event_type: &str,
@@ -185,7 +188,6 @@ pub fn notion_comment_event(
 
 /// A validated Notion connection of `workspace_id` for the Notion user
 /// `notion_user_id`, whose API calls use `access_token`.
-#[allow(clippy::too_many_arguments)]
 pub async fn create_notion_integration_connection(
     app: &TestedApp,
     user_id: UserId,
@@ -269,7 +271,6 @@ pub fn notion_comment(
 
 /// Mock the Notion API calls made with `access_token`: the comments of
 /// `parent_block_id`, its page and block, and users.
-#[allow(clippy::too_many_arguments)]
 pub async fn mock_notion_discussion(
     mock_server: &MockServer,
     access_token: &str,
