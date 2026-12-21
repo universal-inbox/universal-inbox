@@ -1,5 +1,3 @@
-#![allow(non_snake_case, clippy::derive_partial_eq_without_eq)]
-
 use dioxus::prelude::*;
 use gloo_timers::future::TimeoutFuture;
 use js_sys::Date;

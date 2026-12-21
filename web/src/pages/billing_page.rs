@@ -1,4 +1,3 @@
-#![allow(non_snake_case)]
 //! Settings → Billing page.
 //!
 //! Renders only when `BILLING_STATE` reports `Enabled` — i.e. the API has

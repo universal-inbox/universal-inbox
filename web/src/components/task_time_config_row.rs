@@ -1,4 +1,3 @@
-#![allow(non_snake_case)]
 //! Inline popover editor for a task's [`TaskTimeConfig`] (time-of-day, optional
 //! duration, IANA timezone). Renders a compact summary chip + trigger button;
 //! clicking opens a small anchored popover with the three fields (Option A from

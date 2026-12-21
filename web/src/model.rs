@@ -30,11 +30,20 @@ pub struct UniversalInboxUIModel {
     pub preview_cards_expanded: bool,
     /// History drawer next to the notification or task detail, toggled with `i`
     pub is_history_open: bool,
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+    )]
     details_panel_width: f64,
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+    )]
     details_panel_height: f64,
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+    )]
     details_panel_position: PanelPosition,
 }
 
@@ -75,7 +84,10 @@ impl UniversalInboxUIModel {
         self.preview_cards_expanded = !self.preview_cards_expanded;
     }
 
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+    )]
     pub fn set_details_panel_width(&mut self, width: f64) {
         let clamped_width = width.clamp(20.0, 60.0);
         self.details_panel_width = clamped_width;
@@ -86,12 +98,18 @@ impl UniversalInboxUIModel {
         });
     }
 
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+    )]
     pub fn get_details_panel_width(&self) -> f64 {
         self.details_panel_width
     }
 
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+    )]
     pub fn set_details_panel_height(&mut self, height: f64) {
         let clamped_height = height.clamp(20.0, 80.0);
         self.details_panel_height = clamped_height;
@@ -102,12 +120,18 @@ impl UniversalInboxUIModel {
         });
     }
 
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+    )]
     pub fn get_details_panel_height(&self) -> f64 {
         self.details_panel_height
     }
 
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+    )]
     pub fn set_details_panel_position(&mut self, position: PanelPosition) {
         self.details_panel_position = position.clone();
 
@@ -117,12 +141,18 @@ impl UniversalInboxUIModel {
         });
     }
 
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+    )]
     pub fn get_details_panel_position(&self) -> &PanelPosition {
         &self.details_panel_position
     }
 
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "the details panel layout is kept in settings but no control resizes or moves the panel yet"
+    )]
     pub fn toggle_details_panel_position(&mut self) {
         let new_position = match self.details_panel_position {
             PanelPosition::Right => PanelPosition::Bottom,

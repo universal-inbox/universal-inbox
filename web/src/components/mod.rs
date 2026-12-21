@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use chrono::{DateTime, Utc};
 use dioxus::prelude::*;
 use url::Url;

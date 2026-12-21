@@ -53,8 +53,10 @@
 //! | `BrandTileSize::Md`| 26×26 px     | 16×16 px      |
 //! | `BrandTileSize::Lg`| 40×40 px     | 24×24 px      |
 
-#![allow(non_snake_case)]
-#![allow(dead_code)]
+#![expect(
+    dead_code,
+    reason = "BrandTileSize::Lg completes the design-system size scale before a screen uses it"
+)]
 
 use dioxus::prelude::*;
 

@@ -48,11 +48,10 @@
 //! ([`UISelectGroupHeader`], [`UISelectFooter`], [`UISelectSkeleton`]) wrap
 //! repeated pure-structural pieces.
 
-#![allow(non_snake_case)]
-// Many helpers are referenced only through rsx! macro expansions, which
-// clippy's dead-code analysis can't always see through. They are exercised
-// by the dev smoke harness.
-#![allow(dead_code)]
+#![expect(
+    dead_code,
+    reason = "UISelect keeps its full API (with_group, disabled, right placement, chips, multi-select list) before every part has a screen"
+)]
 
 use std::{
     marker::PhantomData,
@@ -721,7 +720,10 @@ pub fn UISelect<T: Clone + PartialEq + 'static>(props: UISelectProps<T>) -> Elem
 
 // Helper: render the option list (shared by UISelect / UISearchSelect / UIMultiSelect).
 // Splits into group sections when consecutive options share a `group`.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the option list needs the options, selection, query, renderer, popover id and active-row signal of its select"
+)]
 fn render_options_list<T: Clone + PartialEq + 'static>(
     options: &[UISelectOption<T>],
     value: Option<T>,
@@ -1157,7 +1159,10 @@ pub fn UISearchSelect<T: Clone + PartialEq + 'static>(props: UISearchSelectProps
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the option list needs the options, selection, query, renderer, popover id and active-row signal of its select"
+)]
 fn render_options_list_search<T: Clone + PartialEq + 'static>(
     options: &[UISelectOption<T>],
     value: Option<T>,
@@ -1588,7 +1593,10 @@ pub fn UIMultiSelect<T: Clone + PartialEq + 'static>(props: UIMultiSelectProps<T
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the option list needs the options, selection, query, renderer, popover id and active-row signal of its select"
+)]
 fn render_options_list_multi<T: Clone + PartialEq + 'static>(
     options: &[UISelectOption<T>],
     selected: &[T],

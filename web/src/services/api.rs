@@ -177,7 +177,10 @@ async fn extract_api_error(response: Response, default_message: &str) -> anyhow:
     anyhow!(default_message.to_string())
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a request plus the UI model, toast service and the two toast messages it shows"
+)]
 pub async fn call_api_and_notify<R: for<'de> serde::de::Deserialize<'de>, B: serde::Serialize>(
     method: Method,
     base_url: &Url,

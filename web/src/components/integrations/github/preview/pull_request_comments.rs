@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 //! The conversation of a pull request: its description, then its comments,
 //! reviews and review threads in chronological order. Like discussions,
 //! already read messages are collapsed.

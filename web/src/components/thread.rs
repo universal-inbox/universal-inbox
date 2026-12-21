@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use dioxus::prelude::*;
 
 /// Vertical container for a flat or threaded list of messages/comments.

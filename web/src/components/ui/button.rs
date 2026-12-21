@@ -1,5 +1,7 @@
-#![allow(non_snake_case)]
-#![allow(dead_code)]
+#![expect(
+    dead_code,
+    reason = "ButtonSize::Xs and Lg complete the design-system size scale before a screen uses them"
+)]
 
 //! Centralized [`Button`] component.
 //!

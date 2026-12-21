@@ -3,8 +3,6 @@
 //! `emojis` crate's shortcode registry so each row shows the unicode tile
 //! next to the `:shortcode:` label.
 
-#![allow(non_snake_case)]
-
 use dioxus::prelude::*;
 use gloo_timers::future::TimeoutFuture;
 use log::error;

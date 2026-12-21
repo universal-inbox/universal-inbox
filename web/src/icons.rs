@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use cfg_if::cfg_if;
 use dioxus::prelude::*;
 

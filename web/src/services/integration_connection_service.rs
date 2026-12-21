@@ -42,7 +42,10 @@ pub static TASK_SERVICE_INTEGRATION_CONNECTIONS: GlobalSignal<
     LoadState<Vec<IntegrationConnection>>,
 > = Signal::global(|| LoadState::None);
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each signal and coroutine it updates, as the other Dioxus service coroutines do"
+)]
 pub async fn integration_connnection_service(
     mut rx: UnboundedReceiver<IntegrationConnectionCommand>,
     app_config: ReadSignal<Option<AppConfig>>,
@@ -457,7 +460,10 @@ fn get_api_base_url(app_config: ReadSignal<Option<AppConfig>>) -> Result<Url> {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each signal and coroutine it updates, as the other Dioxus service coroutines do"
+)]
 async fn update_integration_connection_config(
     integration_connection_id: IntegrationConnectionId,
     config: IntegrationConnectionConfig,

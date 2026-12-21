@@ -24,7 +24,10 @@ impl LocalStorageService {
         settings
     }
 
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "only the unused details panel setters in model.rs save settings"
+    )]
     pub fn save_settings(settings: &UserSettings) {
         let Ok(storage) = get_local_storage() else {
             warn!("Unable to access localStorage. Settings not saved.");
@@ -42,7 +45,10 @@ impl LocalStorageService {
         }
     }
 
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "only the unused details panel setters in model.rs save settings"
+    )]
     pub fn update_ui_setting<F>(updater: F)
     where
         F: FnOnce(&mut crate::settings::UISettings),

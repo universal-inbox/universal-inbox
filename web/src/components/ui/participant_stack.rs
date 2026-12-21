@@ -27,8 +27,6 @@
 //! Each dot uses a deterministic HSL hue derived from the user id (caller
 //! supplies the hue via `style="background: hsl(...)"`).
 
-#![allow(non_snake_case)]
-
 use dioxus::prelude::*;
 
 /// One avatar dot — identifier + display name + the inline color computed

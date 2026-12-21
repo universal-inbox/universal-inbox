@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use sorted_groups::SortedGroups;
 
 use dioxus::prelude::*;

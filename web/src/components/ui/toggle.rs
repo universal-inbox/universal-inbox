@@ -48,8 +48,10 @@
 //! }
 //! ```
 
-#![allow(non_snake_case)]
-#![allow(dead_code)]
+#![expect(
+    dead_code,
+    reason = "ToggleSize::Sm completes the design-system size scale before a screen uses it"
+)]
 
 use dioxus::prelude::*;
 

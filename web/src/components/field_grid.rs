@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use dioxus::prelude::*;
 
 /// Two-column key/value grid used by every notification preview pane for metadata.

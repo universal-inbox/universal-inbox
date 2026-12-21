@@ -1,9 +1,6 @@
-#![allow(non_snake_case)]
-
 use dioxus::prelude::*;
 
 #[component]
-#[allow(unused_variables)]
 pub fn PageNotFound(route: Vec<String>) -> Element {
     rsx! {
         div {

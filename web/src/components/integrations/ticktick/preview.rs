@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use chrono::{DateTime, Local, NaiveDate, Utc};
 use dioxus::prelude::*;
 

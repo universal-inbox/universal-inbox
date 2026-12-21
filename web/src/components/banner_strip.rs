@@ -1,4 +1,3 @@
-#![allow(non_snake_case)]
 //! Stack of dismissible billing banners. Surfaces three states from
 //! `BILLING_STATE`:
 //!

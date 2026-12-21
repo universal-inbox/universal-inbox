@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use std::cmp::Ordering;
 
 use dioxus::prelude::dioxus_core::use_drop;
@@ -281,7 +279,10 @@ impl Eq for TaskWithOrder {}
 #[derive(Clone, Copy, Eq, PartialEq, Debug)]
 enum CompareBy {
     Priority,
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "sorting synced tasks by due date is implemented but no view selects it yet"
+    )]
     DueAt,
 }
 
