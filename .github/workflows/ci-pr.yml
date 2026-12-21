@@ -73,11 +73,27 @@ jobs:
         uses: ./.github/actions/setup-devenv
         with:
           save-cache: "true"
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2.9.1
+      - uses: jdx/mr-boxington-action@fa2438baea736deb5fc7c78eb80d1d1625f34bed # v1.10.2
+        id: mbx
         with:
-          prefix-key: v1-rust
-          shared-key: ci
-          save-if: false
+          version: "2.5.1"
+          save-on-pull-request: true
+          cache-key-suffix: ${{ github.job }}
+      - name: Route cargo through mbx
+        shell: bash
+        env:
+          SAVE_ELIGIBLE: ${{ steps.mbx.outputs.cache-save-eligible }}
+          SAVE_REASON: ${{ steps.mbx.outputs.cache-save-reason }}
+          CACHE_HIT: ${{ steps.mbx.outputs.cache-hit }}
+        run: |
+          echo "mbx cache-hit=$CACHE_HIT save-eligible=$SAVE_ELIGIBLE reason=$SAVE_REASON"
+          mbx setup --yes
+          echo "export PATH=\"${XDG_DATA_HOME:-$HOME/.local/share}/mbx/bin:\$PATH\"" > "$RUNNER_TEMP/mbx-env.sh"
+          echo "BASH_ENV=$RUNNER_TEMP/mbx-env.sh" >> "$GITHUB_ENV"
+      - name: Check cargo resolves to the mbx shim
+        run: |
+          command -v cargo
+          mbx doctor
       - name: Clippy check
         env:
           # Clippy never launches a browser; skip the ~90 MB driver assembly.
@@ -92,11 +108,27 @@ jobs:
         uses: actions/checkout@v6
       - name: Setup devenv
         uses: ./.github/actions/setup-devenv
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2.9.1
+      - uses: jdx/mr-boxington-action@fa2438baea736deb5fc7c78eb80d1d1625f34bed # v1.10.2
+        id: mbx
         with:
-          prefix-key: v1-rust
-          shared-key: ci
-          save-if: false
+          version: "2.5.1"
+          save-on-pull-request: true
+          cache-key-suffix: ${{ github.job }}
+      - name: Route cargo through mbx
+        shell: bash
+        env:
+          SAVE_ELIGIBLE: ${{ steps.mbx.outputs.cache-save-eligible }}
+          SAVE_REASON: ${{ steps.mbx.outputs.cache-save-reason }}
+          CACHE_HIT: ${{ steps.mbx.outputs.cache-hit }}
+        run: |
+          echo "mbx cache-hit=$CACHE_HIT save-eligible=$SAVE_ELIGIBLE reason=$SAVE_REASON"
+          mbx setup --yes
+          echo "export PATH=\"${XDG_DATA_HOME:-$HOME/.local/share}/mbx/bin:\$PATH\"" > "$RUNNER_TEMP/mbx-env.sh"
+          echo "BASH_ENV=$RUNNER_TEMP/mbx-env.sh" >> "$GITHUB_ENV"
+      - name: Check cargo resolves to the mbx shim
+        run: |
+          command -v cargo
+          mbx doctor
       - name: Run tests
         env:
           RUST_MIN_STACK: 104857600
@@ -117,11 +149,27 @@ jobs:
         uses: actions/checkout@v6
       - name: Setup devenv
         uses: ./.github/actions/setup-devenv
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2.9.1
+      - uses: jdx/mr-boxington-action@fa2438baea736deb5fc7c78eb80d1d1625f34bed # v1.10.2
+        id: mbx
         with:
-          prefix-key: v1-rust
-          shared-key: ci
-          save-if: false
+          version: "2.5.1"
+          save-on-pull-request: true
+          cache-key-suffix: ${{ github.job }}
+      - name: Route cargo through mbx
+        shell: bash
+        env:
+          SAVE_ELIGIBLE: ${{ steps.mbx.outputs.cache-save-eligible }}
+          SAVE_REASON: ${{ steps.mbx.outputs.cache-save-reason }}
+          CACHE_HIT: ${{ steps.mbx.outputs.cache-hit }}
+        run: |
+          echo "mbx cache-hit=$CACHE_HIT save-eligible=$SAVE_ELIGIBLE reason=$SAVE_REASON"
+          mbx setup --yes
+          echo "export PATH=\"${XDG_DATA_HOME:-$HOME/.local/share}/mbx/bin:\$PATH\"" > "$RUNNER_TEMP/mbx-env.sh"
+          echo "BASH_ENV=$RUNNER_TEMP/mbx-env.sh" >> "$GITHUB_ENV"
+      - name: Check cargo resolves to the mbx shim
+        run: |
+          command -v cargo
+          mbx doctor
       - name: Run web tests
         env:
           RUST_MIN_STACK: 104857600
@@ -156,11 +204,27 @@ jobs:
         uses: actions/checkout@v6
       - name: Setup devenv
         uses: ./.github/actions/setup-devenv
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2.9.1
+      - uses: jdx/mr-boxington-action@fa2438baea736deb5fc7c78eb80d1d1625f34bed # v1.10.2
+        id: mbx
         with:
-          prefix-key: v1-rust
-          shared-key: ci
-          save-if: false
+          version: "2.5.1"
+          save-on-pull-request: true
+          cache-key-suffix: ${{ github.job }}
+      - name: Route cargo through mbx
+        shell: bash
+        env:
+          SAVE_ELIGIBLE: ${{ steps.mbx.outputs.cache-save-eligible }}
+          SAVE_REASON: ${{ steps.mbx.outputs.cache-save-reason }}
+          CACHE_HIT: ${{ steps.mbx.outputs.cache-hit }}
+        run: |
+          echo "mbx cache-hit=$CACHE_HIT save-eligible=$SAVE_ELIGIBLE reason=$SAVE_REASON"
+          mbx setup --yes
+          echo "export PATH=\"${XDG_DATA_HOME:-$HOME/.local/share}/mbx/bin:\$PATH\"" > "$RUNNER_TEMP/mbx-env.sh"
+          echo "BASH_ENV=$RUNNER_TEMP/mbx-env.sh" >> "$GITHUB_ENV"
+      - name: Check cargo resolves to the mbx shim
+        run: |
+          command -v cargo
+          mbx doctor
       - name: Install web dependencies and build WASM frontend
         run: just web build-ci
       - name: Tune Postgres for disposable test data
