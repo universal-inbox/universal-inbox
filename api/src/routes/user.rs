@@ -567,7 +567,7 @@ pub async fn start_passkey_reauthentication(
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "actix-web handler: each argument is an extractor (services, settings, session, path, body)"
+    reason = "actix-web handler: each argument is an extractor the handler needs"
 )]
 pub async fn finish_passkey_reauthentication(
     req: HttpRequest,
@@ -681,7 +681,7 @@ pub async fn add_local_auth_method(
 /// caller logged in.
 #[expect(
     clippy::too_many_arguments,
-    reason = "actix-web handler: each argument is an extractor (services, settings, session, path, body)"
+    reason = "actix-web handler: each argument is an extractor the handler needs"
 )]
 pub async fn change_password(
     req: HttpRequest,
@@ -738,7 +738,7 @@ pub async fn change_password(
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "actix-web handler: each argument is an extractor (services, settings, session, path, body)"
+    reason = "actix-web handler: each argument is an extractor the handler needs"
 )]
 pub async fn start_add_passkey_registration(
     req: HttpRequest,
@@ -831,7 +831,7 @@ pub async fn start_add_passkey_registration(
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "actix-web handler: each argument is an extractor (services, settings, session, path, body)"
+    reason = "actix-web handler: each argument is an extractor the handler needs"
 )]
 pub async fn finish_add_passkey_registration(
     req: HttpRequest,
@@ -1473,7 +1473,7 @@ pub async fn start_passkey_registration(
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "actix-web handler: each argument is an extractor (services, settings, session, path, body)"
+    reason = "actix-web handler: each argument is an extractor the handler needs"
 )]
 pub async fn finish_passkey_registration(
     req: HttpRequest,
@@ -1707,7 +1707,7 @@ pub async fn revoke_oauth2_authorized_client(
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "actix-web handler: each argument is an extractor (services, settings, session, path, body)"
+    reason = "actix-web handler: each argument is an extractor the handler needs"
 )]
 pub async fn finish_passkey_authentication(
     req: HttpRequest,

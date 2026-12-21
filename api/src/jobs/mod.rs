@@ -43,7 +43,7 @@ pub use envelope::{JobEnvelope, JobMakeSpan, JobStorage, connect_job_storage, pu
 
 #[expect(
     clippy::large_enum_variant,
-    reason = "jobs are built once and serialized straight to the queue, so the variant size gap costs nothing"
+    reason = "a job is serialized to the queue right after it is built, so the size gap only affects short-lived values"
 )]
 #[derive(Debug, Serialize, Deserialize)]
 pub enum UniversalInboxJob {

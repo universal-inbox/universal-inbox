@@ -469,7 +469,7 @@ pub struct UniversalInboxMcpServer {
     services: McpServices,
     #[expect(
         dead_code,
-        reason = "read by the call_tool impl that #[tool_handler] generates, which does not name the field"
+        reason = "never read: the call_tool that #[tool_handler] generates rebuilds the router with Self::tool_router()"
     )]
     tool_router: ToolRouter<Self>,
 }
