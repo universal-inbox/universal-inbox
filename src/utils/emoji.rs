@@ -26,11 +26,10 @@ pub fn search_emojis_by_shortcode(query: &str, limit: usize) -> Vec<(String, Str
 pub fn replace_emoji_code_in_string_with_emoji(string: &str) -> String {
     let mut result = String::new();
     let mut chars = string.chars();
-    #[allow(clippy::while_let_on_iterator)]
     while let Some(c) = chars.next() {
         if c == ':' {
             let mut emoji_code = String::new();
-            while let Some(c) = chars.next() {
+            for c in chars.by_ref() {
                 if c == ':' {
                     break;
                 }

@@ -73,7 +73,10 @@ impl HasHtmlUrl for LinearIssue {
 #[serde_as]
 #[derive(Deserialize, Serialize, PartialEq, Eq, Debug, Clone)]
 #[serde(tag = "type", content = "content")]
-#[allow(clippy::large_enum_variant)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "the issue and project variants differ in size; boxing one would change every construction and match site"
+)]
 pub enum LinearNotification {
     IssueNotification {
         id: Uuid,

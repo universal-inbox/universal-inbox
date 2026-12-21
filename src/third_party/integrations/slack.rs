@@ -39,7 +39,10 @@ pub enum SlackReactionState {
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]
 #[serde(tag = "type", content = "content")]
-#[allow(clippy::large_enum_variant)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "the message and file variants differ in size; boxing one would change every construction and match site"
+)]
 pub enum SlackReactionItem {
     SlackMessage(SlackMessageDetails),
     SlackFile(SlackFileDetails),
