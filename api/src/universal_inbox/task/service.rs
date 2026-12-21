@@ -825,6 +825,21 @@ impl TaskService {
         .await
     }
 
+    async fn list_mirrored_contexts(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        provider: IntegrationProviderKind,
+    ) -> Result<Vec<UiContext>, UniversalInboxError> {
+        Ok(self
+            .repository
+            .list_contexts_for_user(executor, user_id)
+            .await?
+            .into_iter()
+            .filter(|context| context.mirrored_from() == Some(provider))
+            .collect())
+    }
+
     /// The task manager `provider` as a source of contexts, if its projects are mirrored
     fn context_mirror_source(
         &self,
@@ -844,7 +859,8 @@ impl TaskService {
     ///
     /// Only the context provider mirrors its tree: the other task manager mirrors its inbox
     /// alone, and the contexts mirrored from it are unbound first (see
-    /// [`TaskService::apply_context_provider`]).
+    /// [`TaskService::apply_context_provider`]). The projects are fetched before the context
+    /// tree is locked: the context provider is read, and the tree written, under the lock only.
     pub async fn sync_project_contexts(
         &self,
         user_id: UserId,
@@ -856,21 +872,18 @@ impl TaskService {
         let mut transaction = self.begin().await.context(format!(
             "Failed to create new transaction while syncing {provider} contexts for user {user_id}"
         ))?;
+        let mirrored_before_fetch = self
+            .list_mirrored_contexts(&mut transaction, user_id, provider)
+            .await?;
+        let fetched = source
+            .list_mirrored_projects(&mut transaction, user_id, &mirrored_before_fetch)
+            .await?;
         let context_provider = self
             .apply_context_provider(&mut transaction, user_id)
             .await?;
         let is_context_provider =
             context_provider.is_some_and(|context_provider| context_provider == provider);
-        let mirrored: Vec<UiContext> = self
-            .repository
-            .list_contexts_for_user(&mut transaction, user_id)
-            .await?
-            .into_iter()
-            .filter(|context| context.mirrored_from() == Some(provider))
-            .collect();
-        let projects: Vec<MirroredProject> = source
-            .list_mirrored_projects(&mut transaction, user_id, &mirrored)
-            .await?
+        let projects: Vec<MirroredProject> = fetched
             .into_iter()
             .filter(|project| is_context_provider || project.is_inbox)
             .collect();
@@ -890,8 +903,20 @@ impl TaskService {
         let mut upserts = self
             .upsert_mirrored_contexts(&mut transaction, user_id, provider, projects)
             .await?;
-        // TickTick is not swept: nothing shows that its list endpoint returns the closed lists
+        // TickTick is not swept: nothing shows that its list endpoint returns the closed lists.
+        // Only the contexts mirrored before the fetch are swept: one created meanwhile is not
+        // in what the fetch listed.
         if provider == IntegrationProviderKind::Todoist && !listed.is_empty() {
+            let fetched_ids: HashSet<ContextId> = mirrored_before_fetch
+                .iter()
+                .map(|context| context.id)
+                .collect();
+            let mirrored: Vec<UiContext> = self
+                .list_mirrored_contexts(&mut transaction, user_id, provider)
+                .await?
+                .into_iter()
+                .filter(|context| fetched_ids.contains(&context.id))
+                .collect();
             upserts.extend(
                 self.tombstone_unlisted_contexts(&mut transaction, &mirrored, &listed)
                     .await?,
