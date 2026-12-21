@@ -15,7 +15,25 @@ valid:
   - |
     #[expect(clippy::allow_attributes, reason = "generated code")]
     fn generated() {}
+  - |
+    #[expect(clippy::too_many_lines, reason = "clippy::all and dylint_lib mention")]
+    fn dispatch() {}
+  - |
+    #[cfg(all(test, unix))]
+    fn unix_only() {}
+  - |
+    #[deny(clippy::all)]
+    fn strict() {}
+  - |
+    #[doc = "dylint_lib"]
+    fn documented() {}
 invalid:
+  - |
+    #[allow /* why */ (clippy::disallowed_methods)]
+    fn fetch() {}
+  - |
+    #[cfg_attr(test, allow(clippy::disallowed_types))]
+    fn fetch() {}
   - |
     // ast-grep-ignore
     fn fetch() {}

@@ -8,8 +8,10 @@ wiring. The maintainer is the person who owns this repository, never an agent.
 Project rules are:
 
 - every ast-grep rule in `lints/ast-grep/rules/`;
-- every dylint lint `ui_lints::*` (from `lints/ui_lints/`);
-- `clippy::disallowed_*` (configured in `clippy.toml`).
+- every dylint lint `ui_lints::*` (from `lints/ui_lints/`, which rvao.20 creates);
+- `clippy::disallowed_*` (configured in `clippy.toml`, which the first such rule creates).
+
+HYG-02 already rejects the inline forms of the last two, so they are covered from day one.
 
 They cannot be silenced in source (HYG-02, checked by `just check-sg`): no `// ast-grep-ignore`
 comment, no `#[cfg_attr(dylint_lib = …)]`, no `expect` or `allow` of `clippy::disallowed_*` or
@@ -25,7 +27,7 @@ and the reason says why.
 
 Exceptions to project rules live in two places only, each entry with a reason and a date:
 
-- dylint: the path allowlists in `lints/ui_lints/dylint.toml`;
+- dylint: the path allowlists in `lints/ui_lints/dylint.toml` (from rvao.20);
 - ast-grep: `ignores:` entries in the rule file (`lints/ast-grep/rules/*.yml`).
 
 An `ignores:` entry that is part of the rule's own statement (a layer the rule does not apply
@@ -34,7 +36,8 @@ to) is rule code, not an exception.
 ## Switching a rule on
 
 - dylint: one `-D ui_lints::<name>` line per lint in `lints/enabled.txt`, read by
-  `just check-dylint`. Nothing else goes in that file.
+  `just check-dylint` (rvao.20 adds that recipe; until then the file stays empty). Nothing else
+  goes in that file.
 - clippy and rustc: a `deny` entry in `[workspace.lints]` of the root `Cargo.toml`.
 - ast-grep: a rule file is on as soon as it exists, with `severity: error`.
 

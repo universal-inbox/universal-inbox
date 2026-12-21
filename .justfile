@@ -55,7 +55,7 @@ check-sg:
     status=0
     ast-grep test || status=1
     ast-grep scan || status=1
-    rg -n 'ast-grep-ignore' -g '*.rs' src api web
+    rg -n 'ast-grep-ignore' -g '*.rs' .
     case $? in
         0) echo "error[hyg-02-no-inline-exception]: ast-grep-ignore silences project rules" >&2; status=1 ;;
         1) ;;

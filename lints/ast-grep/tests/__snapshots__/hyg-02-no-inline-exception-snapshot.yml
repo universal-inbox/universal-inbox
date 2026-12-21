@@ -6,54 +6,218 @@ snapshots:
       style: primary
       start: 0
       end: 30
+    - source: allow
+      style: secondary
+      start: 3
+      end: 8
+    - source: clippy
+      style: secondary
+      start: 9
+      end: 15
+    - source: "::"
+      style: secondary
+      start: 15
+      end: 17
+    - source: restriction
+      style: secondary
+      start: 17
+      end: 28
   "#![cfg_attr(dylint_lib = \"ui_lints\", allow(ui_lints::pii_in_tracing))]\n":
     labels:
     - source: "#![cfg_attr(dylint_lib = \"ui_lints\", allow(ui_lints::pii_in_tracing))]"
       style: primary
       start: 0
       end: 70
+    - source: dylint_lib
+      style: secondary
+      start: 12
+      end: 22
   "#![expect(clippy::too_many_lines, clippy::disallowed_macros, reason = \"x\")]\n":
     labels:
     - source: "#![expect(clippy::too_many_lines, clippy::disallowed_macros, reason = \"x\")]"
       style: primary
       start: 0
       end: 75
+    - source: expect
+      style: secondary
+      start: 3
+      end: 9
+    - source: clippy
+      style: secondary
+      start: 34
+      end: 40
+    - source: "::"
+      style: secondary
+      start: 40
+      end: 42
+    - source: disallowed_macros
+      style: secondary
+      start: 42
+      end: 59
+  "#[allow /* why */ (clippy::disallowed_methods)]\nfn fetch() {}\n":
+    labels:
+    - source: "#[allow /* why */ (clippy::disallowed_methods)]"
+      style: primary
+      start: 0
+      end: 47
+    - source: allow
+      style: secondary
+      start: 2
+      end: 7
+    - source: clippy
+      style: secondary
+      start: 19
+      end: 25
+    - source: "::"
+      style: secondary
+      start: 25
+      end: 27
+    - source: disallowed_methods
+      style: secondary
+      start: 27
+      end: 45
   "#[allow(clippy::disallowed_types)]\nstruct Item;\n":
     labels:
     - source: "#[allow(clippy::disallowed_types)]"
       style: primary
       start: 0
       end: 34
+    - source: allow
+      style: secondary
+      start: 2
+      end: 7
+    - source: clippy
+      style: secondary
+      start: 8
+      end: 14
+    - source: "::"
+      style: secondary
+      start: 14
+      end: 16
+    - source: disallowed_types
+      style: secondary
+      start: 16
+      end: 32
   "#[allow(clippy::style)]\nfn fetch() {}\n":
     labels:
     - source: "#[allow(clippy::style)]"
       style: primary
       start: 0
       end: 23
+    - source: allow
+      style: secondary
+      start: 2
+      end: 7
+    - source: clippy
+      style: secondary
+      start: 8
+      end: 14
+    - source: "::"
+      style: secondary
+      start: 14
+      end: 16
+    - source: style
+      style: secondary
+      start: 16
+      end: 21
   "#[cfg_attr(dylint_lib = \"ui_lints\", expect(ui_lints::pii_in_tracing))]\nfn fetch() {}\n":
     labels:
     - source: "#[cfg_attr(dylint_lib = \"ui_lints\", expect(ui_lints::pii_in_tracing))]"
       style: primary
       start: 0
       end: 70
+    - source: dylint_lib
+      style: secondary
+      start: 11
+      end: 21
+  "#[cfg_attr(test, allow(clippy::disallowed_types))]\nfn fetch() {}\n":
+    labels:
+    - source: "#[cfg_attr(test, allow(clippy::disallowed_types))]"
+      style: primary
+      start: 0
+      end: 50
+    - source: allow
+      style: secondary
+      start: 17
+      end: 22
+    - source: clippy
+      style: secondary
+      start: 23
+      end: 29
+    - source: "::"
+      style: secondary
+      start: 29
+      end: 31
+    - source: disallowed_types
+      style: secondary
+      start: 31
+      end: 47
   "#[expect(clippy::all, reason = \"x\")]\nfn fetch() {}\n":
     labels:
     - source: "#[expect(clippy::all, reason = \"x\")]"
       style: primary
       start: 0
       end: 36
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: clippy
+      style: secondary
+      start: 9
+      end: 15
+    - source: "::"
+      style: secondary
+      start: 15
+      end: 17
+    - source: all
+      style: secondary
+      start: 17
+      end: 20
   "#[expect(clippy::disallowed_methods, reason = \"legacy\")]\nfn fetch() {}\n":
     labels:
     - source: "#[expect(clippy::disallowed_methods, reason = \"legacy\")]"
       style: primary
       start: 0
       end: 56
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: clippy
+      style: secondary
+      start: 9
+      end: 15
+    - source: "::"
+      style: secondary
+      start: 15
+      end: 17
+    - source: disallowed_methods
+      style: secondary
+      start: 17
+      end: 35
   "#[expect(clippy::too_many_lines, reason = \"see (x)\", clippy :: disallowed_methods)]\nfn fetch() {}\n":
     labels:
     - source: "#[expect(clippy::too_many_lines, reason = \"see (x)\", clippy :: disallowed_methods)]"
       style: primary
       start: 0
       end: 83
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: clippy
+      style: secondary
+      start: 53
+      end: 59
+    - source: "::"
+      style: secondary
+      start: 60
+      end: 62
+    - source: disallowed_methods
+      style: secondary
+      start: 63
+      end: 81
   "/* ast-grep-ignore */\nfn fetch() {}\n":
     labels:
     - source: /* ast-grep-ignore */

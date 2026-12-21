@@ -19,5 +19,21 @@ rule:
             - kind: attribute_item
             - kind: inner_attribute_item
         - any:
-            - regex: '\bdylint_lib\b'
-            - regex: '\b(expect|allow)\s*\([\s\S]*\bclippy\s*::\s*(disallowed_|all\b|style\b|restriction\b)'
+            - has:
+                stopBy: end
+                kind: identifier
+                regex: '^dylint_lib$'
+            - all:
+                - has:
+                    stopBy: end
+                    kind: identifier
+                    regex: '^(expect|allow)$'
+                - has:
+                    stopBy: end
+                    kind: identifier
+                    regex: '^(disallowed_\w+|all|style|restriction)$'
+                    follows:
+                      regex: '^::$'
+                      follows:
+                        kind: identifier
+                        regex: '^clippy$'
