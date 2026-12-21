@@ -861,6 +861,8 @@ impl TaskService {
     /// alone, and the contexts mirrored from it are unbound first (see
     /// [`TaskService::apply_context_provider`]). The projects are fetched before the context
     /// tree is locked: the context provider is read, and the tree written, under the lock only.
+    /// Two syncs of the same task manager do not overlap, so the contexts read before the fetch
+    /// are still the mirrored ones when it writes.
     pub async fn sync_project_contexts(
         &self,
         user_id: UserId,
@@ -872,6 +874,9 @@ impl TaskService {
         let mut transaction = self.begin().await.context(format!(
             "Failed to create new transaction while syncing {provider} contexts for user {user_id}"
         ))?;
+        self.repository
+            .lock_context_sync(&mut transaction, user_id, provider)
+            .await?;
         let mirrored_before_fetch = self
             .list_mirrored_contexts(&mut transaction, user_id, provider)
             .await?;

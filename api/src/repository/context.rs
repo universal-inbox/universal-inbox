@@ -121,6 +121,15 @@ pub trait ContextRepository {
         executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
     ) -> Result<(), UniversalInboxError>;
+    /// Serialize the context syncs of `provider` for `user_id` until the transaction ends, so that
+    /// a sync never writes a tree it read before another sync of the same provider wrote it. Taken
+    /// before [`Self::lock_context_tree`], never after it.
+    async fn lock_context_sync(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        provider: IntegrationProviderKind,
+    ) -> Result<(), UniversalInboxError>;
     /// Rename and move a context Universal Inbox owns. A mirrored context is never written:
     /// `Conflict`.
     async fn update_owned_context(
@@ -839,6 +848,32 @@ impl ContextRepository for Repository {
             .await
             .map_err(|err| {
                 let message = format!("Failed to lock the context tree of user {user_id}: {err}");
+                UniversalInboxError::DatabaseError {
+                    source: err,
+                    message,
+                }
+            })?;
+        Ok(())
+    }
+
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::USER_ID } = user_id.to_string())
+    )]
+    async fn lock_context_sync(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        provider: IntegrationProviderKind,
+    ) -> Result<(), UniversalInboxError> {
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0::bigint))")
+            .bind(format!("context-sync:{provider}:{user_id}"))
+            .execute(&mut **executor)
+            .await
+            .map_err(|err| {
+                let message =
+                    format!("Failed to lock the {provider} context sync of user {user_id}: {err}");
                 UniversalInboxError::DatabaseError {
                     source: err,
                     message,
