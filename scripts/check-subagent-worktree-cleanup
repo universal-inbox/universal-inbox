@@ -19,6 +19,7 @@ export WORKTRUNK_PROJECT_CONFIG_PATH="$root/.config/wt.toml"
 touch "$WORKTRUNK_CONFIG_PATH"
 repo="$tmp/repo"
 git init -q -b main "$repo"
+git -C "$repo" config status.showUntrackedFiles no
 git -C "$repo" -c user.name=check -c user.email=check@example.com commit -q --allow-empty -m init
 
 fail() {
@@ -74,6 +75,13 @@ run_hook no-worktree || fail "no-worktree: the hook failed without an agent work
 if run_hook '../main'; then
     fail "invalid id: the hook accepted ../main"
 fi
+
+git -C "$repo" worktree add -q -b agent-null "$tmp/agent-null"
+if echo '{"hook_event_name": "SubagentStop", "agent_id": null}' \
+    | CLAUDE_PROJECT_DIR="$repo" sh "$hook" >/dev/null 2>&1; then
+    fail "null id: the hook accepted a null agent_id"
+fi
+expect_kept null "null id"
 
 if [ "$failures" -gt 0 ]; then
     echo "check-subagent-worktree-cleanup: $failures failure(s)" >&2
