@@ -271,6 +271,34 @@ def is_protected(path, cwd, including_parents=False):
     return False
 
 
+def option_values(args, names):
+    """Values of the options in `names` (`--name=value`, `--name value`, `-xvalue`, `-x value`),
+    and the indexes of the separate values, which are not positionals."""
+    values, value_indexes = [], set()
+    for i, arg in enumerate(args):
+        for name in names:
+            if name.startswith("--"):
+                if arg == name and i + 1 < len(args):
+                    values.append(args[i + 1])
+                    value_indexes.add(i + 1)
+                elif arg.startswith(name + "="):
+                    values.append(arg[len(name) + 1 :])
+                continue
+            bundle = re.match(rf"^-[a-zA-Z]*?{name[1]}(.*)$", arg)
+            if not bundle or arg.startswith("--"):
+                continue
+            if bundle.group(1):
+                values.append(bundle.group(1))
+            elif i + 1 < len(args):
+                values.append(args[i + 1])
+                value_indexes.add(i + 1)
+    return values, value_indexes
+
+
+def positionals_without(args, value_indexes):
+    return positionals([arg for i, arg in enumerate(args) if i not in value_indexes])
+
+
 def positionals(args):
     result = []
     options_done = False
@@ -327,30 +355,48 @@ def restored_paths(subcommand, args):
     directories (`git checkout HEAD~3 -- .claude`), so its pathspecs also match parents of a
     protected path; restoring from the index only discards local edits."""
     if subcommand == "restore":
-        sources = [i for i, arg in enumerate(args) if arg in {"-s", "--source"}]
-        from_revision = bool(sources) or any(
-            arg.startswith("--source=") or (arg.startswith("-s") and len(arg) > 2) for arg in args
-        )
-        values = {i + 1 for i in sources}
-        paths = positionals([arg for i, arg in enumerate(args) if i not in values])
-        return [(path, from_revision) for path in paths]
-    if "--" in args:
+        sources, value_indexes = option_values(args, {"-s", "--source"})
+        from_revision = bool(sources)
+        restored = [(path, from_revision) for path in positionals_without(args, value_indexes)]
+    elif "--" in args:
         separator = args.index("--")
         from_revision = bool(positionals(args[:separator]))
-        return [(path, from_revision) for path in args[separator + 1 :]]
-    return [(path, True) for path in positionals(args)[1:]]
+        restored = [(path, from_revision) for path in args[separator + 1 :]]
+    else:
+        from_revision = bool(positionals(args))
+        restored = [(path, True) for path in positionals(args)[1:]]
+    if from_revision and any(arg.startswith("--pathspec-from-file") for arg in args):
+        restored.append((".", True))
+    return restored
+
+
+def applied_paths(args, cwd):
+    """Paths that `git apply` writes. A patch read from stdin is not seen, so it counts as
+    writing the whole current directory."""
+    directories, value_indexes = option_values(args, {"--directory"})
+    patches = positionals_without(args, value_indexes)
+    if not patches or "-" in patches:
+        return [(".", True)]
+    return [
+        (os.path.join(directory, path), False)
+        for path in patched_paths(patches, cwd)
+        for directory in directories or [""]
+    ]
 
 
 def written_paths(program, args, cwd):
     files = positionals(args)
-    if program in REMOVING_COMMANDS or program == "mv":
+    if program in REMOVING_COMMANDS:
         return [(path, True) for path in files]
     if program in WRITING_COMMANDS:
         return [(path, False) for path in files]
+    if program == "mv" or program in COPYING_COMMANDS:
+        targets, value_indexes = option_values(args, {"-t", "--target-directory"})
+        files = positionals_without(args, value_indexes)
+    if program == "mv":
+        return [(path, True) for path in files + targets]
     if program in COPYING_COMMANDS:
-        targets = [arg.split("=", 1)[1] for arg in args if arg.startswith("--target-directory=")]
-        targets += [args[i + 1] for i, arg in enumerate(args[:-1]) if arg == "-t"]
-        sources = [path for path in files if path not in targets] if targets else files[:-1]
+        sources = files if targets else files[:-1]
         recursive = program == "rsync" or any(
             arg in {"--recursive", "--archive"} or re.match(r"^-[a-zA-Z]*[rRa]", arg) for arg in args
         )
@@ -363,9 +409,8 @@ def written_paths(program, args, cwd):
             for copied in copy_destinations(destination, sources, recursive, into_destination)
         ]
     if program == "tar" and tar_extracts(args):
-        directories = [arg.split("=", 1)[1] for arg in args if arg.startswith("--directory=")]
-        directories += [args[i + 1] for i, arg in enumerate(args[:-1]) if arg in TAR_DIRECTORY_OPTIONS]
-        return [(path, True) for path in directories]
+        directories, _ = option_values(args, TAR_DIRECTORY_OPTIONS)
+        return [(path, True) for path in directories or ["."]]
     if program == "dd":
         return [(arg[3:], False) for arg in args if arg.startswith("of=")]
     if program in IN_PLACE_EDITORS and any(
@@ -377,9 +422,10 @@ def written_paths(program, args, cwd):
         if subcommand in {"checkout", "restore"}:
             return restored_paths(subcommand, rest)
         if subcommand in GIT_REMOVING_SUBCOMMANDS:
-            return [(path, True) for path in positionals(rest)]
+            from_file = [(".", True)] if any(arg.startswith("--pathspec-from-file") for arg in rest) else []
+            return [(path, True) for path in positionals(rest)] + from_file
         if subcommand == "apply":
-            return [(path, False) for path in patched_paths(positionals(rest), cwd)]
+            return applied_paths(rest, cwd)
     return []
 
 
@@ -393,7 +439,8 @@ def protected_write(argv, program, args, cwd):
 
 
 def admin_merge(program, args):
-    return program == "gh" and args[:2] == ["pr", "merge"] and "--admin" in args
+    merging = any(args[i : i + 2] == ["pr", "merge"] for i in range(len(args) - 1))
+    return program == "gh" and merging and "--admin" in args
 
 
 def violation(argv, cwd):

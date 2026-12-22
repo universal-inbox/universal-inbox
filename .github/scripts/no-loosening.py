@@ -93,11 +93,16 @@ def workspace_lints(tree):
 def workspace_members(tree):
     manifest = tomllib.loads((tree / "Cargo.toml").read_text())
     workspace = manifest.get("workspace", {})
+    root = tree.resolve()
     excluded = {(tree / path).resolve() for path in workspace.get("exclude", [])}
     members = [tree] if "package" in manifest else []
     for pattern in workspace.get("members", []):
         members += [path for path in sorted(tree.glob(pattern)) if (path / "Cargo.toml").is_file()]
-    return [member for member in members if member.resolve() not in excluded]
+    return [
+        member.resolve().relative_to(root).as_posix()
+        for member in members
+        if member.resolve().is_relative_to(root) and member.resolve() not in excluded
+    ]
 
 
 def check_recipes(tree):
@@ -183,10 +188,14 @@ def findings(repo, base, head):
         for lint, level in levels_after.items():
             if lint not in levels_before and LINT_LEVELS.get(level, -1) < LINT_LEVELS["deny"]:
                 yield f"rule 3: Cargo.toml: new [workspace.lints] {lint} is {level}, below deny"
-        for member in workspace_members(after):
-            manifest = tomllib.loads((member / "Cargo.toml").read_text())
+        members_before, members_after = workspace_members(before), workspace_members(after)
+        for member in members_before:
+            if member not in members_after:
+                yield f"rule 3: Cargo.toml: workspace member `{member}` removed"
+        for member in members_after:
+            manifest = tomllib.loads((after / member / "Cargo.toml").read_text())
             if manifest.get("lints", {}).get("workspace") is not True:
-                path = (member / "Cargo.toml").relative_to(after).as_posix()
+                path = (Path(member) / "Cargo.toml").as_posix()
                 yield f"rule 3: {path}: workspace member lacks `[lints] workspace = true`"
 
         for status, path in changes:

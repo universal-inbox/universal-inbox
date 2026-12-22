@@ -89,8 +89,8 @@ fails a PR that:
 
 1. changes a protected path;
 2. removes a line from `lints/enabled.txt`, or adds one that is not `-D ui_lints::<name>`;
-3. removes or lowers a `[workspace.lints]` entry, adds one below `deny`, or adds a workspace
-   member whose `Cargo.toml` lacks `[lints] workspace = true`;
+3. removes or lowers a `[workspace.lints]` entry, adds one below `deny`, removes a workspace
+   member, or adds one whose `Cargo.toml` lacks `[lints] workspace = true`;
 4. changes or deletes an existing file under `lints/ast-grep/`, `lints/ui_lints/` or
    `scripts/check-*` (added lines that only declare or register a dylint lint are allowed);
 5. adds an `ignores:` entry to a rule file, or adds an ast-grep rule whose `severity` is not
@@ -109,10 +109,11 @@ deny rule from `.claude/settings.json` by hand first), opens the PR, and merges 
 ### Residual risk
 
 The lock covers the normal path, not a determined bypass: the Bash hook does not follow
-`bash -c`, `eval`, `$(…)`, interpreters, `patch`, `unzip`, `tar x` into the current directory
-or branch-level rewrites (`git reset --hard <old>`, `git stash pop`, `git merge`), MCP tools
-that write files are outside the deny rules, and an agent with git credentials outside Claude
-Code can push a protected change.
+`bash -c`, `eval`, `$(…)`, shell variables (`$PWD/clippy.toml`), interpreters, `patch`,
+`unzip`, symlinks that alias a protected file, content staged in the index (`git update-index`,
+`git hash-object -w`) and then restored, or branch-level rewrites (`git reset --hard <old>`,
+`git stash pop`, `git merge`). MCP tools that write files are outside the deny rules, and an
+agent with git credentials outside Claude Code can push a protected change.
 Each of these still shows as a failing `no-loosening` check on the PR.
 
 Rule 6 compares `check*` recipes only: a check recipe that calls a non-check recipe can be

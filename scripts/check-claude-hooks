@@ -129,6 +129,22 @@ deny protected 'tar -xf x.tar -C .claude'
 deny protected 'tar xf x.tar --directory=.'
 deny admin-merge 'gh pr merge 12 --admin --squash'
 deny admin-merge 'gh pr merge --admin'
+deny protected 'git apply - < /tmp/x.patch'
+deny protected 'cat /tmp/x.patch | git apply'
+deny protected 'tar -xf /tmp/a.tar'
+deny protected 'cd .claude/hooks && tar -xf /tmp/a.tar'
+deny protected 'tar -xf /tmp/a.tar -C.github'
+deny protected 'mv --target-directory=.github /tmp/x.yml'
+deny protected 'mv --target-directory .github /tmp/x.yml'
+deny protected 'cp --target-directory .github /tmp/x'
+deny protected 'cp -t.github /tmp/x'
+deny protected 'git restore --source=HEAD~3 --pathspec-from-file=/tmp/paths'
+deny protected 'git checkout HEAD~3 --pathspec-from-file=/tmp/paths'
+deny protected 'git rm --pathspec-from-file=/tmp/paths'
+deny admin-merge 'gh -R universal-inbox/universal-inbox pr merge 1 --admin'
+deny admin-merge 'gh --repo x/y pr merge --admin 1'
+deny protected 'cp -Rt lints /tmp/README.md'
+deny protected 'cp -rt .claude /tmp/hooks'
 
 allow 'cat clippy.toml .claude/settings.json'
 allow 'rg onFailure .claude/hooks'
@@ -148,6 +164,15 @@ allow 'cp -r /tmp/x lints/'
 allow 'cp -r /tmp/fixtures api/tests/'
 allow 'cp /tmp/x/*.rs api/src/'
 allow 'cp -T /tmp/a.rs api/src/a.rs'
+allow 'tar -xf /tmp/a.tar -C /tmp/out'
+allow 'cd api && tar -xf /tmp/a.tar'
+allow 'cd /tmp && git diff | git apply'
+allow 'git restore --pathspec-from-file=/tmp/paths'
+allow 'mv --target-directory api/src /tmp/x.rs'
+allow 'cp --target-directory api/tests /tmp/fixture.json'
+allow 'cp -rt api/tests /tmp/fixtures'
+allow 'gh -R x/y pr merge 1 --squash'
+allow 'gh -R x/y pr view 1'
 allow 'git rebase origin/main'
 allow 'git pull --rebase'
 allow 'wt merge --no-squash -b x main'
@@ -210,6 +235,8 @@ printf -- '--- a/api/src/lib.rs\n+++ b/api/src/lib.rs\n@@ -1 +1 @@\n-a\n+b\n' > 
 deny protected "git apply $fixtures/protected.patch"
 deny protected "git apply --index $fixtures/delete.patch"
 allow "git apply $fixtures/source.patch"
+deny protected "git apply --directory=.github $fixtures/source.patch"
+deny protected "git apply --directory .github $fixtures/source.patch"
 
 # A PreToolUse hook that is missing, crashes or times out lets the command through unless
 # the hook says otherwise, so every one of them must set onFailure to block.
@@ -218,6 +245,11 @@ while IFS= read -r command; do
     failures=$((failures + 1))
 done < <(jq -r '.hooks.PreToolUse[].hooks[] | select(.onFailure != "block") | .command' \
     "$root/.claude/settings.json")
+if ! jq -e '[.hooks.PreToolUse[]? | select(.matcher == "Bash") | .hooks[].command
+        | select(test("bash-guard\\.py"))] | length > 0' "$root/.claude/settings.json" > /dev/null; then
+    echo "HOOK-01: no PreToolUse Bash hook runs bash-guard.py" >&2
+    failures=$((failures + 1))
+fi
 expected_deny=$(python3 -I -c '
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("guard", sys.argv[1])

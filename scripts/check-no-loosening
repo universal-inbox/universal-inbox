@@ -101,6 +101,8 @@ case_ edit-check-recipe 6 'sed -i "s/echo fast/true/" .justfile'
 case_ nested-rule-ignores 5 'mkdir lints/ast-grep/rules/sub && printf "id: sub-rule\nlanguage: rust\nseverity: error\nrule:\n  pattern: todo!()\nignores:\n  - api/**\n" > lints/ast-grep/rules/sub/sub-rule.yml'
 case_ symlink-out-of-tree "2 symlink" "ln -sf '$secret' lints/enabled.txt"
 case_ remove-check-recipe 6 'printf "build:\n    echo build\n" > .justfile'
+case_ remove-member 3 'sed -i "s/members = \[\"api\"\]/members = []/" Cargo.toml'
+case_ member-glob-outside none 'sed -i "s/members = \[\"api\"\]/members = [\"api\", \"..\/*\"]/" Cargo.toml'
 
 if [ "$failures" -gt 0 ]; then
     echo "check-no-loosening: $failures failure(s)" >&2

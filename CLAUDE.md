@@ -45,8 +45,8 @@ More commands, ports and env: [`.claude/QUICK_START.md`](.claude/QUICK_START.md)
 - Project lint rules take no inline exception. When one is wrong for your case, file an
   exception request instead of bending the code: [`lints/README.md`](lints/README.md).
 - The gate wiring (hooks, settings, CI, lint config: "Protected paths" in `lints/README.md`) is
-  locked: edits and Bash writes to it are refused, and the `no-loosening` CI check fails a PR that
-  loosens a rule. Post the diff you need in the Inbox for the maintainer.
+  locked: edits and the usual Bash writes to it are refused, and the `no-loosening` CI check fails
+  a PR that loosens a rule. Post the diff you need in the Inbox for the maintainer.
 
 ## Area rules
 
