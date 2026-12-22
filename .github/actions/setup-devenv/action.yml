@@ -25,7 +25,7 @@ runs:
     - name: Build the devenv shell
       shell: bash
       run: devenv shell --no-tui -- true
-    # Swatinem/rust-cache runs outside `devenv shell` and needs cargo and rustc
+    # mbx runs outside `devenv shell` and keys its cache on the rustc on PATH
     - name: Expose the Rust toolchain
       shell: bash
       run: devenv shell --no-tui -- bash -c 'dirname "$(command -v cargo)"' >> "$GITHUB_PATH"

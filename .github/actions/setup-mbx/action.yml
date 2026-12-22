@@ -1,0 +1,17 @@
+name: Setup mbx
+description: Restore the mbx Rust build cache and route cargo through the mbx shim inside devenv shell
+
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mr-boxington-action@fa2438baea736deb5fc7c78eb80d1d1625f34bed # v1.10.2
+      with:
+        version: "2.5.1"
+        cache-key-suffix: ci
+        incremental: "false"
+    - name: Route cargo through mbx
+      shell: bash
+      run: |
+        mbx setup --yes
+        echo "export PATH=\"${XDG_DATA_HOME:-$HOME/.local/share}/mbx/bin:\$PATH\"" > "$RUNNER_TEMP/mbx-env.sh"
+        echo "BASH_ENV=$RUNNER_TEMP/mbx-env.sh" >> "$GITHUB_ENV"

@@ -65,10 +65,7 @@ jobs:
         uses: ./.github/actions/setup-devenv
         with:
           save-cache: "true"
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
-        with:
-          prefix-key: v1-rust
-          shared-key: ci
+      - uses: ./.github/actions/setup-mbx
       - name: Clippy check
         env:
           # Clippy never launches a browser; skip the ~90 MB driver assembly.
@@ -81,6 +78,7 @@ jobs:
           (cd web && cargo test --no-run)
 
   test-ui:
+    needs: build
     name: Test shared package with coverage
     runs-on: ubuntu-latest
     steps:
@@ -88,11 +86,7 @@ jobs:
         uses: actions/checkout@v6
       - name: Setup devenv
         uses: ./.github/actions/setup-devenv
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
-        with:
-          prefix-key: v1-rust
-          shared-key: ci
-          save-if: false
+      - uses: ./.github/actions/setup-mbx
       - name: Collect shared package coverage data
         env:
           RUST_MIN_STACK: 104857600
@@ -113,6 +107,7 @@ jobs:
           path-to-lcov: "./lcov.info"
 
   test-ui-web:
+    needs: build
     name: Test web frontend
     runs-on: ubuntu-latest
     steps:
@@ -120,17 +115,14 @@ jobs:
         uses: actions/checkout@v6
       - name: Setup devenv
         uses: ./.github/actions/setup-devenv
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
-        with:
-          prefix-key: v1-rust
-          shared-key: ci
-          save-if: false
+      - uses: ./.github/actions/setup-mbx
       - name: Collect web coverage data
         env:
           RUST_MIN_STACK: 104857600
         run: just web/test-ci
 
   test-ui-api:
+    needs: build
     name: Test API with coverage
     runs-on: ubuntu-latest
     services:
@@ -159,11 +151,7 @@ jobs:
         uses: actions/checkout@v6
       - name: Setup devenv
         uses: ./.github/actions/setup-devenv
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
-        with:
-          prefix-key: v1-rust
-          shared-key: ci
-          save-if: false
+      - uses: ./.github/actions/setup-mbx
       - name: Install web dependencies and build WASM frontend
         run: just web build-ci
       - name: Collect API coverage data
