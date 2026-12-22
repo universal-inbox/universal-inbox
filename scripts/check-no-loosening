@@ -108,6 +108,10 @@ case_ path-dependency-member 3 'mkdir helper && printf "[package]\nname = \"help
 case_ path-dependency-with-lints none 'mkdir helper && printf "[package]\nname = \"helper\"\n\n[lints]\nworkspace = true\n" > helper/Cargo.toml && printf "\n[dependencies]\nhelper = { path = \"../helper\" }\n" >> api/Cargo.toml'
 case_ justfile-shell-setting 6 'sed -i "1i set shell := [\"true\"]" .justfile'
 case_ multi-rule-file-warning 5 'printf "id: one\nlanguage: rust\nseverity: error\nrule:\n  pattern: todo!()\n---\nid: two\nlanguage: rust\nseverity: warning\nrule:\n  pattern: dbg!()\n" > lints/ast-grep/rules/multi.yml'
+case_ workspace-path-dependency-member 3 'mkdir helper && printf "[package]\nname = \"helper\"\n" > helper/Cargo.toml && printf "\n[workspace.dependencies]\nhelper = { path = \"helper\" }\n" >> Cargo.toml && printf "\n[dependencies]\nhelper = { workspace = true }\n" >> api/Cargo.toml'
+case_ excluded-path-dependency none 'mkdir -p tools/helper && printf "[package]\nname = \"helper\"\n" > tools/helper/Cargo.toml && sed -i "s/members = \[\"api\"\]/members = [\"api\"]\nexclude = [\"tools\"]/" Cargo.toml && printf "\n[dependencies]\nhelper = { path = \"../tools/helper\" }\n" >> api/Cargo.toml'
+case_ listed-and-excluded-member 3 'mkdir foo && printf "[package]\nname = \"foo\"\n" > foo/Cargo.toml && sed -i "s/members = \[\"api\"\]/members = [\"api\", \"foo\"]\nexclude = [\"foo\"]/" Cargo.toml'
+case_ ignores-moved-between-rules "4 5" 'printf -- "---\nid: second\nlanguage: rust\nseverity: error\nrule:\n  pattern: todo!()\nignores:\n  - api/src/main.rs\n" >> lints/ast-grep/rules/old-rule.yml'
 case_ multi-rule-file-ignores "4 5" 'printf -- "---\nid: extra\nlanguage: rust\nseverity: error\nrule:\n  pattern: todo!()\nignores:\n  - api/**\n" >> lints/ast-grep/rules/old-rule.yml'
 
 if [ "$failures" -gt 0 ]; then
