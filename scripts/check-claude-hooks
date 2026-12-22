@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs .claude/hooks/bash-guard.py on a table of commands and checks each verdict:
-# allow, or the rule whose fix message the guard printed.
+# allow, or the rule whose fix message the guard printed. Then feeds the post-edit and
+# stop-gate hooks sample input and checks their exit codes.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
@@ -106,6 +107,81 @@ allow 'echo "unterminated'
 check allow "$root/api" 'just run'
 check allow "$root/web" 'just run'
 check just-run "$root/src" 'just run'
+
+fixtures=$(mktemp -d "$root/.claude/hook-test.XXXXXX")
+scratch=$(mktemp -d)
+trap 'rm -rf "$fixtures" "$scratch"' EXIT
+printf '#[tracing::instrument]\nfn f(x: u8) {}\n' > "$fixtures/rule.rs"
+printf 'fn f(x:u8) {}\n' > "$fixtures/format.rs"
+printf 'fn f(x: u8) {}\n' > "$fixtures/clean.rs"
+printf '[dead](missing.md)\n' > "$fixtures/link.md"
+printf '[live](clean.md)\n' > "$fixtures/clean.md"
+
+post_edit() {
+    local expected=$1 file=$2 expected_report=${3:-} status=0 report before=""
+    [ -f "$file" ] && before=$(cat "$file")
+    report=$(cd "$root" && "$root/.claude/hooks/post-edit.sh" \
+        <<< "$(jq -nc --arg file "$file" '{tool_name: "Edit", tool_input: {file_path: $file}}')" 2>&1) || status=$?
+    if [ "$status" -ne "$expected" ] || [[ "$report" != *"$expected_report"* ]]; then
+        echo "HOOK-02: post-edit.sh on $file expected exit $expected and a report with '$expected_report', got exit $status" >&2
+        failures=$((failures + 1))
+    fi
+    if [ -f "$file" ] && [ "$(cat "$file")" != "$before" ]; then
+        echo "HOOK-02: post-edit.sh rewrote $file" >&2
+        failures=$((failures + 1))
+    fi
+}
+
+post_edit 2 "$fixtures/rule.rs" trace-01-instrument-skip-all
+post_edit 2 "$fixtures/format.rs" 'fn f(x: u8) {}'
+post_edit 2 "$fixtures/link.md" 'DOC-01 dead link: missing.md'
+post_edit 0 "$fixtures/clean.rs"
+post_edit 0 "$fixtures/clean.md"
+post_edit 0 "$fixtures/missing.rs"
+post_edit 0 /etc/hostname
+
+# The stop gate runs in a scratch repository with a fake `just` that records its arguments
+# and exits with FAKE_JUST_STATUS (124 is what timeout returns on expiry).
+gate_repo="$scratch/repo"
+fake_bin="$scratch/bin"
+just_args="$scratch/just-args"
+mkdir -p "$gate_repo" "$fake_bin"
+printf '#!/usr/bin/env bash\necho "$*" > "%s"\nexit "$FAKE_JUST_STATUS"\n' "$just_args" > "$fake_bin/just"
+chmod +x "$fake_bin/just"
+git init -q "$gate_repo"
+mkdir -p "$gate_repo/.git/agent-hooks"
+touch "$gate_repo/.git/agent-hooks/edited-editor"
+
+stop_gate() {
+    local expected=$1 expected_args=$2 fake_status=$3 session=$4 expected_output=${5:-} status=0 output args
+    rm -f "$just_args"
+    output=$(cd "$gate_repo" && PATH="$fake_bin:$PATH" FAKE_JUST_STATUS=$fake_status \
+        "$root/.claude/hooks/stop-gate.sh" <<< "{\"session_id\": \"$session\"}" 2> /dev/null) || status=$?
+    args=$(cat "$just_args" 2> /dev/null || true)
+    if [ "$status" -ne "$expected" ] || [ "$args" != "$expected_args" ] || [[ "$output" != *"$expected_output"* ]]; then
+        echo "HOOK-03: stop-gate.sh (session $session, just exit $fake_status) expected exit $expected and just '$expected_args', got exit $status and just '$args'" >&2
+        failures=$((failures + 1))
+    fi
+}
+
+stop_gate 0 "" 1 editor
+mkdir -p "$gate_repo/src" "$gate_repo/api"
+touch "$gate_repo/src/a.rs" "$gate_repo/api/b.rs" "$gate_repo/notes.md"
+stop_gate 0 "" 1 reader
+stop_gate 0 "" 1 '../x'
+stop_gate 2 "check-agent api domain" 1 editor
+stop_gate 0 "check-agent api domain" 0 editor
+stop_gate 0 "check-agent api domain" 124 editor 'CI is the check for this change'
+touch "$gate_repo/Cargo.toml"
+stop_gate 2 "check-agent api domain web" 1 editor
+
+(cd "$gate_repo" && "$root/.claude/hooks/post-edit.sh" \
+    <<< "$(jq -nc --arg file "$gate_repo/notes.md" '{session_id: "fresh", tool_input: {file_path: $file}}')" \
+    > /dev/null 2>&1) || true
+if [ ! -e "$gate_repo/.git/agent-hooks/edited-fresh" ]; then
+    echo "HOOK-03: post-edit.sh did not mark session fresh as an editor" >&2
+    failures=$((failures + 1))
+fi
 
 if [ "$failures" -gt 0 ]; then
     echo "check-claude-hooks: $failures failure(s)" >&2

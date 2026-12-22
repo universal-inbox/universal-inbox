@@ -16,6 +16,7 @@ just down                         # stop this worktree's stack
 just api ensure-db                # create the DB if missing, run migrations
 cd api && just check-db           # refresh api/.sqlx/ after changing a query! or the schema
 just check-docs                   # links, paths and recipes in the agent docs
+just check-agent [domain|api|web] # what the Stop hook runs: ast-grep, docs, clippy of the named crates
 devenv shell -- git commit        # the pre-commit hook needs this worktree's env
 ```
 
@@ -35,6 +36,11 @@ More commands, ports and env: [`.claude/QUICK_START.md`](.claude/QUICK_START.md)
   link only) and rebuild.
 - Stop the worktree's processes (`just down`, then `just status`) before `wt remove` or `wt merge`.
 - `just web run` rewrites the backend port in `web/Dioxus.toml`: revert it before committing.
+- Claude Code hooks check your work. Each Edit/Write/MultiEdit runs ast-grep on the edited file,
+  plus `rustfmt --check` for `.rs` or `just check-docs` for `.md`, and reports problems at once.
+  Ending a turn after such edits, with a dirty tree, runs `just check-agent` on the changed crates
+  and refuses the stop on failure: fix the code, don't work around it. Past 540 s the gate gives
+  up with a warning and lets the turn end; CI checks then.
 - Project lint rules take no inline exception. When one is wrong for your case, file an
   exception request instead of bending the code: [`lints/README.md`](lints/README.md).
 
