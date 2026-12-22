@@ -1,0 +1,26 @@
+id: hyg-08-lint-reason-says-why
+language: rust
+severity: error
+message: A lint expectation needs a reason that says why
+note: |
+  The reason of an expect (or allow) attribute must say why the lint does not
+  apply here. An empty reason, "legacy", "TODO", "for now" or "ignore for now"
+  says nothing. Fix the code, or write the real reason.
+rule:
+  all:
+    - any:
+        - kind: attribute_item
+        - kind: inner_attribute_item
+    - has:
+        stopBy: end
+        kind: identifier
+        regex: '^(expect|allow)$'
+    - has:
+        stopBy: end
+        kind: string_literal
+        regex: '^"(?i)\s*(legacy|todo|for now|ignore for now)?\s*"$'
+        follows:
+          regex: '^=$'
+          follows:
+            kind: identifier
+            regex: '^reason$'

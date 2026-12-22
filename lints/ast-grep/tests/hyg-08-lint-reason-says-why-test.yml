@@ -1,0 +1,54 @@
+id: hyg-08-lint-reason-says-why
+valid:
+  - |
+    #[expect(clippy::too_many_arguments, reason = "one argument per OAuth2 parameter it stores")]
+    fn store() {}
+  - |
+    #[expect(dead_code, reason = "the TODO list view selects it next")]
+    fn sort() {}
+  - |
+    #[expect(clippy::large_enum_variant, reason = "legacy rows are read once at startup")]
+    enum Row { A }
+  - |
+    #![expect(unused_imports, reason = "shared with plain, which uses helpers this binary doesn't")]
+  - |
+    #[deprecated(note = "legacy")]
+    fn old() {}
+  - |
+    #[doc = ""]
+    fn documented() {}
+  - |
+    const REASON: &str = "legacy";
+invalid:
+  - |
+    #[expect(clippy::too_many_arguments, reason = "legacy")]
+    fn store() {}
+  - |
+    #[expect(clippy::too_many_arguments, reason = "")]
+    fn store() {}
+  - |
+    #[expect(dead_code, reason = "  ")]
+    fn store() {}
+  - |
+    #[expect(dead_code, reason = "TODO")]
+    fn store() {}
+  - |
+    #[expect(dead_code, reason = "Todo")]
+    fn store() {}
+  - |
+    #[expect(dead_code, reason = "for now")]
+    fn store() {}
+  - |
+    #[expect(dead_code, reason = "Ignore for now")]
+    fn store() {}
+  - |
+    #![expect(unused_imports, reason = "LEGACY")]
+  - |
+    #[cfg_attr(test, expect(dead_code, reason = "legacy"))]
+    fn store() {}
+  - |
+    #[allow(dead_code, reason = "for now")]
+    fn store() {}
+  - |
+    #[expect(dead_code, clippy::too_many_lines, reason = "todo")]
+    fn store() {}
