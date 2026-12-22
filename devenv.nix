@@ -18,7 +18,7 @@ in
   languages.rust = {
     enable = true;
     channel = "stable";
-    version = "1.98.1";
+    version = "1.99.1";
     components = [
       "rustc"
       "cargo"

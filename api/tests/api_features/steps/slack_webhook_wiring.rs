@@ -1,4 +1,3 @@
-use chrono::Utc;
 use cucumber::{given, then, when};
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -28,7 +27,7 @@ fn slack_sends_a_rate_limit_event(world: &mut ApiWorld) {
         world,
         SlackPushEvent::AppRateLimited(SlackAppRateLimitedEvent {
             team_id: "T123456".to_string(),
-            minute_rate_limited: Utc::now().into(),
+            minute_rate_limited: SlackDateTime::now(),
             api_app_id: "A123456".to_string(),
         }),
     );
@@ -48,7 +47,7 @@ fn slack_sends_an_app_home_opened_event(world: &mut ApiWorld) {
                 view: None,
             }),
             event_id: "Ev123456".into(),
-            event_time: Utc::now().into(),
+            event_time: SlackDateTime::now(),
             event_context: None,
             authed_users: None,
             authorizations: None,

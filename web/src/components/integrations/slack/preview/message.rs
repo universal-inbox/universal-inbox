@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 
-use universal_inbox::third_party::integrations::slack::SlackMessageDetails;
+use universal_inbox::third_party::integrations::slack::{SlackMessageDetails, slack_ts_to_utc};
 
 use crate::{
     components::{
@@ -51,7 +51,7 @@ pub fn SlackMessagePreview(
 
 #[component]
 fn SlackMessageDisplay(slack_message: ReadSignal<SlackMessageDetails>) -> Element {
-    let posted_at = slack_message().message.origin.ts.to_date_time_opt();
+    let posted_at = slack_ts_to_utc(&slack_message().message.origin.ts);
     let html = slack_message().render_content_as_html("text-primary", "text-warning", None);
     let (user_name, avatar_url) = get_sender_name_and_avatar(&slack_message().sender);
 

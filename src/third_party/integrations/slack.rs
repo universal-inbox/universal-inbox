@@ -22,6 +22,15 @@ use crate::{
     utils::{emoji::replace_emoji_code_in_string_with_emoji, truncate::truncate_with_ellipse},
 };
 
+pub fn slack_date_time_to_utc(date_time: SlackUtcDateTime) -> DateTime<Utc> {
+    DateTime::from_timestamp_micros(date_time.as_microsecond())
+        .expect("chrono covers the whole range of a jiff Timestamp")
+}
+
+pub fn slack_ts_to_utc(ts: &SlackTs) -> Option<DateTime<Utc>> {
+    ts.to_date_time_opt().map(slack_date_time_to_utc)
+}
+
 #[derive(Deserialize, Serialize, PartialEq, Debug, Clone)]
 pub struct SlackReaction {
     pub name: SlackReactionName,
@@ -672,6 +681,25 @@ impl ThirdPartyItemFromSource for SlackThread {
 }
 
 #[cfg(test)]
+mod test_slack_ts_to_utc {
+    use super::*;
+    use rstest::*;
+
+    #[rstest]
+    fn test_slack_ts_to_utc_keeps_microseconds() {
+        assert_eq!(
+            slack_ts_to_utc(&SlackTs::new("1577839362.000400".to_string())),
+            DateTime::from_timestamp_micros(1_577_839_362_000_400)
+        );
+    }
+
+    #[rstest]
+    fn test_slack_ts_to_utc_invalid_ts() {
+        assert_eq!(slack_ts_to_utc(&SlackTs::new("not a ts".to_string())), None);
+    }
+}
+
+#[cfg(test)]
 mod test_sanitize_slack_markdown {
     use super::*;
     use rstest::*;
@@ -862,16 +890,9 @@ Here is a [link](https://www.universal-inbox.com)"#
         #[rstest]
         fn test_render_message_with_blocks_in_attachments(mut slack_message: SlackMessageDetails) {
             let message = &mut slack_message;
-            message.message.content.attachments = Some(vec![SlackMessageAttachment {
-                id: None,
-                color: None,
-                fallback: None,
-                title: None,
-                fields: None,
-                mrkdwn_in: None,
-                text: None,
-                blocks: message.message.content.blocks.clone(),
-            }]);
+            message.message.content.attachments = Some(vec![
+                SlackMessageAttachment::new().opt_blocks(message.message.content.blocks.clone()),
+            ]);
             message.message.content.blocks = Some(vec![]);
             assert_eq!(
                 slack_message.render_content(),
@@ -898,16 +919,9 @@ Here is a [link](https://www.universal-inbox.com)"#
         #[rstest]
         fn test_render_message_with_text_in_attachments(mut slack_message: SlackMessageDetails) {
             let message = &mut slack_message;
-            message.message.content.attachments = Some(vec![SlackMessageAttachment {
-                id: None,
-                color: None,
-                fallback: None,
-                title: None,
-                fields: None,
-                mrkdwn_in: None,
-                text: Some("This is the text".to_string()),
-                blocks: None,
-            }]);
+            message.message.content.attachments = Some(vec![
+                SlackMessageAttachment::new().with_text("This is the text".to_string()),
+            ]);
             message.message.content.blocks = Some(vec![]);
             assert_eq!(slack_message.render_content(), "This is the text");
         }
@@ -917,16 +931,11 @@ Here is a [link](https://www.universal-inbox.com)"#
             mut slack_message: SlackMessageDetails,
         ) {
             let message = &mut slack_message;
-            message.message.content.attachments = Some(vec![SlackMessageAttachment {
-                id: None,
-                color: None,
-                fallback: None,
-                title: Some("This is the title".to_string()),
-                fields: None,
-                mrkdwn_in: None,
-                text: Some("This is the text".to_string()),
-                blocks: None,
-            }]);
+            message.message.content.attachments = Some(vec![
+                SlackMessageAttachment::new()
+                    .with_title("This is the title".to_string())
+                    .with_text("This is the text".to_string()),
+            ]);
             message.message.content.blocks = Some(vec![]);
             assert_eq!(
                 slack_message.render_content(),
@@ -1004,16 +1013,10 @@ Here is a [link](https://www.universal-inbox.com)"#
         #[rstest]
         fn test_render_attachment_text_with_slack_link(mut slack_message: SlackMessageDetails) {
             let message = &mut slack_message;
-            message.message.content.attachments = Some(vec![SlackMessageAttachment {
-                id: None,
-                color: None,
-                fallback: None,
-                title: None,
-                fields: None,
-                mrkdwn_in: None,
-                text: Some("Check <https://example.com|this link>".to_string()),
-                blocks: None,
-            }]);
+            message.message.content.attachments =
+                Some(vec![SlackMessageAttachment::new().with_text(
+                    "Check <https://example.com|this link>".to_string(),
+                )]);
             message.message.content.blocks = Some(vec![]);
             let html = render_html(&slack_message);
             assert!(
@@ -1029,16 +1032,11 @@ Here is a [link](https://www.universal-inbox.com)"#
         #[rstest]
         fn test_render_attachment_text_with_title(mut slack_message: SlackMessageDetails) {
             let message = &mut slack_message;
-            message.message.content.attachments = Some(vec![SlackMessageAttachment {
-                id: None,
-                color: None,
-                fallback: None,
-                title: Some("The title".to_string()),
-                fields: None,
-                mrkdwn_in: None,
-                text: Some("*bold text*".to_string()),
-                blocks: None,
-            }]);
+            message.message.content.attachments = Some(vec![
+                SlackMessageAttachment::new()
+                    .with_title("The title".to_string())
+                    .with_text("*bold text*".to_string()),
+            ]);
             message.message.content.blocks = Some(vec![]);
             let html = render_html(&slack_message);
             assert!(
@@ -1119,16 +1117,9 @@ Here is a [link](https://www.universal-inbox.com)"#
         #[rstest]
         fn test_render_message_with_text_in_attachments(mut slack_message: SlackMessageDetails) {
             let message = &mut slack_message;
-            message.message.content.attachments = Some(vec![SlackMessageAttachment {
-                id: None,
-                color: None,
-                fallback: None,
-                title: None,
-                fields: None,
-                mrkdwn_in: None,
-                text: Some("This is the text".to_string()),
-                blocks: None,
-            }]);
+            message.message.content.attachments = Some(vec![
+                SlackMessageAttachment::new().with_text("This is the text".to_string()),
+            ]);
             message.message.content.blocks = Some(vec![]);
             assert_eq!(slack_message.render_title(), "This is the text");
         }
@@ -1138,16 +1129,11 @@ Here is a [link](https://www.universal-inbox.com)"#
             mut slack_message: SlackMessageDetails,
         ) {
             let message = &mut slack_message;
-            message.message.content.attachments = Some(vec![SlackMessageAttachment {
-                id: None,
-                color: None,
-                fallback: None,
-                title: Some("This is the title".to_string()),
-                fields: None,
-                mrkdwn_in: None,
-                text: Some("This is the text".to_string()),
-                blocks: None,
-            }]);
+            message.message.content.attachments = Some(vec![
+                SlackMessageAttachment::new()
+                    .with_title("This is the title".to_string())
+                    .with_text("This is the text".to_string()),
+            ]);
             message.message.content.blocks = Some(vec![]);
             assert_eq!(slack_message.render_title(), "This is the title");
         }

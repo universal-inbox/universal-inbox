@@ -40,7 +40,7 @@ use universal_inbox::{
     third_party::{
         integrations::slack::{
             SlackMessageDetails, SlackMessageSenderDetails, SlackReaction, SlackReactionItem,
-            SlackReactionState, SlackThread,
+            SlackReactionState, SlackThread, slack_ts_to_utc,
         },
         item::{
             ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemFromSource, ThirdPartyItemKind,
@@ -184,10 +184,15 @@ impl SlackService {
     pub fn build_slack_client_from_url(
         slack_base_url: &str,
     ) -> Result<SlackClient<SlackClientHyperHttpsConnector>, UniversalInboxError> {
+        #[expect(
+            deprecated,
+            reason = "ring is the process-level rustls provider that main.rs installs; reqwest uses it too (see Cargo.toml)"
+        )]
+        let crypto_provider = rustls::crypto::ring::default_provider();
         Ok(SlackClient::new(
             SlackClientHyperConnector::with_connector(
                 hyper_rustls::HttpsConnectorBuilder::new()
-                    .with_native_roots()
+                    .with_provider_and_native_roots(crypto_provider)
                     .context("Failed to initialize new Slack client")?
                     .https_or_http()
                     .enable_http2()
@@ -640,7 +645,7 @@ impl SlackService {
                     executor,
                     slack_push_event_callback,
                     SlackReactionState::ReactionAdded,
-                    event_ts.to_date_time_opt().unwrap_or_else(Utc::now),
+                    slack_ts_to_utc(event_ts).unwrap_or_else(Utc::now),
                     item,
                     item_user,
                     reaction,
@@ -660,7 +665,7 @@ impl SlackService {
                     executor,
                     slack_push_event_callback,
                     SlackReactionState::ReactionRemoved,
-                    event_ts.to_date_time_opt().unwrap_or_else(Utc::now),
+                    slack_ts_to_utc(event_ts).unwrap_or_else(Utc::now),
                     item,
                     item_user,
                     reaction,

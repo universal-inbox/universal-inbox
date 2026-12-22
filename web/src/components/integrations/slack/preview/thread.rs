@@ -5,7 +5,7 @@ use slack_blocks_render::SlackReferences;
 use slack_morphism::prelude::*;
 
 use universal_inbox::third_party::integrations::slack::{
-    SlackMessageRender, SlackMessageSenderDetails, SlackThread,
+    SlackMessageRender, SlackMessageSenderDetails, SlackThread, slack_ts_to_utc,
 };
 
 use crate::components::{
@@ -246,7 +246,7 @@ fn SlackMessageGroup(
         .map(get_sender_name_and_avatar)
         .unwrap_or_else(|| (id.clone(), None));
 
-    let head_sent_at = head.origin.ts.to_date_time_opt();
+    let head_sent_at = slack_ts_to_utc(&head.origin.ts);
 
     rsx! {
         // `ui-thread-msg-grouped` is a class hook for the followup-time
@@ -271,7 +271,7 @@ fn SlackMessageGroup(
 
             for follow in tail.iter().cloned() {
                 {
-                    let follow_ts = follow.origin.ts.to_date_time_opt();
+                    let follow_ts = slack_ts_to_utc(&follow.origin.ts);
                     rsx! {
                         ThreadedMessageFollowup {
                             sent_at: follow_ts,
@@ -380,8 +380,8 @@ fn group_messages(messages: &[SlackHistoryMessage]) -> Vec<Vec<SlackHistoryMessa
                 let cur_id = sender_id_string(&msg.sender);
                 let same_author = prev_id.is_some() && prev_id == cur_id;
                 let close = match (
-                    prev.origin.ts.to_date_time_opt(),
-                    msg.origin.ts.to_date_time_opt(),
+                    slack_ts_to_utc(&prev.origin.ts),
+                    slack_ts_to_utc(&msg.origin.ts),
                 ) {
                     (Some(p), Some(c)) => (c - p).num_seconds() <= GROUP_GAP_SECS,
                     _ => false,

@@ -389,7 +389,7 @@ pub async fn setup_test_env(settings: &Settings) -> (TcpListener, u16, Cache, Mo
     // Subsequent calls (from other tests in the same binary) return Err, which is harmless.
     #[expect(
         deprecated,
-        reason = "ring stays the process crypto provider, like reqwest (see Cargo.toml)"
+        reason = "ring is the process crypto provider, as in main.rs (see Cargo.toml)"
     )]
     let _ = rustls::crypto::ring::default_provider().install_default();
 
