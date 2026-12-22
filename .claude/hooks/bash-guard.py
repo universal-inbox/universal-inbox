@@ -336,14 +336,21 @@ def patched_paths(patch_files, cwd, strip):
         for line in lines:
             match = PATCH_PATH.match(line)
             if match and match["path"] != "/dev/null":
-                yield "/".join(match["path"].split("/")[strip:]) or "."
+                yield from stripped(match["path"], strip)
             match = PATCH_RENAME.match(line)
             if match:
                 yield match["path"]
             match = PATCH_HEADER.match(line)
             if match:
                 for path in (match["old"], match["new"]):
-                    yield "/".join(path.split("/")[strip:]) or "."
+                    yield from stripped(path, strip)
+
+
+def stripped(path, strip):
+    """The path `git apply -p<strip>` writes, and the path as written, for a patch without the
+    `a/` and `b/` prefixes."""
+    yield "/".join(path.split("/")[strip:]) or "."
+    yield path
 
 
 def copy_destinations(destination, sources, recursive, into_destination):
@@ -403,12 +410,11 @@ def applied_paths(args, cwd):
 
 def git_directory(args):
     """The directory that `git -C <dir> ...` runs in, relative to the shell's."""
-    directory = ""
-    for i, arg in enumerate(args):
-        if not arg.startswith("-"):
-            break
-        if arg == "-C" and i + 1 < len(args):
+    directory, i = "", 0
+    while i < len(args) and args[i].startswith("-"):
+        if args[i] == "-C" and i + 1 < len(args):
             directory = os.path.join(directory, args[i + 1])
+        i += 2 if args[i] in GIT_OPTIONS_WITH_ARG else 1
     return directory
 
 

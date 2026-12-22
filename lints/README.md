@@ -118,8 +118,8 @@ The lock covers the normal path, not a determined bypass: the Bash hook does not
 agent with git credentials outside Claude Code can push a protected change.
 Each of these still shows as a failing `no-loosening` check on the PR.
 
-Rule 6 compares `check*` recipes only: a check recipe that calls a non-check recipe can be
-loosened through that recipe. Review catches it.
+Rule 6 compares `check*` recipes and module settings and variables only: a check recipe that
+calls a non-check recipe can be loosened through that recipe. Review catches it.
 
 ## Reviewing a rule PR
 
