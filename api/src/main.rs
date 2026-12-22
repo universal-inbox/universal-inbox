@@ -28,7 +28,7 @@ async fn main() -> std::io::Result<()> {
 
     #[expect(
         deprecated,
-        reason = "ring stays the process-level rustls provider, matching reqwest (see Cargo.toml)"
+        reason = "ring is the process-level rustls provider; reqwest and the Slack client use it (see Cargo.toml)"
     )]
     let provider = rustls::crypto::ring::default_provider();
     provider

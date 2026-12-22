@@ -75,9 +75,9 @@ anyhow = { version = "1.0" }
 # could not parse.
 async-stripe = { version = "=1.0.0-rc.6", default-features = false, features = [
   "rustls-tls-webpki-roots",
-  # reqwest (the app's main TLS client) already selects the `ring` rustls
-  # provider; match it so rustls sees a single process-level CryptoProvider
-  # (mixing in aws-lc-rs makes provider auto-selection ambiguous at runtime).
+  # api/src/main.rs installs `ring` as the process-level rustls CryptoProvider.
+  # reqwest 0.13 compiles in aws-lc-rs but uses that installed default.
+  # Select `ring` here too so Stripe calls use the same provider.
   "rustls-ring",
 ] }
 async-stripe-core = { version = "=1.0.0-rc.6", default-features = false, features = [

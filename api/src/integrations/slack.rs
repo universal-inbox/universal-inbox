@@ -186,7 +186,7 @@ impl SlackService {
     ) -> Result<SlackClient<SlackClientHyperHttpsConnector>, UniversalInboxError> {
         #[expect(
             deprecated,
-            reason = "ring stays the process-level rustls provider, matching reqwest (see Cargo.toml)"
+            reason = "ring is the process-level rustls provider that main.rs installs; reqwest uses it too (see Cargo.toml)"
         )]
         let crypto_provider = rustls::crypto::ring::default_provider();
         Ok(SlackClient::new(
