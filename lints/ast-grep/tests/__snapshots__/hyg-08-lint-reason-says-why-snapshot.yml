@@ -1,0 +1,470 @@
+id: hyg-08-lint-reason-says-why
+snapshots:
+  "#![expect(unused_imports, reason = \"LEGACY\")]\n":
+    labels:
+    - source: "#![expect(unused_imports, reason = \"LEGACY\")]"
+      style: primary
+      start: 0
+      end: 45
+    - source: reason
+      style: secondary
+      start: 26
+      end: 32
+    - source: "="
+      style: secondary
+      start: 33
+      end: 34
+    - source: "\"LEGACY\""
+      style: secondary
+      start: 35
+      end: 43
+    - source: expect
+      style: secondary
+      start: 3
+      end: 9
+    - source: (unused_imports, reason = "LEGACY")
+      style: secondary
+      start: 9
+      end: 44
+  "#[allow(dead_code, reason = \"for now\")]\nfn store() {}\n":
+    labels:
+    - source: "#[allow(dead_code, reason = \"for now\")]"
+      style: primary
+      start: 0
+      end: 39
+    - source: reason
+      style: secondary
+      start: 19
+      end: 25
+    - source: "="
+      style: secondary
+      start: 26
+      end: 27
+    - source: "\"for now\""
+      style: secondary
+      start: 28
+      end: 37
+    - source: allow
+      style: secondary
+      start: 2
+      end: 7
+    - source: (dead_code, reason = "for now")
+      style: secondary
+      start: 7
+      end: 38
+  "#[cfg_attr(test, expect(dead_code, reason = \"legacy\"))]\nfn store() {}\n":
+    labels:
+    - source: "#[cfg_attr(test, expect(dead_code, reason = \"legacy\"))]"
+      style: primary
+      start: 0
+      end: 55
+    - source: reason
+      style: secondary
+      start: 35
+      end: 41
+    - source: "="
+      style: secondary
+      start: 42
+      end: 43
+    - source: "\"legacy\""
+      style: secondary
+      start: 44
+      end: 52
+    - source: expect
+      style: secondary
+      start: 17
+      end: 23
+    - source: (dead_code, reason = "legacy")
+      style: secondary
+      start: 23
+      end: 53
+  "#[expect(clippy::too_many_arguments, reason = \"\")]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(clippy::too_many_arguments, reason = \"\")]"
+      style: primary
+      start: 0
+      end: 50
+    - source: reason
+      style: secondary
+      start: 37
+      end: 43
+    - source: "="
+      style: secondary
+      start: 44
+      end: 45
+    - source: "\"\""
+      style: secondary
+      start: 46
+      end: 48
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (clippy::too_many_arguments, reason = "")
+      style: secondary
+      start: 8
+      end: 49
+  "#[expect(clippy::too_many_arguments, reason = \"legacy\")]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(clippy::too_many_arguments, reason = \"legacy\")]"
+      style: primary
+      start: 0
+      end: 56
+    - source: reason
+      style: secondary
+      start: 37
+      end: 43
+    - source: "="
+      style: secondary
+      start: 44
+      end: 45
+    - source: "\"legacy\""
+      style: secondary
+      start: 46
+      end: 54
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (clippy::too_many_arguments, reason = "legacy")
+      style: secondary
+      start: 8
+      end: 55
+  "#[expect(dead_code, clippy::too_many_lines, reason = \"todo\")]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(dead_code, clippy::too_many_lines, reason = \"todo\")]"
+      style: primary
+      start: 0
+      end: 61
+    - source: reason
+      style: secondary
+      start: 44
+      end: 50
+    - source: "="
+      style: secondary
+      start: 51
+      end: 52
+    - source: "\"todo\""
+      style: secondary
+      start: 53
+      end: 59
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (dead_code, clippy::too_many_lines, reason = "todo")
+      style: secondary
+      start: 8
+      end: 60
+  "#[expect(dead_code, reason /* why */ = \"legacy\")]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(dead_code, reason /* why */ = \"legacy\")]"
+      style: primary
+      start: 0
+      end: 49
+    - source: reason
+      style: secondary
+      start: 20
+      end: 26
+    - source: "="
+      style: secondary
+      start: 37
+      end: 38
+    - source: "\"legacy\""
+      style: secondary
+      start: 39
+      end: 47
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (dead_code, reason /* why */ = "legacy")
+      style: secondary
+      start: 8
+      end: 48
+  "#[expect(dead_code, reason = \"  \")]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(dead_code, reason = \"  \")]"
+      style: primary
+      start: 0
+      end: 35
+    - source: reason
+      style: secondary
+      start: 20
+      end: 26
+    - source: "="
+      style: secondary
+      start: 27
+      end: 28
+    - source: "\"  \""
+      style: secondary
+      start: 29
+      end: 33
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (dead_code, reason = "  ")
+      style: secondary
+      start: 8
+      end: 34
+  "#[expect(dead_code, reason = \" for now\\n\")]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(dead_code, reason = \" for now\\n\")]"
+      style: primary
+      start: 0
+      end: 43
+    - source: reason
+      style: secondary
+      start: 20
+      end: 26
+    - source: "="
+      style: secondary
+      start: 27
+      end: 28
+    - source: "\" for now\\n\""
+      style: secondary
+      start: 29
+      end: 41
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (dead_code, reason = " for now\n")
+      style: secondary
+      start: 8
+      end: 42
+  "#[expect(dead_code, reason = \"Ignore for now\")]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(dead_code, reason = \"Ignore for now\")]"
+      style: primary
+      start: 0
+      end: 47
+    - source: reason
+      style: secondary
+      start: 20
+      end: 26
+    - source: "="
+      style: secondary
+      start: 27
+      end: 28
+    - source: "\"Ignore for now\""
+      style: secondary
+      start: 29
+      end: 45
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (dead_code, reason = "Ignore for now")
+      style: secondary
+      start: 8
+      end: 46
+  "#[expect(dead_code, reason = \"TODO\")]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(dead_code, reason = \"TODO\")]"
+      style: primary
+      start: 0
+      end: 37
+    - source: reason
+      style: secondary
+      start: 20
+      end: 26
+    - source: "="
+      style: secondary
+      start: 27
+      end: 28
+    - source: "\"TODO\""
+      style: secondary
+      start: 29
+      end: 35
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (dead_code, reason = "TODO")
+      style: secondary
+      start: 8
+      end: 36
+  "#[expect(dead_code, reason = \"Todo\")]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(dead_code, reason = \"Todo\")]"
+      style: primary
+      start: 0
+      end: 37
+    - source: reason
+      style: secondary
+      start: 20
+      end: 26
+    - source: "="
+      style: secondary
+      start: 27
+      end: 28
+    - source: "\"Todo\""
+      style: secondary
+      start: 29
+      end: 35
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (dead_code, reason = "Todo")
+      style: secondary
+      start: 8
+      end: 36
+  "#[expect(dead_code, reason = \"\\t\")]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(dead_code, reason = \"\\t\")]"
+      style: primary
+      start: 0
+      end: 35
+    - source: reason
+      style: secondary
+      start: 20
+      end: 26
+    - source: "="
+      style: secondary
+      start: 27
+      end: 28
+    - source: "\"\\t\""
+      style: secondary
+      start: 29
+      end: 33
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (dead_code, reason = "\t")
+      style: secondary
+      start: 8
+      end: 34
+  "#[expect(dead_code, reason = \"for now\")]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(dead_code, reason = \"for now\")]"
+      style: primary
+      start: 0
+      end: 40
+    - source: reason
+      style: secondary
+      start: 20
+      end: 26
+    - source: "="
+      style: secondary
+      start: 27
+      end: 28
+    - source: "\"for now\""
+      style: secondary
+      start: 29
+      end: 38
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (dead_code, reason = "for now")
+      style: secondary
+      start: 8
+      end: 39
+  "#[expect(dead_code, reason = \"legacy.\")]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(dead_code, reason = \"legacy.\")]"
+      style: primary
+      start: 0
+      end: 40
+    - source: reason
+      style: secondary
+      start: 20
+      end: 26
+    - source: "="
+      style: secondary
+      start: 27
+      end: 28
+    - source: "\"legacy.\""
+      style: secondary
+      start: 29
+      end: 38
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (dead_code, reason = "legacy.")
+      style: secondary
+      start: 8
+      end: 39
+  "#[expect(dead_code, reason = /* why */ \"legacy\")]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(dead_code, reason = /* why */ \"legacy\")]"
+      style: primary
+      start: 0
+      end: 49
+    - source: reason
+      style: secondary
+      start: 20
+      end: 26
+    - source: "="
+      style: secondary
+      start: 27
+      end: 28
+    - source: "\"legacy\""
+      style: secondary
+      start: 39
+      end: 47
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (dead_code, reason = /* why */ "legacy")
+      style: secondary
+      start: 8
+      end: 48
+  "#[expect(dead_code, reason = r\"legacy\")]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(dead_code, reason = r\"legacy\")]"
+      style: primary
+      start: 0
+      end: 40
+    - source: reason
+      style: secondary
+      start: 20
+      end: 26
+    - source: "="
+      style: secondary
+      start: 27
+      end: 28
+    - source: r"legacy"
+      style: secondary
+      start: 29
+      end: 38
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (dead_code, reason = r"legacy")
+      style: secondary
+      start: 8
+      end: 39
+  "#[expect(dead_code, reason = r#\"TODO\"#)]\nfn store() {}\n":
+    labels:
+    - source: "#[expect(dead_code, reason = r#\"TODO\"#)]"
+      style: primary
+      start: 0
+      end: 40
+    - source: reason
+      style: secondary
+      start: 20
+      end: 26
+    - source: "="
+      style: secondary
+      start: 27
+      end: 28
+    - source: r#"TODO"#
+      style: secondary
+      start: 29
+      end: 38
+    - source: expect
+      style: secondary
+      start: 2
+      end: 8
+    - source: (dead_code, reason = r#"TODO"#)
+      style: secondary
+      start: 8
+      end: 39
