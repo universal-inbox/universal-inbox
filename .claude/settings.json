@@ -50,6 +50,29 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/in-devenv.sh\" post-edit.sh",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/in-devenv.sh\" stop-gate.sh",
+            "timeout": 600
+          }
+        ]
+      }
+    ],
     "WorktreeRemove": [
       {
         "hooks": [

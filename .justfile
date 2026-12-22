@@ -85,6 +85,20 @@ check-docs *files:
 check-claude-hooks:
     scripts/check-claude-hooks
 
+# What the agent Stop hook runs: the fast checks, then clippy on the named crates (domain, api, web).
+[positional-arguments]
+check-agent *crates: check-sg check-docs
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for crate in "$@"; do
+        case "$crate" in
+            domain) cargo clippy --quiet --tests --all-features -- -D warnings ;;
+            api) (cd api && cargo clippy --quiet --tests --all-features -- -D warnings) ;;
+            web) (cd web && cargo clippy --quiet --tests -- -D warnings) ;;
+            *) echo "check-agent: unknown crate $crate (domain, api or web)" >&2; exit 1 ;;
+        esac
+    done
+
 format-all:
     cargo fmt --all
 
