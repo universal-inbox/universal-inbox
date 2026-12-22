@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Runs `just check-no-loosening`, as CI does, on throwaway repositories: one base commit, then one
+# branch per case, and checks which rules each case trips (none for a change that only adds).
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+repo=$(mktemp -d)
+outside=$(mktemp -d)
+trap 'rm -rf "$repo" "$outside"' EXIT
+secret="$outside/secret"
+printf 'SECRET_LINE=hunter2\n' > "$secret"
+failures=0
+
+git -C "$repo" init -q -b main
+git -C "$repo" config user.email check@example.invalid
+git -C "$repo" config user.name check
+mkdir -p "$repo/api" "$repo/lints/ast-grep/rules" "$repo/lints/ast-grep/tests" \
+    "$repo/lints/ui_lints/src" "$repo/scripts" "$repo/.github/workflows" "$repo/src"
+cat > "$repo/Cargo.toml" << 'EOF'
+[package]
+name = "root"
+
+[workspace]
+members = ["api"]
+
+[workspace.lints.clippy]
+todo = "deny"
+dbg_macro = { level = "deny", priority = 1 }
+
+[lints]
+workspace = true
+EOF
+printf '[package]\nname = "api"\n\n[lints]\nworkspace = true\n' > "$repo/api/Cargo.toml"
+printf 'check-fast:\n    echo fast\n\nbuild:\n    echo build\n' > "$repo/.justfile"
+printf -- '-D ui_lints::first\n' > "$repo/lints/enabled.txt"
+printf 'id: old-rule\nlanguage: rust\nseverity: error\nrule:\n  pattern: dbg!($$$)\nignores:\n  - api/src/main.rs\n' \
+    > "$repo/lints/ast-grep/rules/old-rule.yml"
+printf 'mod first;\n\npub fn register_lints(sess: &Session, lint_store: &mut LintStore) {\n    first::register_lints(sess, lint_store);\n}\n' \
+    > "$repo/lints/ui_lints/src/lib.rs"
+printf '#!/usr/bin/env bash\ntrue\n' > "$repo/scripts/check-thing"
+printf 'name: ci\n' > "$repo/.github/workflows/ci.yml"
+printf 'fn main() {}\n' > "$repo/src/main.rs"
+git -C "$repo" add -A
+git -C "$repo" commit -qm base
+
+# case <name> <expected rules, space separated, or "none"> <shell edit run in the repository>
+case_() {
+    local name=$1 expected=$2 edit=$3 status=0 output rules
+    git -C "$repo" checkout -q -B "$name" main
+    (cd "$repo" && eval "$edit")
+    git -C "$repo" add -A
+    git -C "$repo" commit -qm "$name"
+    output=$(just --justfile "$root/.justfile" check-no-loosening main "$name" "$repo" 2>&1) || status=$?
+    rules=$(grep -oE '^no-loosening (rule [0-9]|symlink)' <<< "$output" \
+        | sed 's/^no-loosening //; s/^rule //' | sort -u | tr '\n' ' ' || true)
+    rules=${rules% }
+    if [[ "$output" == *SECRET_LINE* ]]; then
+        echo "NL: $name: printed the content of a file outside the repository: $output" >&2
+        failures=$((failures + 1))
+    fi
+    if [ "$expected" = none ]; then
+        if [ "$status" -ne 0 ]; then
+            echo "NL: $name: expected to pass, got exit $status: $output" >&2
+            failures=$((failures + 1))
+        fi
+    elif [ "$status" -ne 1 ] || [ "$rules" != "$expected" ]; then
+        echo "NL: $name: expected rules '$expected' and exit 1, got '$rules' and exit $status: $output" >&2
+        failures=$((failures + 1))
+    fi
+}
+
+case_ new-rule none 'printf "id: new-rule\nlanguage: rust\nseverity: error\nrule:\n  pattern: todo!()\n" > lints/ast-grep/rules/new-rule.yml
+    printf "id: new-rule\nvalid: [x]\ninvalid: [todo!()]\n" > lints/ast-grep/tests/new-rule-test.yml'
+case_ enable-lint none 'printf -- "-D ui_lints::second\n" >> lints/enabled.txt'
+case_ raise-and-add-lint none 'sed -i "s/^todo = \"deny\"/todo = \"forbid\"/" Cargo.toml
+    sed -i "/^\[workspace.lints.clippy\]/a unwrap_used = \"deny\"" Cargo.toml'
+case_ new-check-script none 'printf "#!/usr/bin/env bash\ntrue\n" > scripts/check-new'
+case_ new-check-recipe none 'printf "\ncheck-new:\n    echo new\n" >> .justfile'
+case_ register-dylint-lint none 'sed -i "1a mod second;" lints/ui_lints/src/lib.rs
+    sed -i "/first::register_lints/a\    second::register_lints(sess, lint_store);" lints/ui_lints/src/lib.rs'
+case_ source-change none 'printf "fn main() { println!(); }\n" > src/main.rs'
+
+case_ protected-path 1 'printf "name: ci-changed\n" > .github/workflows/ci.yml'
+case_ protected-path-non-ascii 1 'printf "name: x\n" > .github/workflows/é.yml'
+case_ rule-file-non-ascii "4 5" 'mv lints/ast-grep/rules/old-rule.yml lints/ast-grep/rules/rè.yml'
+case_ delete-enabled-line 2 ': > lints/enabled.txt'
+case_ bad-enabled-line 2 'printf -- "-A ui_lints::first\n" >> lints/enabled.txt'
+case_ lower-lint 3 'sed -i "s/^todo = \"deny\"/todo = \"warn\"/" Cargo.toml'
+case_ lower-lint-table 3 'sed -i "s/level = \"deny\"/level = \"allow\"/" Cargo.toml'
+case_ remove-lint 3 'sed -i "/^todo = /d" Cargo.toml'
+case_ new-lint-below-deny 3 'sed -i "/^\[workspace.lints.clippy\]/a unwrap_used = \"warn\"" Cargo.toml'
+case_ member-skips-lints 3 'sed -i "s/members = \[\"api\"\]/members = [\"api\", \"web\"]/" Cargo.toml
+    mkdir web && printf "[package]\nname = \"web\"\n" > web/Cargo.toml'
+case_ edit-rule-file 4 'sed -i "s/dbg!/println!/" lints/ast-grep/rules/old-rule.yml'
+case_ delete-check-script 4 'rm scripts/check-thing'
+case_ dylint-lib-other-code 4 'printf "fn helper() {}\n" >> lints/ui_lints/src/lib.rs'
+case_ ignores-on-existing-rule "4 5" 'printf "  - api/src/lib.rs\n" >> lints/ast-grep/rules/old-rule.yml'
+case_ ignores-on-new-rule 5 'printf "id: new-rule\nlanguage: rust\nseverity: error\nrule:\n  pattern: todo!()\nignores:\n  - api/**\n" > lints/ast-grep/rules/new-rule.yml'
+case_ new-rule-warning 5 'printf "id: new-rule\nlanguage: rust\nseverity: warning\nrule:\n  pattern: todo!()\n" > lints/ast-grep/rules/new-rule.yml'
+case_ edit-check-recipe 6 'sed -i "s/echo fast/true/" .justfile'
+case_ nested-rule-ignores 5 'mkdir lints/ast-grep/rules/sub && printf "id: sub-rule\nlanguage: rust\nseverity: error\nrule:\n  pattern: todo!()\nignores:\n  - api/**\n" > lints/ast-grep/rules/sub/sub-rule.yml'
+case_ symlink-out-of-tree "2 symlink" "ln -sf '$secret' lints/enabled.txt"
+case_ remove-check-recipe 6 'printf "build:\n    echo build\n" > .justfile'
+case_ remove-member 3 'sed -i "s/members = \[\"api\"\]/members = []/" Cargo.toml'
+case_ member-glob-outside none 'sed -i "s/members = \[\"api\"\]/members = [\"api\", \"..\/*\"]/" Cargo.toml'
+case_ export-ignored-member 3 'mkdir new && printf "[package]\nname = \"new\"\n" > new/Cargo.toml && sed -i "s/members = \[\"api\"\]/members = [\"api\", \"new\"]/" Cargo.toml && printf "new/Cargo.toml export-ignore\n" > .gitattributes'
+case_ path-dependency-member 3 'mkdir helper && printf "[package]\nname = \"helper\"\n" > helper/Cargo.toml && printf "\n[dependencies]\nhelper = { path = \"../helper\" }\n" >> api/Cargo.toml'
+case_ path-dependency-with-lints none 'mkdir helper && printf "[package]\nname = \"helper\"\n\n[lints]\nworkspace = true\n" > helper/Cargo.toml && printf "\n[dependencies]\nhelper = { path = \"../helper\" }\n" >> api/Cargo.toml'
+case_ justfile-shell-setting 6 'sed -i "1i set shell := [\"true\"]" .justfile'
+case_ multi-rule-file-warning 5 'printf "id: one\nlanguage: rust\nseverity: error\nrule:\n  pattern: todo!()\n---\nid: two\nlanguage: rust\nseverity: warning\nrule:\n  pattern: dbg!()\n" > lints/ast-grep/rules/multi.yml'
+case_ multi-rule-file-ignores "4 5" 'printf -- "---\nid: extra\nlanguage: rust\nseverity: error\nrule:\n  pattern: todo!()\nignores:\n  - api/**\n" >> lints/ast-grep/rules/old-rule.yml'
+
+if [ "$failures" -gt 0 ]; then
+    echo "check-no-loosening: $failures failure(s)" >&2
+    exit 1
+fi

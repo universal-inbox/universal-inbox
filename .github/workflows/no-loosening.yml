@@ -1,0 +1,39 @@
+name: no-loosening
+
+# pull_request_target runs this file and the check script from the base branch, so a pull
+# request cannot rewrite the check to pass. The pull request is only read (git archive, TOML,
+# YAML, `just --dump`): none of its code runs, and the token is read-only.
+on:
+  pull_request_target:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  no-loosening:
+    name: no-loosening
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the base branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - name: Fetch the pull request
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/pull/${{ github.event.pull_request.number }}/head
+          path: pull-request
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+      - name: Check that nothing loosens the gates
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: just --justfile base/.justfile check-no-loosening "$BASE_SHA" "$HEAD_SHA" "$GITHUB_WORKSPACE/pull-request"

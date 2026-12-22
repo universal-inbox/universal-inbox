@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""PreToolUse guard for Bash: refuses commands that skip the gates or break the worktree env.
+"""PreToolUse guard for Bash: refuses commands that skip the gates, write to the gate wiring or
+break the worktree env.
 
 Reads the hook input (JSON) on stdin. Exits 2 with the fix on stderr to refuse, 0 to let the
 command through. It reads the argv of each invocation, so text that only mentions a flag (a
@@ -64,6 +65,30 @@ JUST_OPTIONS_NOT_RUNNING = {
     "--variables",
 }
 JUSTFILE_NAMES = {"justfile", ".justfile"}
+# lints/README.md, "Protected paths": a trailing "/**" protects the directory and everything in it.
+PROTECTED_PATHS = (
+    "lints/ui_lints/dylint.toml",
+    "lints/README.md",
+    "sgconfig.yml",
+    "clippy.toml",
+    "deny.toml",
+    ".pre-commit-config.yaml",
+    ".claude/settings.json",
+    ".claude/hooks/**",
+    ".github/**",
+)
+REDIRECT = re.compile(r"^[^\s<>]*?\d*>>?(?P<target>[^\s<>]*)$")
+REMOVING_COMMANDS = {"rm", "rmdir", "unlink", "shred"}
+WRITING_COMMANDS = {"tee", "truncate", "touch"}
+COPYING_COMMANDS = {"cp", "install", "ln", "rsync"}
+TAR_DIRECTORY_OPTIONS = {"-C", "--directory"}
+# A source name the shell still expands (glob, brace, variable): its copy's final name is unknown.
+UNRESOLVED_NAME = re.compile(r"[*?\[\]{}$`~]")
+IN_PLACE_EDITORS = {"sed", "perl"}
+GIT_REMOVING_SUBCOMMANDS = {"rm", "mv"}
+PATCH_PATH = re.compile(r"^(?:\+\+\+|---) (?P<path>\S+)")
+PATCH_RENAME = re.compile(r"^(?:rename|copy) (?:from|to) (?P<path>\S+)")
+PATCH_HEADER = re.compile(r"^diff --git (?P<old>\S+) (?P<new>\S+)$")
 
 NO_VERIFY_FIX = (
     "Blocked: the pre-commit hook is a required gate, so `git commit --no-verify` / `-n` is refused. "
@@ -81,11 +106,21 @@ MBX_CLEAN_FIX = (
     "Blocked: `mbx clean` deletes the target directory shared by every worktree. "
     "If a build sees another branch's code, `rm target` (the symlink only) and rebuild."
 )
+PROTECTED_FIX = (
+    "Blocked: {path} is gate wiring, a protected path that only the maintainer changes. "
+    "Post the diff you need in the Inbox, or file an exception request: see lints/README.md."
+)
+ADMIN_MERGE_FIX = (
+    "Blocked: `gh pr merge --admin` merges past the required checks. "
+    "Only the maintainer merges, by hand."
+)
 
 
 def tokenize(command):
     # shlex drops the newline that ends a comment: doubling it keeps the command boundary.
     command = command.replace("\\\n", "").replace("\n", "\n\n")
+    # `>|` (clobber) is a redirect, not a pipe: keep its target in the same segment.
+    command = command.replace(">|", ">")
     lexer = shlex.shlex(command, posix=True, punctuation_chars=PUNCTUATION)
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
@@ -215,8 +250,241 @@ def change_directory(cwd, previous, args):
     return (cwd / target).resolve(), cwd
 
 
+def repo_relative(path, cwd):
+    target = Path(os.path.expanduser(path))
+    if not target.is_absolute():
+        target = (cwd or PROJECT_DIR) / target
+    try:
+        return Path(os.path.normpath(target)).relative_to(PROJECT_DIR).as_posix()
+    except ValueError:
+        return None
+
+
+def is_protected(path, cwd, including_parents=False):
+    relative = repo_relative(path, cwd)
+    if relative is None:
+        return False
+    for protected in PROTECTED_PATHS:
+        root = protected.removesuffix("/**")
+        if relative == root or (protected.endswith("/**") and relative.startswith(root + "/")):
+            return True
+        if including_parents and (relative == "." or root.startswith(relative + "/")):
+            return True
+    return False
+
+
+def option_values(args, names):
+    """Values of the options in `names` (`--name=value`, `--name value`, `-xvalue`, `-x value`,
+    and abbreviated long names such as `--sour`), and the indexes of the separate values, which
+    are not positionals."""
+    values, value_indexes = [], set()
+    for i, arg in enumerate(args):
+        if arg == "--":
+            break
+        for name in names:
+            if name.startswith("--"):
+                option, equals, value = arg.partition("=")
+                if len(option) < 3 or not name.startswith(option):
+                    continue
+                if equals:
+                    values.append(value)
+                elif i + 1 < len(args):
+                    values.append(args[i + 1])
+                    value_indexes.add(i + 1)
+                continue
+            bundle = re.match(rf"^-[a-zA-Z]*?{name[1]}(.*)$", arg)
+            if not bundle or arg.startswith("--"):
+                continue
+            if bundle.group(1):
+                values.append(bundle.group(1))
+            elif i + 1 < len(args):
+                values.append(args[i + 1])
+                value_indexes.add(i + 1)
+    return values, value_indexes
+
+
+def positionals_without(args, value_indexes):
+    return positionals([arg for i, arg in enumerate(args) if i not in value_indexes])
+
+
+def positionals(args):
+    result = []
+    options_done = False
+    for arg in args:
+        if not options_done and arg == "--":
+            options_done = True
+        elif options_done or not arg.startswith("-") or arg == "-":
+            result.append(arg)
+    return result
+
+
+def redirect_targets(argv):
+    for i, token in enumerate(argv):
+        match = REDIRECT.match(token)
+        if match:
+            target = match["target"] or (argv[i + 1] if i + 1 < len(argv) else "")
+            if target and not target.startswith("&"):
+                yield target
+
+
+def patched_paths(patch_files, cwd, strip):
+    for patch_file in patch_files:
+        try:
+            lines = (Path(cwd or PROJECT_DIR) / patch_file).read_text().splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for line in lines:
+            match = PATCH_PATH.match(line)
+            if match and match["path"] != "/dev/null":
+                yield "/".join(match["path"].split("/")[strip:]) or "."
+            match = PATCH_RENAME.match(line)
+            if match:
+                yield match["path"]
+            match = PATCH_HEADER.match(line)
+            if match:
+                for path in (match["old"], match["new"]):
+                    yield "/".join(path.split("/")[strip:]) or "."
+
+
+def copy_destinations(destination, sources, recursive, into_destination):
+    if into_destination:
+        return [(destination, True)]
+    copied = [(destination, False)]
+    for source in sources:
+        name = os.path.basename(source)
+        if name in {"", ".", ".."} or UNRESOLVED_NAME.search(name):
+            copied.append((destination, True))
+        else:
+            copied.append((os.path.join(destination, name), recursive))
+    return copied
+
+
+def tar_extracts(args):
+    bundled = [arg for arg in args[:1] if not arg.startswith("-")]
+    short = [arg for arg in args if arg.startswith("-") and not arg.startswith("--")]
+    return "--extract" in args or any("x" in arg.lstrip("-") for arg in bundled + short)
+
+
+def restored_paths(subcommand, args):
+    """Paths that `git checkout`/`git restore` overwrite. Restoring from a revision rewrites whole
+    directories (`git checkout HEAD~3 -- .claude`), so its pathspecs also match parents of a
+    protected path; restoring from the index only discards local edits."""
+    if subcommand == "restore":
+        sources, value_indexes = option_values(args, {"-s", "--source"})
+        from_revision = bool(sources)
+        restored = [(path, from_revision) for path in positionals_without(args, value_indexes)]
+    elif "--" in args:
+        separator = args.index("--")
+        from_revision = bool(positionals(args[:separator]))
+        restored = [(path, from_revision) for path in args[separator + 1 :]]
+    else:
+        from_revision = bool(positionals(args))
+        restored = [(path, True) for path in positionals(args)[1:]]
+    if from_revision and any(arg.startswith("--pathspec-from-file") for arg in args):
+        restored.append((".", True))
+    return restored
+
+
+def applied_paths(args, cwd):
+    """Paths that `git apply` writes. A patch read from stdin is not seen, so it counts as
+    writing the whole current directory."""
+    directories, directory_indexes = option_values(args, {"--directory"})
+    strips, strip_indexes = option_values(args, {"-p"})
+    patches = positionals_without(args, directory_indexes | strip_indexes)
+    if not patches or "-" in patches or not all(strip.isdigit() for strip in strips):
+        return [(".", True)]
+    strip = int(strips[-1]) if strips else 1
+    return [
+        (os.path.join(directory, path), False)
+        for path in patched_paths(patches, cwd, strip)
+        for directory in directories or [""]
+    ]
+
+
+def git_directory(args):
+    """The directory that `git -C <dir> ...` runs in, relative to the shell's."""
+    directory = ""
+    for i, arg in enumerate(args):
+        if not arg.startswith("-"):
+            break
+        if arg == "-C" and i + 1 < len(args):
+            directory = os.path.join(directory, args[i + 1])
+    return directory
+
+
+def written_paths(program, args, cwd):
+    files = positionals(args)
+    if program in REMOVING_COMMANDS:
+        return [(path, True) for path in files]
+    if program in WRITING_COMMANDS:
+        return [(path, False) for path in files]
+    if program == "mv" or program in COPYING_COMMANDS:
+        targets, value_indexes = option_values(args, {"-t", "--target-directory"})
+        files = positionals_without(args, value_indexes)
+    if program == "mv":
+        return [(path, True) for path in files + targets]
+    if program in COPYING_COMMANDS:
+        sources = files if targets else files[:-1]
+        recursive = program == "rsync" or any(
+            arg in {"--recursive", "--archive"} or re.match(r"^-[a-zA-Z]*[rRa]", arg) for arg in args
+        )
+        into_destination = any(
+            arg == "--no-target-directory" or re.match(r"^-[a-zA-Z]*T", arg) for arg in args
+        )
+        return [
+            copied
+            for destination in targets or files[-1:]
+            for copied in copy_destinations(destination, sources, recursive, into_destination)
+        ]
+    if program == "tar" and tar_extracts(args):
+        directories, _ = option_values(args, TAR_DIRECTORY_OPTIONS)
+        return [(path, True) for path in directories or ["."]]
+    if program == "dd":
+        return [(arg[3:], False) for arg in args if arg.startswith("of=")]
+    if program in IN_PLACE_EDITORS and any(
+        arg.startswith("--in-place") or re.match(r"^-[a-zA-Z]*i", arg) for arg in args
+    ):
+        return [(path, False) for path in files]
+    if program == "git":
+        subcommand, rest = git_subcommand(["git", *args])
+        directory = git_directory(args)
+        if subcommand in {"checkout", "restore"}:
+            written = restored_paths(subcommand, rest)
+        elif subcommand in GIT_REMOVING_SUBCOMMANDS:
+            from_file = [(".", True)] if any(arg.startswith("--pathspec-from-file") for arg in rest) else []
+            written = [(path, True) for path in positionals(rest)] + from_file
+        elif subcommand == "apply":
+            written = applied_paths(rest, os.path.join(cwd or PROJECT_DIR, directory))
+            return [(os.path.join(directory, path), parents) for path, parents in written] + written
+        else:
+            return []
+        return [(os.path.join(directory, path), parents) for path, parents in written]
+    return []
+
+
+def protected_write(argv, program, args, cwd):
+    candidates = [(target, False) for target in redirect_targets(argv)]
+    candidates += written_paths(program, args, cwd)
+    for path, including_parents in candidates:
+        if is_protected(path, cwd, including_parents):
+            return PROTECTED_FIX.format(path=path)
+    return None
+
+
+def admin_merge(program, args):
+    merging = any(args[i : i + 2] == ["pr", "merge"] for i in range(len(args) - 1))
+    admin = any(
+        arg == "--admin" or (arg.startswith("--admin=") and arg[8:].lower() not in {"false", "0"})
+        for arg in args
+    )
+    return program == "gh" and merging and admin
+
+
 def violation(argv, cwd):
     if argv and argv[0] == "export":
+        message = protected_write(argv, "export", argv[1:], cwd)
+        if message:
+            return message
         if any(arg.startswith("SKIP=") and arg != "SKIP=" for arg in argv[1:]):
             return SKIP_FIX
         return None
@@ -224,6 +492,11 @@ def violation(argv, cwd):
     if not argv:
         return None
     program, args = Path(argv[0]).name, argv[1:]
+    message = protected_write(argv, program, args, cwd)
+    if message:
+        return message
+    if admin_merge(program, args):
+        return ADMIN_MERGE_FIX
     skip_set = bool(env.get("SKIP"))
     if program == "git":
         subcommand, commit_args = git_subcommand(argv)

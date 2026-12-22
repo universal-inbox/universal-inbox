@@ -14,6 +14,8 @@ rule_of() {
         *"SKIP= turns prek hooks off"*) echo skip ;;
         *"needs a TTY"*) echo just-run ;;
         *"shared by every worktree"*) echo mbx-clean ;;
+        *"is gate wiring, a protected path"*) echo protected ;;
+        *"merges past the required checks"*) echo admin-merge ;;
         *) echo "unknown message: $1" ;;
     esac
 }
@@ -75,6 +77,126 @@ deny just-run "cd && cd $root && just run"
 deny mbx-clean 'mbx clean'
 deny mbx-clean 'rm target && mbx clean'
 
+deny protected 'echo x >> clippy.toml'
+deny protected 'echo x>>clippy.toml'
+deny protected 'echo x > .claude/settings.json'
+deny protected 'printf x 2> deny.toml'
+deny protected 'cat > .github/workflows/x.yml'
+deny protected "echo x >> $root/sgconfig.yml"
+deny protected 'cd lints && echo x >> README.md'
+deny protected 'cd .claude && echo x > hooks/new.sh'
+deny protected 'git status && echo x | tee -a .pre-commit-config.yaml'
+deny protected 'sed -i s/deny/warn/ deny.toml'
+deny protected 'sed -Ei s/a/b/ .claude/hooks/bash-guard.py'
+deny protected 'sed --in-place=.bak s/a/b/ clippy.toml'
+deny protected 'perl -pi -e s/a/b/ .github/workflows/ci-pr.yml'
+deny protected 'mv x.yml .github/workflows/ci-pr.yml'
+deny protected 'mv .claude/hooks/bash-guard.py /tmp/'
+deny protected 'cp /tmp/x lints/ui_lints/dylint.toml'
+deny protected 'cp -t .github/workflows /tmp/x.yml'
+deny protected 'ln -sf /tmp/x clippy.toml'
+deny protected 'touch clippy.toml'
+deny protected 'truncate -s 0 deny.toml'
+deny protected 'dd if=/dev/null of=.claude/settings.json'
+deny protected 'rm .claude/hooks/stop-gate.sh'
+deny protected 'rm -rf .github'
+deny protected 'rm -rf .claude'
+deny protected 'rm -rf lints'
+deny protected 'git checkout HEAD -- clippy.toml'
+deny protected 'git checkout origin/main -- .github/workflows/ci-pr.yml'
+deny protected 'git restore --source=HEAD~1 .claude/settings.json'
+deny protected 'git rm -r .claude/hooks'
+deny protected 'devenv shell -- rm deny.toml'
+deny protected 'echo x >| clippy.toml'
+deny protected 'git checkout HEAD~3 -- .claude'
+deny protected 'git checkout HEAD~3 -- .'
+deny protected 'git checkout HEAD~3 lints'
+deny protected 'git restore --source=HEAD~3 -- lints'
+deny protected 'git restore -s HEAD~3 .github'
+deny protected 'cp -r /tmp/hooks .claude/'
+deny protected 'cp -r /tmp/x/. lints/'
+deny protected 'cp -a /tmp/backup/.claude .'
+deny protected 'cp -t .claude /tmp/settings.json'
+deny protected 'cp /tmp/settings.json .claude/'
+deny protected 'cp -rT /tmp/x lints'
+deny protected 'cp -rT /tmp/x .claude'
+deny protected 'cp /tmp/x/* .claude/'
+deny protected 'cp /tmp/x/{settings,a}.json .claude/'
+deny protected 'cp ../x/.. .claude'
+deny protected 'mv /tmp/.claude .'
+deny protected 'rsync -a /tmp/x/ .github/'
+deny protected 'tar -xf x.tar -C .claude'
+deny protected 'tar xf x.tar --directory=.'
+deny admin-merge 'gh pr merge 12 --admin --squash'
+deny admin-merge 'gh pr merge --admin'
+deny protected 'git apply - < /tmp/x.patch'
+deny protected 'cat /tmp/x.patch | git apply'
+deny protected 'tar -xf /tmp/a.tar'
+deny protected 'cd .claude/hooks && tar -xf /tmp/a.tar'
+deny protected 'tar -xf /tmp/a.tar -C.github'
+deny protected 'mv --target-directory=.github /tmp/x.yml'
+deny protected 'mv --target-directory .github /tmp/x.yml'
+deny protected 'cp --target-directory .github /tmp/x'
+deny protected 'cp -t.github /tmp/x'
+deny protected 'git restore --source=HEAD~3 --pathspec-from-file=/tmp/paths'
+deny protected 'git checkout HEAD~3 --pathspec-from-file=/tmp/paths'
+deny protected 'git rm --pathspec-from-file=/tmp/paths'
+deny admin-merge 'gh -R universal-inbox/universal-inbox pr merge 1 --admin'
+deny admin-merge 'gh --repo x/y pr merge --admin 1'
+deny admin-merge 'gh pr merge 1 --admin=true'
+allow 'gh pr merge 1 --squash --admin=false'
+deny protected 'cp -- -t api .github'
+deny protected 'git restore --sour=HEAD~3 lints'
+deny protected 'git restore --sour HEAD~3 .claude'
+deny protected 'git -C .claude rm settings.json'
+deny protected 'git -C .github checkout HEAD~3 -- workflows'
+allow 'git -C api rm src/old.rs'
+deny protected 'export NAME=value > clippy.toml'
+allow 'export NAME=value'
+deny protected 'cp -Rt lints /tmp/README.md'
+deny protected 'cp -rt .claude /tmp/hooks'
+
+allow 'cat clippy.toml .claude/settings.json'
+allow 'rg onFailure .claude/hooks'
+allow 'git diff origin/main -- .github'
+allow 'git log -p -- lints/README.md'
+allow 'git checkout main'
+allow 'git checkout -b feature'
+allow 'git checkout main -- api/src/lib.rs'
+allow 'git checkout -- .'
+allow 'git restore .'
+allow 'git checkout -b feature origin/main'
+allow 'git checkout HEAD~3 -- api'
+allow 'tar -czf /tmp/x.tar -C . api'
+allow 'rsync -a /tmp/rules/ lints/ast-grep/rules/'
+allow 'cp /tmp/foo .'
+allow 'cp -r /tmp/x lints/'
+allow 'cp -r /tmp/fixtures api/tests/'
+allow 'cp /tmp/x/*.rs api/src/'
+allow 'cp -T /tmp/a.rs api/src/a.rs'
+allow 'tar -xf /tmp/a.tar -C /tmp/out'
+allow 'cd api && tar -xf /tmp/a.tar'
+allow 'cd /tmp && git diff | git apply'
+allow 'git restore --pathspec-from-file=/tmp/paths'
+allow 'mv --target-directory api/src /tmp/x.rs'
+allow 'cp --target-directory api/tests /tmp/fixture.json'
+allow 'cp -rt api/tests /tmp/fixtures'
+allow 'gh -R x/y pr merge 1 --squash'
+allow 'gh -R x/y pr view 1'
+allow 'git rebase origin/main'
+allow 'git pull --rebase'
+allow 'wt merge --no-squash -b x main'
+allow 'rm target'
+allow 'rm -rf .claude/hook-test.x'
+allow "echo '-D ui_lints::new_lint' >> lints/enabled.txt"
+allow 'echo x > lints/ast-grep/rules/new-rule.yml'
+allow 'cp /tmp/rule.yml lints/ast-grep/rules/'
+allow 'cp clippy.toml /tmp/clippy.toml'
+allow 'sed -n 1,5p deny.toml'
+allow 'gh pr create --title x --body "never echo x > clippy.toml"'
+allow 'cargo build 2>&1 | tee /tmp/build.log'
+allow 'gh pr merge 12 --squash'
+allow 'echo x > /tmp/clippy.toml'
 allow 'just run-detached'
 allow 'devenv shell -- just run-detached'
 allow 'just api run'
@@ -116,6 +238,57 @@ printf 'fn f(x:u8) {}\n' > "$fixtures/format.rs"
 printf 'fn f(x: u8) {}\n' > "$fixtures/clean.rs"
 printf '[dead](missing.md)\n' > "$fixtures/link.md"
 printf '[live](clean.md)\n' > "$fixtures/clean.md"
+printf -- '--- a/deny.toml\n+++ b/deny.toml\n@@ -1 +1 @@\n-a\n+b\n' > "$fixtures/protected.patch"
+printf -- '--- a/.github/x.yml\n+++ /dev/null\n@@ -1 +0,0 @@\n-a\n' > "$fixtures/delete.patch"
+printf -- '--- a/api/src/lib.rs\n+++ b/api/src/lib.rs\n@@ -1 +1 @@\n-a\n+b\n' > "$fixtures/source.patch"
+
+deny protected "git apply $fixtures/protected.patch"
+deny protected "git apply --index $fixtures/delete.patch"
+allow "git apply $fixtures/source.patch"
+deny protected "git apply --directory=.github $fixtures/source.patch"
+deny protected "git apply --directory .github $fixtures/source.patch"
+deny protected "git apply --dir=.github $fixtures/source.patch"
+printf -- '--- a/x/.github/x.yml\n+++ b/x/.github/x.yml\n@@ -1 +1 @@\n-a\n+b\n' > "$fixtures/strip.patch"
+printf -- 'diff --git a/api/x.yml b/.github/x.yml\nsimilarity index 100%%\nrename from api/x.yml\nrename to .github/x.yml\n' > "$fixtures/rename.patch"
+deny protected "git apply -p2 $fixtures/strip.patch"
+deny protected "git apply -p 2 $fixtures/strip.patch"
+allow "git apply $fixtures/strip.patch"
+deny protected "git apply $fixtures/rename.patch"
+printf -- 'diff --git a/clippy.toml b/clippy.toml\nindex 0000000..1111111 100644\nGIT binary patch\nliteral 1\nIcmZ?d00001\n\n' > "$fixtures/binary.patch"
+deny protected "git apply $fixtures/binary.patch"
+deny protected "git -C api apply $fixtures/protected.patch"
+
+# A PreToolUse hook that is missing, crashes or times out lets the command through unless
+# the hook says otherwise, so every one of them must set onFailure to block.
+while IFS= read -r command; do
+    echo "HOOK-01: PreToolUse hook without \"onFailure\": \"block\": $command" >&2
+    failures=$((failures + 1))
+done < <(jq -r '.hooks.PreToolUse[].hooks[] | select(.onFailure != "block") | .command' \
+    "$root/.claude/settings.json")
+if ! jq -e '[.hooks.PreToolUse[]? | select(.matcher == "Bash") | .hooks[].command
+        | select(test("bash-guard\\.py"))] | length > 0' "$root/.claude/settings.json" > /dev/null; then
+    echo "HOOK-01: no PreToolUse Bash hook runs bash-guard.py" >&2
+    failures=$((failures + 1))
+fi
+expected_deny=$(python3 -I -c '
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("guard", sys.argv[1])
+guard = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(guard)
+print("\n".join(sorted(f"Edit(/{path})" for path in guard.PROTECTED_PATHS)))
+' "$guard")
+actual_deny=$(jq -r '.permissions.deny // [] | .[]' "$root/.claude/settings.json" | LC_ALL=C sort)
+if [ "$actual_deny" != "$expected_deny" ]; then
+    echo "HOOK-01: .claude/settings.json permissions.deny must be exactly the Edit rules of PROTECTED_PATHS in bash-guard.py" >&2
+    diff <(echo "$expected_deny") <(echo "$actual_deny") >&2 || true
+    failures=$((failures + 1))
+fi
+status=0
+printf 'not json' | python3 -I "$guard" > /dev/null 2>&1 || status=$?
+if [ "$status" -eq 0 ]; then
+    echo "HOOK-01: bash-guard.py let a malformed input through (exit 0)" >&2
+    failures=$((failures + 1))
+fi
 
 post_edit() {
     local expected=$1 file=$2 expected_report=${3:-} status=0 report before=""

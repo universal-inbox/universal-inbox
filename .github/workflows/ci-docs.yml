@@ -1,6 +1,6 @@
 name: ci-docs
 
-# ci-pr ignores these paths, so a docs-only PR would skip `just check-docs` there.
+# ci-pr ignores these paths, so a docs-only or .claude-only PR would skip `just check-scripts` there.
 on:
   pull_request:
     paths:
@@ -27,5 +27,5 @@ jobs:
         uses: actions/checkout@v6
       - name: Setup devenv
         uses: ./.github/actions/setup-devenv
-      - name: Check agent docs
-        run: just check-docs
+      - name: Run the check scripts
+        run: just check-scripts

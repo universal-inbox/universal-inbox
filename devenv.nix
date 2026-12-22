@@ -47,6 +47,8 @@ in
       taplo
       fzf
       jq
+      yq-go
+      worktrunk
       prek
       ripgrep
       sccache

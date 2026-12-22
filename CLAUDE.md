@@ -16,6 +16,7 @@ just down                         # stop this worktree's stack
 just api ensure-db                # create the DB if missing, run migrations
 cd api && just check-db           # refresh api/.sqlx/ after changing a query! or the schema
 just check-docs                   # links, paths and recipes in the agent docs
+just check-scripts                # every scripts/check-* (docs, hooks, no-loosening); prek and CI run it
 just check-agent [domain|api|web] # what the Stop hook runs: ast-grep, docs, clippy of the named crates
 devenv shell -- git commit        # the pre-commit hook needs this worktree's env
 ```
@@ -43,6 +44,9 @@ More commands, ports and env: [`.claude/QUICK_START.md`](.claude/QUICK_START.md)
   up with a warning and lets the turn end; CI checks then.
 - Project lint rules take no inline exception. When one is wrong for your case, file an
   exception request instead of bending the code: [`lints/README.md`](lints/README.md).
+- The gate wiring (hooks, settings, CI, lint config: "Protected paths" in `lints/README.md`) is
+  locked: edits and the usual Bash writes to it are refused, and the `no-loosening` CI check fails
+  a PR that loosens a rule. Post the diff you need in the Inbox for the maintainer.
 
 ## Area rules
 

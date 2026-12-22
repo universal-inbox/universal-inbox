@@ -1,4 +1,17 @@
 {
+  "permissions": {
+    "deny": [
+      "Edit(/lints/ui_lints/dylint.toml)",
+      "Edit(/lints/README.md)",
+      "Edit(/sgconfig.yml)",
+      "Edit(/clippy.toml)",
+      "Edit(/deny.toml)",
+      "Edit(/.pre-commit-config.yaml)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.github/**)"
+    ]
+  },
   "hooks": {
     "PreCompact": [
       {

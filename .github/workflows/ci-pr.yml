@@ -59,9 +59,9 @@ jobs:
       - name: Check ast-grep rules
         if: success() || failure()
         run: just check-sg
-      - name: Check agent docs
+      - name: Run the check scripts
         if: success() || failure()
-        run: just check-docs
+        run: just check-scripts
 
   build:
     name: Build
