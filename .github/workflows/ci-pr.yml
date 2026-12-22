@@ -79,8 +79,14 @@ jobs:
           # Clippy never launches a browser; skip the ~90 MB driver assembly.
           PLAYWRIGHT_SKIP_DRIVER_DOWNLOAD: "1"
         run: just check-all
+      - name: Build the test dependencies for the Rust cache
+        run: |
+          cargo nextest run --no-run
+          (cd api && cargo nextest run --no-run)
+          (cd web && cargo test --no-run)
 
   test-ui:
+    needs: build
     name: Test shared package
     runs-on: ubuntu-latest
     steps:
@@ -102,6 +108,7 @@ jobs:
           reporter: java-junit
 
   test-ui-web:
+    needs: build
     name: Test web frontend
     runs-on: ubuntu-latest
     steps:
@@ -116,6 +123,7 @@ jobs:
         run: just web/test-ci
 
   test-ui-api:
+    needs: build
     name: Test API
     runs-on: ubuntu-latest
     services:

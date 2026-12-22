@@ -9,6 +9,8 @@ runs:
         version: "2.5.1"
         cache-key-suffix: ci
         incremental: "false"
+        save-on-pull-request: true
+        save-on-workflow-dispatch: true
     - name: Route cargo through mbx
       shell: bash
       run: |
