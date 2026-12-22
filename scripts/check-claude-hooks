@@ -256,6 +256,9 @@ allow "git apply $fixtures/strip.patch"
 deny protected "git apply $fixtures/rename.patch"
 printf -- 'diff --git a/clippy.toml b/clippy.toml\nindex 0000000..1111111 100644\nGIT binary patch\nliteral 1\nIcmZ?d00001\n\n' > "$fixtures/binary.patch"
 deny protected "git apply $fixtures/binary.patch"
+printf -- '--- deny.toml\n+++ deny.toml\n@@ -1 +1 @@\n-a\n+b\n' > "$fixtures/noprefix.patch"
+deny protected "git apply $fixtures/noprefix.patch"
+deny protected 'git -c user.name=x -C .claude rm settings.json'
 deny protected "git -C api apply $fixtures/protected.patch"
 
 # A PreToolUse hook that is missing, crashes or times out lets the command through unless

@@ -70,6 +70,8 @@ def export_tree(repo, revision, destination):
         content = batch[header_end + 1 : header_end + 1 + size]
         offset = header_end + 1 + size + 1
         target = destination / path
+        if ".." in Path(path).parts or Path(path).is_absolute():
+            raise ValueError(f"tree path leaves the repository: {path}")
         target.parent.mkdir(parents=True, exist_ok=True)
         if mode == "120000":
             target.symlink_to(content.decode())
@@ -114,32 +116,44 @@ def workspace_members(tree):
     manifest = tomllib.loads((tree / "Cargo.toml").read_text())
     workspace = manifest.get("workspace", {})
     root = tree.resolve()
-    excluded = {(tree / path).resolve() for path in workspace.get("exclude", [])}
+    excluded = [(tree / path).resolve() for path in workspace.get("exclude", [])]
+    inherited = {
+        name: (root / dependency["path"]).resolve()
+        for name, dependency in workspace.get("dependencies", {}).items()
+        if isinstance(dependency, dict) and "path" in dependency
+    }
     members = [tree] if "package" in manifest else []
     for pattern in workspace.get("members", []):
         members += [path for path in sorted(tree.glob(pattern)) if (path / "Cargo.toml").is_file()]
-    found, pending = set(), [member.resolve() for member in members]
+    found, pending = set(), [(member.resolve(), True) for member in members]
     while pending:
-        member = pending.pop()
-        if member in found or not member.is_relative_to(root) or member in excluded:
+        member, listed = pending.pop()
+        if member in found or not member.is_relative_to(root):
+            continue
+        # `exclude` drops path dependencies only: Cargo keeps a crate listed in `members`.
+        if not listed and any(member.is_relative_to(path) for path in excluded):
             continue
         found.add(member)
         # Cargo also makes every in-tree path dependency of a member a member.
         pending += [
-            (member / path).resolve()
-            for path in path_dependencies(tomllib.loads((member / "Cargo.toml").read_text()))
-            if (member / path / "Cargo.toml").is_file()
+            (path, False)
+            for path in path_dependencies(member, inherited)
+            if (path / "Cargo.toml").is_file()
         ]
     return sorted(member.relative_to(root).as_posix() for member in found)
 
 
-def path_dependencies(manifest):
-    tables = [manifest, *manifest.get("target", {}).values()]
-    for table in tables:
+def path_dependencies(member, inherited):
+    manifest = tomllib.loads((member / "Cargo.toml").read_text())
+    for table in [manifest, *manifest.get("target", {}).values()]:
         for section in ("dependencies", "dev-dependencies", "build-dependencies"):
-            for dependency in table.get(section, {}).values():
-                if isinstance(dependency, dict) and "path" in dependency:
-                    yield dependency["path"]
+            for name, dependency in table.get(section, {}).items():
+                if not isinstance(dependency, dict):
+                    continue
+                if "path" in dependency:
+                    yield (member / dependency["path"]).resolve()
+                elif dependency.get("workspace") is True and name in inherited:
+                    yield inherited[name]
 
 
 def check_recipes(tree):
@@ -247,13 +261,12 @@ def findings(repo, base, head):
             if status == "D" or not AST_GREP_RULE.match(path):
                 continue
             rules_before, rules_after = rule_documents(before, path), rule_documents(after, path)
-            ignores_before = [entry for rule in rules_before for entry in rule.get("ignores") or []]
-            ids_before = {rule.get("id") for rule in rules_before}
+            ignores_before = {rule.get("id"): rule.get("ignores") or [] for rule in rules_before}
             for rule in rules_after:
                 for entry in rule.get("ignores") or []:
-                    if entry not in ignores_before:
+                    if entry not in ignores_before.get(rule.get("id"), []):
                         yield f"rule 5: {path}: ignores: entry added: {entry}"
-                if rule.get("id") not in ids_before and rule.get("severity") != "error":
+                if rule.get("id") not in ignores_before and rule.get("severity") != "error":
                     yield f"rule 5: {path}: new rule severity is {rule.get('severity')}, not error"
 
         (recipes_before, settings_before), (recipes_after, settings_after) = (
