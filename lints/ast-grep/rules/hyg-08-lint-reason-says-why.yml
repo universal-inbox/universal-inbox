@@ -7,20 +7,32 @@ note: |
   apply here. An empty reason, "legacy", "TODO", "for now" or "ignore for now"
   says nothing. Fix the code, or write the real reason.
 rule:
-  all:
-    - any:
-        - kind: attribute_item
-        - kind: inner_attribute_item
-    - has:
-        stopBy: end
-        kind: identifier
-        regex: '^(expect|allow)$'
-    - has:
-        stopBy: end
-        kind: string_literal
-        regex: '^"(?i)\s*(legacy|todo|for now|ignore for now)?\s*"$'
+  any:
+    - kind: attribute_item
+    - kind: inner_attribute_item
+  has:
+    stopBy: end
+    kind: token_tree
+    follows:
+      kind: identifier
+      regex: '^(expect|allow)$'
+    has:
+      any:
+        - kind: string_literal
+        - kind: raw_string_literal
+      regex: '(?i)^r?#*"(\s|\\[tnr])*(legacy|todo|for now|ignore for now)?[.!]*(\s|\\[tnr])*"#*$'
+      follows:
+        stopBy:
+          not:
+            any:
+              - kind: line_comment
+              - kind: block_comment
+        regex: '^=$'
         follows:
-          regex: '^=$'
-          follows:
-            kind: identifier
-            regex: '^reason$'
+          stopBy:
+            not:
+              any:
+                - kind: line_comment
+                - kind: block_comment
+          kind: identifier
+          regex: '^reason$'

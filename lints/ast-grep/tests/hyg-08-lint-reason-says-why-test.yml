@@ -19,7 +19,34 @@ valid:
     fn documented() {}
   - |
     const REASON: &str = "legacy";
+  - |
+    #[cfg_attr(reason = "legacy", expect(dead_code, reason = "only the new backend reads it"))]
+    fn store() {}
+  - |
+    #[expect(dead_code, reason = "legacy rows: the importer still reads them")]
+    fn store() {}
 invalid:
+  - |
+    #[expect(dead_code, reason = "legacy.")]
+    fn store() {}
+  - |
+    #[expect(dead_code, reason = r"legacy")]
+    fn store() {}
+  - |
+    #[expect(dead_code, reason = r#"TODO"#)]
+    fn store() {}
+  - |
+    #[expect(dead_code, reason = "\t")]
+    fn store() {}
+  - |
+    #[expect(dead_code, reason = " for now\n")]
+    fn store() {}
+  - |
+    #[expect(dead_code, reason = /* why */ "legacy")]
+    fn store() {}
+  - |
+    #[expect(dead_code, reason /* why */ = "legacy")]
+    fn store() {}
   - |
     #[expect(clippy::too_many_arguments, reason = "legacy")]
     fn store() {}
