@@ -48,6 +48,7 @@ in
       fzf
       jq
       yq-go
+      worktrunk
       prek
       ripgrep
       sccache
