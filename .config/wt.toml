@@ -43,6 +43,28 @@ web_install = "devenv shell -- bash -c 'cd web && npm install'"
 # The postgres/redis data lives in the worktree's `.devenv/state`, removed with it.
 [pre-remove]
 stop_services = "devenv processes down || true"
+# Ends the devenv shells still running in the worktree, except the ones this hook runs under.
+stop_devenv_shells = '''
+worktree={{ worktree_path }}
+ancestors=" $$ "
+p=$$
+while [ "$p" -gt 1 ]; do
+  p=$(ps -o ppid= -p "$p" | tr -d ' ')
+  ancestors="$ancestors$p "
+done
+for pid in $(pgrep -u "$(id -u)" -x '\.devenv-wrapped|devenv'); do
+  case "$ancestors" in *" $pid "*) continue ;; esac
+  if [ -d /proc ]; then
+    cwd=$(readlink "/proc/$pid/cwd")
+  else
+    cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+  fi
+  case "$cwd" in
+    "$worktree" | "$worktree"/*) kill "$pid" ;;
+  esac
+done
+true
+'''
 
 [pre-commit]
 check = "devenv shell -- just check-commit"

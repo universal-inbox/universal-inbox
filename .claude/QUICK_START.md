@@ -125,7 +125,10 @@ derived from the port devenv allocated, which moves up when the base port is bus
   `devenv shell -- just down` (stops pg, redis and app processes of this worktree), then
   `devenv shell -- just status` to confirm nothing runs. The `.config/wt.toml` pre-remove hook
   is only a best-effort fallback (`|| true`); don't rely on it. Leftover processes keep ports
-  busy.
+  busy. The pre-remove hook also ends the devenv shells still running in the worktree.
+- **Subagent worktrees (`agent-<id>`) are removed when the subagent stops** (`SubagentStop`
+  hook `.claude/hooks/subagent-worktree-cleanup.sh`), unless they have uncommitted changes or
+  commits no other branch has: those stay for you to merge or `wt remove`.
 
 ## Required Env
 

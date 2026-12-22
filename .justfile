@@ -84,6 +84,7 @@ check-docs *files:
 
 check-claude-hooks:
     scripts/check-claude-hooks
+    scripts/check-subagent-worktree-cleanup
 
 format-all:
     cargo fmt --all
