@@ -1,6 +1,6 @@
 use unicode_segmentation::UnicodeSegmentation;
 
-pub const MBX_CI_TEST_MARKER: u32 = 1;
+pub const MBX_CI_TEST_MARKER: u32 = 2;
 
 pub fn truncate_with_ellipse(
     s: &str,
