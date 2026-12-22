@@ -1,0 +1,150 @@
+id: arch-05-sql-outside-repository
+snapshots:
+  "async fn clear(executor: &mut Transaction<'_, Postgres>) {\n    sqlx::query(\"DELETE FROM user_auth\").execute(&mut **executor).await.unwrap();\n}\n":
+    labels:
+    - source: sqlx::query
+      style: primary
+      start: 63
+      end: 74
+    - source: sqlx
+      style: secondary
+      start: 63
+      end: 67
+    - source: query
+      style: secondary
+      start: 69
+      end: 74
+  "async fn ping(pool: &PgPool) {\n    sqlx::query_scalar!(\"SELECT 1\").fetch_one(pool).await.unwrap();\n}\n":
+    labels:
+    - source: sqlx::query_scalar
+      style: primary
+      start: 35
+      end: 53
+    - source: sqlx
+      style: secondary
+      start: 35
+      end: 39
+    - source: query_scalar
+      style: secondary
+      start: 41
+      end: 53
+  "async fn wipe(pool: &PgPool) { sqlx::raw_sql(\"DELETE FROM task\").execute(pool).await.unwrap(); }\n":
+    labels:
+    - source: sqlx::raw_sql
+      style: primary
+      start: 31
+      end: 44
+    - source: sqlx
+      style: secondary
+      start: 31
+      end: 35
+    - source: raw_sql
+      style: secondary
+      start: 37
+      end: 44
+  "fn builder() { let builder = sqlx::QueryBuilder::<Postgres>::new(\"SELECT 1\"); }\n":
+    labels:
+    - source: sqlx::QueryBuilder
+      style: primary
+      start: 29
+      end: 47
+    - source: sqlx
+      style: secondary
+      start: 29
+      end: 33
+    - source: QueryBuilder
+      style: secondary
+      start: 35
+      end: 47
+  "fn ping() { ::sqlx::query!(\"SELECT 1\"); }\n":
+    labels:
+    - source: "::sqlx::query"
+      style: primary
+      start: 12
+      end: 25
+    - source: "::sqlx"
+      style: secondary
+      start: 12
+      end: 18
+    - source: query
+      style: secondary
+      start: 20
+      end: 25
+  "fn rows() { let query = sqlx::query_as::<_, Row>(\"SELECT * FROM task\"); }\n":
+    labels:
+    - source: sqlx::query_as
+      style: primary
+      start: 24
+      end: 38
+    - source: sqlx
+      style: secondary
+      start: 24
+      end: 28
+    - source: query_as
+      style: secondary
+      start: 30
+      end: 38
+  "use sqlx::query as q;\n":
+    labels:
+    - source: sqlx::query
+      style: primary
+      start: 4
+      end: 15
+    - source: sqlx
+      style: secondary
+      start: 4
+      end: 8
+    - source: query
+      style: secondary
+      start: 10
+      end: 15
+  "use sqlx::query;\n":
+    labels:
+    - source: sqlx::query
+      style: primary
+      start: 4
+      end: 15
+    - source: sqlx
+      style: secondary
+      start: 4
+      end: 8
+    - source: query
+      style: secondary
+      start: 10
+      end: 15
+  "use sqlx::{Postgres, QueryBuilder};\n":
+    labels:
+    - source: QueryBuilder
+      style: primary
+      start: 21
+      end: 33
+    - source: sqlx
+      style: secondary
+      start: 4
+      end: 8
+    - source: sqlx::{Postgres, QueryBuilder}
+      style: secondary
+      start: 4
+      end: 34
+    - source: "{Postgres, QueryBuilder}"
+      style: secondary
+      start: 10
+      end: 34
+  "use sqlx::{raw_sql, Postgres};\n":
+    labels:
+    - source: raw_sql
+      style: primary
+      start: 11
+      end: 18
+    - source: sqlx
+      style: secondary
+      start: 4
+      end: 8
+    - source: sqlx::{raw_sql, Postgres}
+      style: secondary
+      start: 4
+      end: 29
+    - source: "{raw_sql, Postgres}"
+      style: secondary
+      start: 10
+      end: 29

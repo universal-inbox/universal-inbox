@@ -1,0 +1,59 @@
+id: arch-15-no-sqlx-repository-rename-or-glob
+language: rust
+severity: error
+message: no `as` rename and no glob import from sqlx or crate::repository
+note: |
+  A renamed or glob import hides the sqlx and crate::repository paths that
+  ARCH-05 and ARCH-06 match. Import the items by their own names. A glob of
+  the crate root counts too: it brings `repository` into scope.
+files:
+  - api/src/**
+  - crates/**
+  - integrations/**
+utils:
+  guarded-path:
+    regex: '^((::)?sqlx|crate::repository|(super::)+repository|self::repository)\b'
+  crate-path:
+    regex: '^crate$'
+  repository-path:
+    regex: '^repository\b'
+  in-crate-group:
+    inside:
+      kind: use_list
+      inside:
+        kind: scoped_use_list
+        has:
+          field: path
+          matches: crate-path
+rule:
+  all:
+    - any:
+        - kind: use_as_clause
+        - kind: use_wildcard
+    - inside:
+        kind: use_declaration
+        stopBy: end
+    - any:
+        - matches: guarded-path
+        - regex: '^crate::\*$'
+        - inside:
+            kind: scoped_use_list
+            stopBy: end
+            has:
+              field: path
+              matches: guarded-path
+        - all:
+            - kind: use_wildcard
+            - regex: '^\*$'
+            - matches: in-crate-group
+        - all:
+            - matches: repository-path
+            - matches: in-crate-group
+        - inside:
+            kind: scoped_use_list
+            stopBy: end
+            all:
+              - has:
+                  field: path
+                  matches: repository-path
+              - matches: in-crate-group

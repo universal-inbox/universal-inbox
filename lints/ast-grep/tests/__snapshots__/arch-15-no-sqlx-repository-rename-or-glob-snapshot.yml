@@ -1,0 +1,236 @@
+id: arch-15-no-sqlx-repository-rename-or-glob
+snapshots:
+  "use ::sqlx as db;\n":
+    labels:
+    - source: "::sqlx as db"
+      style: primary
+      start: 4
+      end: 16
+    - source: use ::sqlx as db;
+      style: secondary
+      start: 0
+      end: 17
+  "use crate::*;\n":
+    labels:
+    - source: crate::*
+      style: primary
+      start: 4
+      end: 12
+    - source: use crate::*;
+      style: secondary
+      start: 0
+      end: 13
+  "use crate::repository::*;\n":
+    labels:
+    - source: crate::repository::*
+      style: primary
+      start: 4
+      end: 24
+    - source: use crate::repository::*;
+      style: secondary
+      start: 0
+      end: 25
+  "use crate::repository::Repository as Repo;\n":
+    labels:
+    - source: crate::repository::Repository as Repo
+      style: primary
+      start: 4
+      end: 41
+    - source: use crate::repository::Repository as Repo;
+      style: secondary
+      start: 0
+      end: 42
+  "use crate::repository::{task::*, Repository};\n":
+    labels:
+    - source: task::*
+      style: primary
+      start: 24
+      end: 31
+    - source: use crate::repository::{task::*, Repository};
+      style: secondary
+      start: 0
+      end: 45
+    - source: crate::repository
+      style: secondary
+      start: 4
+      end: 21
+    - source: crate::repository::{task::*, Repository}
+      style: secondary
+      start: 4
+      end: 44
+  "use crate::{*};\n":
+    labels:
+    - source: "*"
+      style: primary
+      start: 12
+      end: 13
+    - source: use crate::{*};
+      style: secondary
+      start: 0
+      end: 15
+    - source: crate
+      style: secondary
+      start: 4
+      end: 9
+    - source: crate::{*}
+      style: secondary
+      start: 4
+      end: 14
+    - source: "{*}"
+      style: secondary
+      start: 11
+      end: 14
+  "use crate::{repository::*, universal_inbox::UniversalInboxError};\n":
+    labels:
+    - source: repository::*
+      style: primary
+      start: 12
+      end: 25
+    - source: use crate::{repository::*, universal_inbox::UniversalInboxError};
+      style: secondary
+      start: 0
+      end: 65
+    - source: crate
+      style: secondary
+      start: 4
+      end: 9
+    - source: crate::{repository::*, universal_inbox::UniversalInboxError}
+      style: secondary
+      start: 4
+      end: 64
+    - source: "{repository::*, universal_inbox::UniversalInboxError}"
+      style: secondary
+      start: 11
+      end: 64
+  "use crate::{repository::Repository as Repo, universal_inbox::UniversalInboxError};\n":
+    labels:
+    - source: repository::Repository as Repo
+      style: primary
+      start: 12
+      end: 42
+    - source: >-
+        use crate::{repository::Repository as Repo,
+        universal_inbox::UniversalInboxError};
+      style: secondary
+      start: 0
+      end: 82
+    - source: crate
+      style: secondary
+      start: 4
+      end: 9
+    - source: crate::{repository::Repository as Repo, universal_inbox::UniversalInboxError}
+      style: secondary
+      start: 4
+      end: 81
+    - source: "{repository::Repository as Repo, universal_inbox::UniversalInboxError}"
+      style: secondary
+      start: 11
+      end: 81
+  "use crate::{repository::{task::TaskRepository as Tasks}};\n":
+    labels:
+    - source: task::TaskRepository as Tasks
+      style: primary
+      start: 25
+      end: 54
+    - source: use crate::{repository::{task::TaskRepository as Tasks}};
+      style: secondary
+      start: 0
+      end: 57
+    - source: repository
+      style: secondary
+      start: 12
+      end: 22
+    - source: crate
+      style: secondary
+      start: 4
+      end: 9
+    - source: crate::{repository::{task::TaskRepository as Tasks}}
+      style: secondary
+      start: 4
+      end: 56
+    - source: "{repository::{task::TaskRepository as Tasks}}"
+      style: secondary
+      start: 11
+      end: 56
+    - source: repository::{task::TaskRepository as Tasks}
+      style: secondary
+      start: 12
+      end: 55
+  "use self::repository::*;\n":
+    labels:
+    - source: self::repository::*
+      style: primary
+      start: 4
+      end: 23
+    - source: use self::repository::*;
+      style: secondary
+      start: 0
+      end: 24
+  "use sqlx as db;\n":
+    labels:
+    - source: sqlx as db
+      style: primary
+      start: 4
+      end: 14
+    - source: use sqlx as db;
+      style: secondary
+      start: 0
+      end: 15
+  "use sqlx::*;\n":
+    labels:
+    - source: sqlx::*
+      style: primary
+      start: 4
+      end: 11
+    - source: use sqlx::*;
+      style: secondary
+      start: 0
+      end: 12
+  "use sqlx::query as q;\n":
+    labels:
+    - source: sqlx::query as q
+      style: primary
+      start: 4
+      end: 20
+    - source: use sqlx::query as q;
+      style: secondary
+      start: 0
+      end: 21
+  "use sqlx::{Postgres, query_as as fetch};\n":
+    labels:
+    - source: query_as as fetch
+      style: primary
+      start: 21
+      end: 38
+    - source: use sqlx::{Postgres, query_as as fetch};
+      style: secondary
+      start: 0
+      end: 40
+    - source: sqlx
+      style: secondary
+      start: 4
+      end: 8
+    - source: sqlx::{Postgres, query_as as fetch}
+      style: secondary
+      start: 4
+      end: 39
+  "use super::repository::*;\n":
+    labels:
+    - source: super::repository::*
+      style: primary
+      start: 4
+      end: 24
+    - source: use super::repository::*;
+      style: secondary
+      start: 0
+      end: 25
+  "use super::super::repository::Repository as Repo;\n":
+    labels:
+    - source: super::super::repository::Repository as Repo
+      style: primary
+      start: 4
+      end: 48
+    - source: use super::super::repository::Repository as Repo;
+      style: secondary
+      start: 0
+      end: 49

@@ -1,0 +1,47 @@
+id: arch-15-no-sqlx-repository-rename-or-glob
+valid:
+  - |
+    use sqlx::{Postgres, Transaction};
+  - |
+    use crate::repository::{Repository, task::TaskRepository};
+  - |
+    use crate::{repository::Repository, universal_inbox::UniversalInboxError};
+  - |
+    use crate::{universal_inbox::UniversalInboxError as Error, repository::Repository};
+  - |
+    use std::fmt::Write as _;
+  - |
+    use super::*;
+invalid:
+  - |
+    use sqlx::query as q;
+  - |
+    use sqlx as db;
+  - |
+    use ::sqlx as db;
+  - |
+    use sqlx::*;
+  - |
+    use sqlx::{Postgres, query_as as fetch};
+  - |
+    use crate::repository::*;
+  - |
+    use crate::repository::Repository as Repo;
+  - |
+    use crate::repository::{task::*, Repository};
+  - |
+    use crate::{repository::Repository as Repo, universal_inbox::UniversalInboxError};
+  - |
+    use crate::{repository::*, universal_inbox::UniversalInboxError};
+  - |
+    use crate::{repository::{task::TaskRepository as Tasks}};
+  - |
+    use super::repository::*;
+  - |
+    use super::super::repository::Repository as Repo;
+  - |
+    use self::repository::*;
+  - |
+    use crate::*;
+  - |
+    use crate::{*};

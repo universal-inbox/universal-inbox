@@ -254,15 +254,13 @@ impl IntegrationConnectionService {
         self.repository.begin().await
     }
 
-    /// Returns a clone of the underlying database connection pool.
-    ///
-    /// Used by `/ping` so the health check can probe the pool with a
-    /// short-lived `SELECT 1` without acquiring a long-lived
-    /// `Transaction<'_, Postgres>`. Holding a real transaction per `/ping`
-    /// call lets an unauthenticated attacker pin every connection in the
-    /// pool — a DoS amplifier on a public endpoint.
-    pub fn pool(&self) -> Arc<sqlx::PgPool> {
-        self.repository.pool.clone()
+    /// The returned future owns its repository handle, so `/ping` can release the service's
+    /// `RwLock` read guard before the database round-trip.
+    pub fn ping_database(
+        &self,
+    ) -> impl Future<Output = Result<(), UniversalInboxError>> + Send + use<> {
+        let repository = self.repository.clone();
+        async move { repository.ping().await }
     }
 
     fn get_oauth2_provider(&self, kind: &IntegrationProviderKind) -> Option<&dyn OAuth2Provider> {
@@ -835,60 +833,6 @@ impl IntegrationConnectionService {
             );
         }
         Ok(count)
-    }
-
-    /// Null out every sync timestamp on the given integration connection so the
-    /// UI's sync_summary falls through to the "pending" arm (renders the
-    /// `.sync-led.pending` LED). Used only by the documentation screenshot
-    /// generator.
-    #[cfg(feature = "screenshots")]
-    #[tracing::instrument(
-        level = "info",
-        skip_all,
-        fields(
-            { attr::INTEGRATION_CONNECTION_ID } = integration_connection_id.to_string(),
-            { attr::ERROR_TYPE } = tracing::field::Empty
-        )
-    )]
-    pub async fn force_clear_sync_state(
-        &self,
-        executor: &mut Transaction<'_, Postgres>,
-        integration_connection_id: IntegrationConnectionId,
-    ) -> Result<(), UniversalInboxError> {
-        let result: Result<(), UniversalInboxError> = async move {
-            sqlx::query(
-            r#"
-                UPDATE integration_connection
-                SET last_notifications_sync_scheduled_at = NULL,
-                    last_notifications_sync_started_at = NULL,
-                    last_notifications_sync_completed_at = NULL,
-                    last_notifications_sync_failed_at = NULL,
-                    last_notifications_sync_failure_message = NULL,
-                    notifications_sync_failures = 0,
-                    first_notifications_sync_failed_at = NULL,
-                    last_tasks_sync_scheduled_at = NULL,
-                    last_tasks_sync_started_at = NULL,
-                    last_tasks_sync_completed_at = NULL,
-                    last_tasks_sync_failed_at = NULL,
-                    last_tasks_sync_failure_message = NULL,
-                    tasks_sync_failures = 0,
-                    first_tasks_sync_failed_at = NULL
-                WHERE id = $1
-            "#,
-        )
-        .bind(integration_connection_id.0)
-        .execute(&mut **executor)
-        .await
-        .map_err(|err| UniversalInboxError::DatabaseError {
-            source: err,
-            message: format!(
-                "Failed to clear sync state on integration connection {integration_connection_id}"
-            ),
-        })?;
-            Ok(())
-        }
-        .await;
-        result.record_span_error()
     }
 
     /// Force-set an integration connection's status and registered OAuth scopes.

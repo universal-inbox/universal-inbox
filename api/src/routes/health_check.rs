@@ -41,10 +41,10 @@ pub fn build_rate_limiter() -> Arc<PingRateLimiter> {
 ///   a real `Transaction<'_, Postgres>` for every call, which held a pool
 ///   connection for the full round-trip and let an unauthenticated client
 ///   exhaust the connection pool with concurrent `/ping`s.
-/// - The pool `Arc` is cloned out of `IntegrationConnectionService` while
-///   holding the `RwLock` read guard for the minimum possible duration, then
-///   the guard is dropped before the SQL roundtrip — `/ping` no longer
-///   serializes against the integration-connection service write lock.
+/// - `IntegrationConnectionService::ping_database` hands back an owned future
+///   while the `RwLock` read guard is held, and the guard is dropped before
+///   the SQL roundtrip — `/ping` does not serialize against the
+///   integration-connection service write lock.
 /// - A per-IP governor rate limit (60 req/min) is enforced using the real
 ///   client IP (`ConnectionInfo::realip_remote_addr` — `Forwarded` /
 ///   `X-Forwarded-For`) so that the limiter works correctly behind the
@@ -67,25 +67,8 @@ pub async fn ping(
         .await
         .context("Failed to ping Redis");
 
-    // Clone the pool Arc out of the service while holding the read lock for
-    // the minimum possible duration, then drop the guard before issuing the
-    // SQL query so `/ping` does not contend with writers on the
-    // integration-connection service.
-    let pool = {
-        let service = integration_connection_service.read().await;
-        service.pool()
-    };
-
-    let db_result = sqlx::query_scalar!("SELECT 1")
-        .fetch_one(&*pool)
-        .await
-        .map_err(|err| {
-            let message = format!("Failed to ping database: {}", err);
-            UniversalInboxError::DatabaseError {
-                source: err,
-                message,
-            }
-        });
+    let database_ping = integration_connection_service.read().await.ping_database();
+    let db_result = database_ping.await;
 
     let mut response = if cache_result.is_err() || db_result.is_err() {
         HttpResponse::InternalServerError()

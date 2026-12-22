@@ -1,0 +1,40 @@
+id: arch-05-sql-outside-repository
+valid:
+  - |
+    use sqlx::{Postgres, Transaction};
+    async fn ping(service: &IntegrationConnectionService) -> Result<(), UniversalInboxError> {
+        service.ping_database().await
+    }
+  - |
+    fn options() -> sqlx::postgres::PgConnectOptions { sqlx::postgres::PgConnectOptions::new() }
+  - |
+    tracing::debug!(target: "sqlx::query", "statement");
+  - |
+    async fn count(conn: &mut redis::aio::ConnectionManager) -> u64 {
+        redis::cmd("DBSIZE").query_async(conn).await.unwrap()
+    }
+invalid:
+  - |
+    async fn ping(pool: &PgPool) {
+        sqlx::query_scalar!("SELECT 1").fetch_one(pool).await.unwrap();
+    }
+  - |
+    async fn clear(executor: &mut Transaction<'_, Postgres>) {
+        sqlx::query("DELETE FROM user_auth").execute(&mut **executor).await.unwrap();
+    }
+  - |
+    fn rows() { let query = sqlx::query_as::<_, Row>("SELECT * FROM task"); }
+  - |
+    fn builder() { let builder = sqlx::QueryBuilder::<Postgres>::new("SELECT 1"); }
+  - |
+    fn ping() { ::sqlx::query!("SELECT 1"); }
+  - |
+    async fn wipe(pool: &PgPool) { sqlx::raw_sql("DELETE FROM task").execute(pool).await.unwrap(); }
+  - |
+    use sqlx::query;
+  - |
+    use sqlx::{raw_sql, Postgres};
+  - |
+    use sqlx::{Postgres, QueryBuilder};
+  - |
+    use sqlx::query as q;

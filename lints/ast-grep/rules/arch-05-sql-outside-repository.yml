@@ -1,0 +1,39 @@
+id: arch-05-sql-outside-repository
+language: rust
+severity: error
+message: SQL belongs in a repository module
+note: |
+  sqlx::query* and sqlx::raw_sql functions and macros and sqlx::QueryBuilder
+  are only used in api/src/repository/** and api/src/billing/repository.rs.
+  Add a repository method and call it from the service.
+files:
+  - api/src/**
+  - crates/**
+  - integrations/**
+ignores:
+  - api/src/repository/**
+  - api/src/billing/repository.rs
+utils:
+  sqlx-path:
+    regex: '^(::)?sqlx$'
+  sql-name:
+    regex: '^(query\w*|raw_sql|QueryBuilder)$'
+rule:
+  any:
+    - kind: scoped_identifier
+      all:
+        - has:
+            field: path
+            matches: sqlx-path
+        - has:
+            field: name
+            matches: sql-name
+    - kind: identifier
+      matches: sql-name
+      inside:
+        kind: use_list
+        inside:
+          kind: scoped_use_list
+          has:
+            field: path
+            matches: sqlx-path
