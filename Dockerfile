@@ -22,8 +22,8 @@ COPY api/Cargo.toml api/Cargo.toml
 COPY web/Cargo.toml web/Cargo.toml
 RUN devenv --profile release shell --no-tui -- cargo chef prepare --recipe-path recipe.json
 
-FROM rust:1.98.1-bookworm as tools
-RUN cargo install sqlx-cli --version 0.9.0
+FROM rust:1.99.1-bookworm as tools
+RUN cargo install sqlx-cli --version 0.9.1
 
 FROM base as dep-web-builder
 COPY .common-rust.justfile .common-rust.justfile

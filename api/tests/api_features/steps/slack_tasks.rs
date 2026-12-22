@@ -262,16 +262,9 @@ async fn slack_reaction(
         let SlackReactionItem::SlackMessage(message) = &mut item else {
             panic!("Expected the reacted item to be a Slack message");
         };
-        message.message.content.attachments = Some(vec![SlackMessageAttachment {
-            id: None,
-            color: None,
-            fallback: None,
-            title: Some(title.to_string()),
-            fields: None,
-            mrkdwn_in: None,
-            text: None,
-            blocks: None,
-        }]);
+        message.message.content.attachments = Some(vec![
+            SlackMessageAttachment::new().with_title(title.to_string()),
+        ]);
     }
     let app = world.app.get().await;
     create_task_third_party_item(

@@ -22,6 +22,7 @@ use tracing::{debug, warn};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use universal_inbox::{
     audit::AuditActor, integration_connection::provider::IntegrationProviderKind,
+    third_party::integrations::slack::slack_date_time_to_utc,
 };
 
 use crate::observability::attr;
@@ -420,7 +421,7 @@ async fn revoke_slack_access(
             &mut transaction,
             &team_id.0,
             provider_user_ids,
-            revoked_at.0,
+            slack_date_time_to_utc(revoked_at.0),
         )
         .await?;
     transaction
