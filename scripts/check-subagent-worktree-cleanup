@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Runs .claude/hooks/subagent-worktree-cleanup.sh on a throwaway repository, with the project's
+# .config/wt.toml and an empty user config, and checks which agent worktrees it removes.
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+hook="$root/.claude/hooks/subagent-worktree-cleanup.sh"
+tmp=$(mktemp -d -t "subagent's worktree.XXXXXX")
+shell_pid=
+cleanup() {
+    [ -z "$shell_pid" ] || kill "$shell_pid" 2>/dev/null || true
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+failures=0
+
+export WORKTRUNK_CONFIG_PATH="$tmp/user-config.toml"
+export WORKTRUNK_PROJECT_CONFIG_PATH="$root/.config/wt.toml"
+touch "$WORKTRUNK_CONFIG_PATH"
+repo="$tmp/repo"
+git init -q -b main "$repo"
+git -C "$repo" config status.showUntrackedFiles no
+git -C "$repo" -c user.name=check -c user.email=check@example.com commit -q --allow-empty -m init
+
+fail() {
+    echo "HOOK-02: $1" >&2
+    failures=$((failures + 1))
+}
+
+add_agent_worktree() {
+    git -C "$repo" worktree add -q -b "agent-$1" "$tmp/agent-$1"
+}
+
+run_hook() {
+    jq -n --arg agent_id "$1" '{hook_event_name: "SubagentStop", agent_id: $agent_id}' \
+        | CLAUDE_PROJECT_DIR="$repo" sh "$hook" >/dev/null 2>&1
+}
+
+expect_removed() {
+    [ ! -e "$tmp/agent-$1" ] || fail "$2: worktree agent-$1 was kept"
+    [ -z "$(git -C "$repo" branch --list "agent-$1")" ] || fail "$2: branch agent-$1 was kept"
+}
+
+expect_kept() {
+    [ -d "$tmp/agent-$1" ] || fail "$2: worktree agent-$1 was removed"
+    [ -n "$(git -C "$repo" branch --list "agent-$1")" ] || fail "$2: branch agent-$1 was removed"
+}
+
+add_agent_worktree clean
+mkdir "$tmp/bin"
+ln -s "$(command -v bash)" "$tmp/bin/devenv"
+(cd "$tmp/agent-clean" && exec "$tmp/bin/devenv" -c 'while :; do sleep 1; done') \
+    </dev/null >/dev/null 2>&1 &
+shell_pid=$!
+run_hook clean || fail "clean: the hook failed"
+expect_removed clean clean
+case "$(ps -o stat= -p "$shell_pid" || true)" in
+    '' | Z*) ;;
+    *) fail "clean: the devenv shell running in the worktree was left running" ;;
+esac
+
+add_agent_worktree dirty
+touch "$tmp/agent-dirty/new-file"
+run_hook dirty || fail "dirty: the hook failed"
+expect_kept dirty dirty
+
+add_agent_worktree committed
+git -C "$tmp/agent-committed" -c user.name=check -c user.email=check@example.com \
+    commit -q --allow-empty -m work
+run_hook committed || fail "committed: the hook failed"
+expect_kept committed committed
+
+run_hook no-worktree || fail "no-worktree: the hook failed without an agent worktree"
+
+if run_hook '../main'; then
+    fail "invalid id: the hook accepted ../main"
+fi
+
+git -C "$repo" worktree add -q -b agent-null "$tmp/agent-null"
+if echo '{"hook_event_name": "SubagentStop", "agent_id": null}' \
+    | CLAUDE_PROJECT_DIR="$repo" sh "$hook" >/dev/null 2>&1; then
+    fail "null id: the hook accepted a null agent_id"
+fi
+expect_kept null "null id"
+
+if [ "$failures" -gt 0 ]; then
+    echo "check-subagent-worktree-cleanup: $failures failure(s)" >&2
+    exit 1
+fi

@@ -84,6 +84,7 @@ check-docs *files:
 
 check-claude-hooks:
     scripts/check-claude-hooks
+    scripts/check-subagent-worktree-cleanup
 
 # What the agent Stop hook runs: the fast checks, then clippy on the named crates (domain, api, web).
 [positional-arguments]

@@ -83,6 +83,17 @@
           }
         ]
       }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-worktree-cleanup.sh\"",
+            "timeout": 120
+          }
+        ]
+      }
     ]
   }
 }
