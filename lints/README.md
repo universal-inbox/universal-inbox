@@ -76,8 +76,16 @@ The gate wiring and the dylint allowlist: `lints/ui_lints/dylint.toml`, `lints/R
 `sgconfig.yml`, `clippy.toml`, `deny.toml`, `.pre-commit-config.yaml`, `.claude/settings.json`,
 `.claude/hooks/**`, `.github/**`.
 
-Once HYG-03 is in place, agents cannot edit these paths, and the `no-loosening` CI job fails a
-PR that:
+Agents cannot edit these paths: `.claude/settings.json` denies `Edit` on them (which covers
+Write, MultiEdit and NotebookEdit), and the Bash hook `.claude/hooks/bash-guard.py` refuses
+commands that write to them (redirects, `sed -i`, `tee`, `mv`, `cp`, `rm`, `git checkout`,
+`git restore`, `git apply` and the like) and `gh pr merge --admin`.
+
+The `no-loosening` CI job (`.github/workflows/no-loosening.yml`, script
+`.github/scripts/no-loosening.py`, tests `scripts/check-no-loosening`) compares a PR with the
+merge base of its base branch. It runs on `pull_request_target`, so the workflow and the script
+come from the base branch and a PR cannot change them to pass; the PR's files are only read. It
+fails a PR that:
 
 1. changes a protected path;
 2. removes a line from `lints/enabled.txt`, or adds one that is not `-D ui_lints::<name>`;
@@ -90,3 +98,30 @@ PR that:
 6. changes or removes an existing `check*` recipe of a justfile.
 
 The maintainer merges past `no-loosening` as repo admin when the change is theirs or they approved it.
+
+### How the maintainer changes a protected path
+
+Deny rules apply in every Claude Code session and no local setting removes them, so the
+maintainer edits protected paths in an editor or a shell outside an agent session (or removes the
+deny rule from `.claude/settings.json` by hand first), opens the PR, and merges it past
+`no-loosening` as repo admin.
+
+### Residual risk
+
+The lock covers the normal path, not a determined bypass: the Bash hook does not follow
+`bash -c`, `eval`, `$(…)`, interpreters, `patch`, `unzip`, `tar x` into the current directory
+or branch-level rewrites (`git reset --hard <old>`, `git stash pop`, `git merge`), MCP tools
+that write files are outside the deny rules, and an agent with git credentials outside Claude
+Code can push a protected change.
+Each of these still shows as a failing `no-loosening` check on the PR.
+
+Rule 6 compares `check*` recipes only: a check recipe that calls a non-check recipe can be
+loosened through that recipe. Review catches it.
+
+## Reviewing a rule PR
+
+When an agent's PR adds or changes rule code, the maintainer checks that:
+
+- the failing test cases are real examples of what the rule's statement forbids;
+- the scope (`files:`, `ignores:`, path lists) is no narrower than the statement;
+- the PR fixes the existing violations instead of shaping the rule around them.

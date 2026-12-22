@@ -47,6 +47,7 @@ in
       taplo
       fzf
       jq
+      yq-go
       prek
       ripgrep
       sccache

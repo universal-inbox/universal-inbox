@@ -46,22 +46,11 @@ repos:
 
   - repo: local
     hooks:
-      - id: docs
-        name: Check agent docs
+      - id: check-scripts
+        name: Run the check scripts (agent docs, Claude Code hooks, no-loosening)
         language: system
         pass_filenames: false
-        entry: just check-docs
-        stages: [pre-commit]
-        priority: 10
-
-  - repo: local
-    hooks:
-      - id: claude-hooks
-        name: Check the Claude Code hooks
-        language: system
-        pass_filenames: false
-        entry: just check-claude-hooks
-        files: ^(\.claude/hooks/|\.claude/settings\.json$|scripts/check-claude-hooks$)
+        entry: just check-scripts
         stages: [pre-commit]
         priority: 10
 
