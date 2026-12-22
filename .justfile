@@ -78,6 +78,61 @@ check-sg:
     fi
     exit "$status"
 
+# Runs the ui_lints dylint library, with the lints listed in lints/enabled.txt switched on, on
+# every crate or on the named ones (domain, api, web). Needs `devenv --profile dylint shell`.
+[positional-arguments]
+check-dylint *crates:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "$(command -v rustc)" in
+        *rustup*) ;;
+        *) echo "error: check-dylint needs the rustup proxies: run it in devenv --profile dylint shell" >&2; exit 1 ;;
+    esac
+    if grep -vxE -e '-D ui_lints::[a-z0-9_]+' lints/enabled.txt; then
+        echo "error: lints/enabled.txt holds only -D ui_lints::<name> lines" >&2
+        exit 1
+    fi
+    declared="$(cargo dylint list --all)"
+    if grep -E '^\s+\S+\s+\S+' <<< "$declared" | grep -vE '^\s+\S+\s+allow\s'; then
+        echo "error: ui_lints declares the lints above at a level other than Allow; lints/enabled.txt switches them on" >&2
+        exit 1
+    fi
+    for lint in $(sed 's/^-D //' lints/enabled.txt); do
+        if ! grep -qE "^\s+$lint\s" <<< "$declared"; then
+            echo "error: lints/enabled.txt switches on $lint, which ui_lints does not declare (see lints/ui_lints/README.md)" >&2
+            exit 1
+        fi
+    done
+    DYLINT_TOML="$(cat lints/ui_lints/dylint.toml)"
+    # ui_lints is a lint tool, so its lints are named ui_lints::<name> like clippy's
+    DYLINT_RUSTFLAGS="-Zcrate-attr=feature(register_tool) -Zcrate-attr=register_tool(ui_lints) $(tr '\n' ' ' < lints/enabled.txt)"
+    # mbx does not cache dylint units; this gives Cargo's incremental back to them (universal-inbox-rvao.4)
+    MBX_INCREMENTAL=1
+    export DYLINT_TOML DYLINT_RUSTFLAGS MBX_INCREMENTAL
+    check_host() {
+        # filetime 0.2.30 calls fs::set_times, still unstable on the dylint nightly (universal-inbox-rvao.2)
+        cargo dylint --all "$@" --all-targets -Zprofile-rustflags \
+            --config 'profile.dev.package.filetime.rustflags=["-Zcrate-attr=feature(fs_set_times)"]'
+    }
+    check_web() {
+        just web install
+        just web build-assets
+        (cd web && cargo dylint --all -p universal-inbox-web "$@" -- --all-targets)
+    }
+    if [ "$#" -eq 0 ]; then
+        check_host --workspace -- --exclude universal-inbox-web
+        check_web
+    fi
+    # A named crate is checked alone, not the workspace crates it depends on (universal-inbox-rvao.4)
+    for crate in "$@"; do
+        case "$crate" in
+            domain) check_host -p universal-inbox --no-deps -- ;;
+            api) check_host -p universal-inbox-api --no-deps -- ;;
+            web) check_web --no-deps ;;
+            *) echo "check-dylint: unknown crate $crate (domain, api or web)" >&2; exit 1 ;;
+        esac
+    done
+
 [positional-arguments]
 check-docs *files:
     scripts/check-docs "$@"
