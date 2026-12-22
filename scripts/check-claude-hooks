@@ -117,22 +117,24 @@ printf 'fn f(x: u8) {}\n' > "$fixtures/clean.rs"
 printf '[dead](missing.md)\n' > "$fixtures/link.md"
 printf '[live](clean.md)\n' > "$fixtures/clean.md"
 
-hook() {
-    local expected=$1 hook=$2 cwd=$3 input=$4 status=0
-    (cd "$cwd" && "$root/.claude/hooks/$hook" <<< "$input" > /dev/null 2>&1) || status=$?
-    if [ "$status" -ne "$expected" ]; then
-        echo "HOOK-02: $hook expected exit $expected, got $status: $input" >&2
+post_edit() {
+    local expected=$1 file=$2 expected_report=${3:-} status=0 report before=""
+    [ -f "$file" ] && before=$(cat "$file")
+    report=$(cd "$root" && "$root/.claude/hooks/post-edit.sh" \
+        <<< "$(jq -nc --arg file "$file" '{tool_name: "Edit", tool_input: {file_path: $file}}')" 2>&1) || status=$?
+    if [ "$status" -ne "$expected" ] || [[ "$report" != *"$expected_report"* ]]; then
+        echo "HOOK-02: post-edit.sh on $file expected exit $expected and a report with '$expected_report', got exit $status" >&2
+        failures=$((failures + 1))
+    fi
+    if [ -f "$file" ] && [ "$(cat "$file")" != "$before" ]; then
+        echo "HOOK-02: post-edit.sh rewrote $file" >&2
         failures=$((failures + 1))
     fi
 }
 
-post_edit() {
-    hook "$1" post-edit.sh "$root" "$(jq -nc --arg file "$2" '{tool_name: "Edit", tool_input: {file_path: $file}}')"
-}
-
-post_edit 2 "$fixtures/rule.rs"
-post_edit 2 "$fixtures/format.rs"
-post_edit 2 "$fixtures/link.md"
+post_edit 2 "$fixtures/rule.rs" trace-01-instrument-skip-all
+post_edit 2 "$fixtures/format.rs" 'fn f(x: u8) {}'
+post_edit 2 "$fixtures/link.md" 'DOC-01 dead link: missing.md'
 post_edit 0 "$fixtures/clean.rs"
 post_edit 0 "$fixtures/clean.md"
 post_edit 0 "$fixtures/missing.rs"
@@ -169,7 +171,7 @@ stop_gate 0 "" 1 reader
 stop_gate 0 "" 1 '../x'
 stop_gate 2 "check-agent api domain" 1 editor
 stop_gate 0 "check-agent api domain" 0 editor
-stop_gate 0 "check-agent api domain" 124 editor systemMessage
+stop_gate 0 "check-agent api domain" 124 editor 'CI is the check for this change'
 touch "$gate_repo/Cargo.toml"
 stop_gate 2 "check-agent api domain web" 1 editor
 
