@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n                UPDATE context\n                SET name = $1, status = $2::context_status, is_inbox = $3, updated_at = $4\n                WHERE id = $5\n            ",
+  "query": "\n                UPDATE context\n                SET\n                  name = $1,\n                  status = $2::context_status,\n                  is_inbox = $3,\n                  binding_mirrored = TRUE,\n                  binding_released = FALSE,\n                  updated_at = $4\n                WHERE id = $5\n            ",
   "describe": {
     "columns": [],
     "parameters": {
@@ -25,5 +25,5 @@
     },
     "nullable": []
   },
-  "hash": "730c73c1aecd4d98cdcca9acda20666cdc27998b0e1eb4a38a85565cc26ddc40"
+  "hash": "41c11681cb7ff98c559c2e185130065bc6d56c992246757f7c0317da269b613e"
 }

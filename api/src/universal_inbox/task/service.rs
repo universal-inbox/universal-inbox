@@ -857,10 +857,12 @@ impl TaskService {
     /// transaction. For Todoist, the stored default projects then migrate to contexts. Nothing
     /// for a task manager whose projects are not mirrored.
     ///
-    /// Only the context provider mirrors its tree: the other task manager mirrors its inbox
-    /// alone, and the contexts mirrored from it stop being mirrored first (see
-    /// [`TaskService::apply_context_provider`]). The projects are fetched before the context
-    /// tree is locked: the context provider is read, and the tree written, under the lock only.
+    /// Only the context provider mirrors its tree, the contexts released from it included: the
+    /// other task manager mirrors its inbox alone, and the contexts mirrored from it are released
+    /// first (see [`TaskService::apply_context_provider`]). Todoist tombstones its released
+    /// contexts whose project is gone, as it does its mirrored ones. The projects are fetched
+    /// before the context tree is locked: the context provider is read, and the tree written,
+    /// under the lock only.
     /// Two syncs of the same task manager do not overlap, so no other sync rewrites the contexts
     /// read before the fetch. A change of provider can still stop mirroring them meanwhile: the
     /// sync then mirrors the inbox alone, and the sweep re-reads the mirrored contexts under the
@@ -890,30 +892,40 @@ impl TaskService {
             .await?;
         let is_context_provider =
             context_provider.is_some_and(|context_provider| context_provider == provider);
+        let listed: HashSet<ProjectId> = fetched
+            .iter()
+            .map(|project| project.source_id.clone())
+            .collect();
+        // TickTick is not swept: nothing shows that its list endpoint returns the closed lists.
+        let swept = provider == IntegrationProviderKind::Todoist && !listed.is_empty();
         let projects: Vec<MirroredProject> = fetched
             .into_iter()
             .filter(|project| is_context_provider || project.is_inbox)
             .collect();
-        if !is_context_provider {
-            let upserts = self
-                .upsert_mirrored_contexts(&mut transaction, user_id, provider, projects)
+        let mut upserts = self
+            .upsert_mirrored_contexts(&mut transaction, user_id, provider, projects)
+            .await?;
+        // Every project is fetched, whatever the context provider: a released context whose
+        // project is not listed is gone upstream.
+        if swept {
+            let released = self
+                .repository
+                .list_released_contexts(&mut transaction, user_id, provider)
                 .await?;
+            upserts.extend(
+                self.tombstone_unlisted_contexts(&mut transaction, &released, &listed)
+                    .await?,
+            );
+        }
+        if !is_context_provider {
             transaction.commit().await.context(format!(
                 "Failed to commit while syncing the {provider} inbox context for user {user_id}"
             ))?;
             return Ok(upserts);
         }
-        let listed: HashSet<ProjectId> = projects
-            .iter()
-            .map(|project| project.source_id.clone())
-            .collect();
-        let mut upserts = self
-            .upsert_mirrored_contexts(&mut transaction, user_id, provider, projects)
-            .await?;
-        // TickTick is not swept: nothing shows that its list endpoint returns the closed lists.
-        // Only the contexts mirrored before the fetch are swept: one created meanwhile is not
-        // in what the fetch listed.
-        if provider == IntegrationProviderKind::Todoist && !listed.is_empty() {
+        // Only the contexts mirrored before the fetch are swept: one created meanwhile is not in
+        // what the fetch listed.
+        if swept {
             let fetched_ids: HashSet<ContextId> = mirrored_before_fetch
                 .iter()
                 .map(|context| context.id)
@@ -958,7 +970,7 @@ impl TaskService {
         Ok(upserts)
     }
 
-    /// Move to `Tombstoned` the `mirrored` contexts whose project is not among the `listed` ones.
+    /// Move to `Tombstoned` the bound `contexts` whose project is not among the `listed` ones.
     /// Nothing is removed and the binding is kept: the project may come back.
     async fn tombstone_unlisted_contexts(
         &self,
