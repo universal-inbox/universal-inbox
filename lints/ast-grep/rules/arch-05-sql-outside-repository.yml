@@ -13,6 +13,10 @@ files:
 ignores:
   - api/src/repository/**
   - api/src/billing/repository.rs
+  # 2026-12-22: CLI anonymize command, runs ad-hoc SQL on a copy of the database
+  - api/src/commands/anonymize.rs
+  # 2026-12-22: screenshot generator CLI, seeds UI states with direct SQL
+  - api/src/commands/screenshots/states.rs
 utils:
   sqlx-path:
     regex: '^(::)?sqlx$'
