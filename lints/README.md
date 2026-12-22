@@ -90,12 +90,14 @@ fails a PR that:
 1. changes a protected path;
 2. removes a line from `lints/enabled.txt`, or adds one that is not `-D ui_lints::<name>`;
 3. removes or lowers a `[workspace.lints]` entry, adds one below `deny`, removes a workspace
-   member, or adds one whose `Cargo.toml` lacks `[lints] workspace = true`;
+   member, or leaves a member (in-tree path dependencies included) whose `Cargo.toml` lacks
+   `[lints] workspace = true`;
 4. changes or deletes an existing file under `lints/ast-grep/`, `lints/ui_lints/` or
    `scripts/check-*` (added lines that only declare or register a dylint lint are allowed);
 5. adds an `ignores:` entry to a rule file, or adds an ast-grep rule whose `severity` is not
    `error`;
-6. changes or removes an existing `check*` recipe of a justfile.
+6. changes or removes an existing `check*` recipe of a justfile, or changes the settings or
+   variables of a justfile module (`set shell` changes how its checks run).
 
 The maintainer merges past `no-loosening` as repo admin when the change is theirs or they approved it.
 

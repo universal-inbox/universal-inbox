@@ -143,6 +143,16 @@ deny protected 'git checkout HEAD~3 --pathspec-from-file=/tmp/paths'
 deny protected 'git rm --pathspec-from-file=/tmp/paths'
 deny admin-merge 'gh -R universal-inbox/universal-inbox pr merge 1 --admin'
 deny admin-merge 'gh --repo x/y pr merge --admin 1'
+deny admin-merge 'gh pr merge 1 --admin=true'
+allow 'gh pr merge 1 --squash --admin=false'
+deny protected 'cp -- -t api .github'
+deny protected 'git restore --sour=HEAD~3 lints'
+deny protected 'git restore --sour HEAD~3 .claude'
+deny protected 'git -C .claude rm settings.json'
+deny protected 'git -C .github checkout HEAD~3 -- workflows'
+allow 'git -C api rm src/old.rs'
+deny protected 'export NAME=value > clippy.toml'
+allow 'export NAME=value'
 deny protected 'cp -Rt lints /tmp/README.md'
 deny protected 'cp -rt .claude /tmp/hooks'
 
@@ -237,6 +247,16 @@ deny protected "git apply --index $fixtures/delete.patch"
 allow "git apply $fixtures/source.patch"
 deny protected "git apply --directory=.github $fixtures/source.patch"
 deny protected "git apply --directory .github $fixtures/source.patch"
+deny protected "git apply --dir=.github $fixtures/source.patch"
+printf -- '--- a/x/.github/x.yml\n+++ b/x/.github/x.yml\n@@ -1 +1 @@\n-a\n+b\n' > "$fixtures/strip.patch"
+printf -- 'diff --git a/api/x.yml b/.github/x.yml\nsimilarity index 100%%\nrename from api/x.yml\nrename to .github/x.yml\n' > "$fixtures/rename.patch"
+deny protected "git apply -p2 $fixtures/strip.patch"
+deny protected "git apply -p 2 $fixtures/strip.patch"
+allow "git apply $fixtures/strip.patch"
+deny protected "git apply $fixtures/rename.patch"
+printf -- 'diff --git a/clippy.toml b/clippy.toml\nindex 0000000..1111111 100644\nGIT binary patch\nliteral 1\nIcmZ?d00001\n\n' > "$fixtures/binary.patch"
+deny protected "git apply $fixtures/binary.patch"
+deny protected "git -C api apply $fixtures/protected.patch"
 
 # A PreToolUse hook that is missing, crashes or times out lets the command through unless
 # the hook says otherwise, so every one of them must set onFailure to block.

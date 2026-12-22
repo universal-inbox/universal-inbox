@@ -4,7 +4,7 @@
 Usage: no-loosening.py [--repo DIR] BASE [HEAD]
 
 Compares HEAD (default HEAD) with its merge base with BASE, in the git repository DIR (default
-the current directory). Both trees are exported with `git archive` and only read: nothing from
+the current directory). Both trees are exported from git objects and only read: nothing from
 them runs, and symlinks that leave a tree are dropped before any read, so CI can point it at an
 untrusted pull request.
 """
@@ -49,12 +49,32 @@ def git(repo, *args):
 
 
 def export_tree(repo, revision, destination):
-    archive = subprocess.run(
-        ["git", "-C", str(repo), "archive", "--format=tar", revision],
+    """Writes every blob and symlink of `revision` under `destination`. Unlike `git archive`, no
+    `.gitattributes` of the tree applies, so `export-ignore` cannot hide a file."""
+    entries = []
+    for entry in git(repo, "ls-tree", "-r", "-z", "--full-tree", revision).split("\0")[:-1]:
+        info, path = entry.split("\t", 1)
+        mode, kind, sha = info.split()
+        if kind == "blob":
+            entries.append((mode, sha, path))
+    batch = subprocess.run(
+        ["git", "-C", str(repo), "cat-file", "--batch"],
+        input="".join(f"{sha}\n" for _, sha, _ in entries).encode(),
         check=True,
         capture_output=True,
     ).stdout
-    subprocess.run(["tar", "-x", "-C", str(destination)], input=archive, check=True)
+    offset = 0
+    for mode, sha, path in entries:
+        header_end = batch.index(b"\n", offset)
+        size = int(batch[offset:header_end].split()[2])
+        content = batch[header_end + 1 : header_end + 1 + size]
+        offset = header_end + 1 + size + 1
+        target = destination / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if mode == "120000":
+            target.symlink_to(content.decode())
+        else:
+            target.write_bytes(content)
 
 
 def drop_escaping_symlinks(tree):
@@ -98,11 +118,28 @@ def workspace_members(tree):
     members = [tree] if "package" in manifest else []
     for pattern in workspace.get("members", []):
         members += [path for path in sorted(tree.glob(pattern)) if (path / "Cargo.toml").is_file()]
-    return [
-        member.resolve().relative_to(root).as_posix()
-        for member in members
-        if member.resolve().is_relative_to(root) and member.resolve() not in excluded
-    ]
+    found, pending = set(), [member.resolve() for member in members]
+    while pending:
+        member = pending.pop()
+        if member in found or not member.is_relative_to(root) or member in excluded:
+            continue
+        found.add(member)
+        # Cargo also makes every in-tree path dependency of a member a member.
+        pending += [
+            (member / path).resolve()
+            for path in path_dependencies(tomllib.loads((member / "Cargo.toml").read_text()))
+            if (member / path / "Cargo.toml").is_file()
+        ]
+    return sorted(member.relative_to(root).as_posix() for member in found)
+
+
+def path_dependencies(manifest):
+    tables = [manifest, *manifest.get("target", {}).values()]
+    for table in tables:
+        for section in ("dependencies", "dev-dependencies", "build-dependencies"):
+            for dependency in table.get(section, {}).values():
+                if isinstance(dependency, dict) and "path" in dependency:
+                    yield dependency["path"]
 
 
 def check_recipes(tree):
@@ -115,26 +152,34 @@ def check_recipes(tree):
             text=True,
         ).stdout
     )
-    recipes = {}
-    modules = [dump]
+    recipes, settings = {}, {}
+    modules = [("", dump)]
     while modules:
-        module = modules.pop()
-        modules += module.get("modules", {}).values()
+        path, module = modules.pop()
+        modules += [(f"{path}::{name}", child) for name, child in module.get("modules", {}).items()]
+        # A module's settings and variables change how its check recipes run (`set shell`).
+        settings[path or "root"] = {
+            "settings": module.get("settings"),
+            "assignments": module.get("assignments"),
+        }
         for recipe in module["recipes"].values():
             if recipe["name"].startswith("check"):
                 recipes[recipe["namepath"]] = recipe
-    return recipes
+    return recipes, settings
 
 
-def rule_file(tree, path):
+def rule_documents(tree, path):
+    """The rules of an ast-grep rule file: one per `---` YAML document."""
     file = tree / path
     if not file.is_file():
-        return None
-    return json.loads(
-        subprocess.run(
-            ["yq", "-o", "json", ".", str(file)], check=True, capture_output=True, text=True
-        ).stdout
-    )
+        return []
+    output = subprocess.run(
+        ["yq", "eval-all", "-o", "json", "-I", "0", "[.]", str(file)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return [document or {} for document in json.loads(output)]
 
 
 def added_lines_only_register_lints(repo, merge_base, head):
@@ -201,20 +246,28 @@ def findings(repo, base, head):
         for status, path in changes:
             if status == "D" or not AST_GREP_RULE.match(path):
                 continue
-            rule_before, rule_after = rule_file(before, path) or {}, rule_file(after, path) or {}
-            ignores_before = rule_before.get("ignores") or []
-            for entry in rule_after.get("ignores") or []:
-                if entry not in ignores_before:
-                    yield f"rule 5: {path}: ignores: entry added: {entry}"
-            if status == "A" and rule_after.get("severity") != "error":
-                yield f"rule 5: {path}: new rule severity is {rule_after.get('severity')}, not error"
+            rules_before, rules_after = rule_documents(before, path), rule_documents(after, path)
+            ignores_before = [entry for rule in rules_before for entry in rule.get("ignores") or []]
+            ids_before = {rule.get("id") for rule in rules_before}
+            for rule in rules_after:
+                for entry in rule.get("ignores") or []:
+                    if entry not in ignores_before:
+                        yield f"rule 5: {path}: ignores: entry added: {entry}"
+                if rule.get("id") not in ids_before and rule.get("severity") != "error":
+                    yield f"rule 5: {path}: new rule severity is {rule.get('severity')}, not error"
 
-        recipes_before, recipes_after = check_recipes(before), check_recipes(after)
+        (recipes_before, settings_before), (recipes_after, settings_after) = (
+            check_recipes(before),
+            check_recipes(after),
+        )
         for name, recipe in recipes_before.items():
             if name not in recipes_after:
                 yield f"rule 6: justfile: check recipe `{name}` removed"
             elif recipes_after[name] != recipe:
                 yield f"rule 6: justfile: check recipe `{name}` changed"
+        for module, module_settings in settings_before.items():
+            if settings_after.get(module, module_settings) != module_settings:
+                yield f"rule 6: justfile: settings or variables of module `{module}` changed"
 
 
 def main():

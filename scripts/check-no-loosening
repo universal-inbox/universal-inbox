@@ -103,6 +103,12 @@ case_ symlink-out-of-tree "2 symlink" "ln -sf '$secret' lints/enabled.txt"
 case_ remove-check-recipe 6 'printf "build:\n    echo build\n" > .justfile'
 case_ remove-member 3 'sed -i "s/members = \[\"api\"\]/members = []/" Cargo.toml'
 case_ member-glob-outside none 'sed -i "s/members = \[\"api\"\]/members = [\"api\", \"..\/*\"]/" Cargo.toml'
+case_ export-ignored-member 3 'mkdir new && printf "[package]\nname = \"new\"\n" > new/Cargo.toml && sed -i "s/members = \[\"api\"\]/members = [\"api\", \"new\"]/" Cargo.toml && printf "new/Cargo.toml export-ignore\n" > .gitattributes'
+case_ path-dependency-member 3 'mkdir helper && printf "[package]\nname = \"helper\"\n" > helper/Cargo.toml && printf "\n[dependencies]\nhelper = { path = \"../helper\" }\n" >> api/Cargo.toml'
+case_ path-dependency-with-lints none 'mkdir helper && printf "[package]\nname = \"helper\"\n\n[lints]\nworkspace = true\n" > helper/Cargo.toml && printf "\n[dependencies]\nhelper = { path = \"../helper\" }\n" >> api/Cargo.toml'
+case_ justfile-shell-setting 6 'sed -i "1i set shell := [\"true\"]" .justfile'
+case_ multi-rule-file-warning 5 'printf "id: one\nlanguage: rust\nseverity: error\nrule:\n  pattern: todo!()\n---\nid: two\nlanguage: rust\nseverity: warning\nrule:\n  pattern: dbg!()\n" > lints/ast-grep/rules/multi.yml'
+case_ multi-rule-file-ignores "4 5" 'printf -- "---\nid: extra\nlanguage: rust\nseverity: error\nrule:\n  pattern: todo!()\nignores:\n  - api/**\n" >> lints/ast-grep/rules/old-rule.yml'
 
 if [ "$failures" -gt 0 ]; then
     echo "check-no-loosening: $failures failure(s)" >&2

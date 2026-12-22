@@ -86,7 +86,9 @@ TAR_DIRECTORY_OPTIONS = {"-C", "--directory"}
 UNRESOLVED_NAME = re.compile(r"[*?\[\]{}$`~]")
 IN_PLACE_EDITORS = {"sed", "perl"}
 GIT_REMOVING_SUBCOMMANDS = {"rm", "mv"}
-PATCH_PATH = re.compile(r"^(?:\+\+\+|---) (?:[ab]/)?(?P<path>\S+)")
+PATCH_PATH = re.compile(r"^(?:\+\+\+|---) (?P<path>\S+)")
+PATCH_RENAME = re.compile(r"^(?:rename|copy) (?:from|to) (?P<path>\S+)")
+PATCH_HEADER = re.compile(r"^diff --git (?P<old>\S+) (?P<new>\S+)$")
 
 NO_VERIFY_FIX = (
     "Blocked: the pre-commit hook is a required gate, so `git commit --no-verify` / `-n` is refused. "
@@ -272,17 +274,23 @@ def is_protected(path, cwd, including_parents=False):
 
 
 def option_values(args, names):
-    """Values of the options in `names` (`--name=value`, `--name value`, `-xvalue`, `-x value`),
-    and the indexes of the separate values, which are not positionals."""
+    """Values of the options in `names` (`--name=value`, `--name value`, `-xvalue`, `-x value`,
+    and abbreviated long names such as `--sour`), and the indexes of the separate values, which
+    are not positionals."""
     values, value_indexes = [], set()
     for i, arg in enumerate(args):
+        if arg == "--":
+            break
         for name in names:
             if name.startswith("--"):
-                if arg == name and i + 1 < len(args):
+                option, equals, value = arg.partition("=")
+                if len(option) < 3 or not name.startswith(option):
+                    continue
+                if equals:
+                    values.append(value)
+                elif i + 1 < len(args):
                     values.append(args[i + 1])
                     value_indexes.add(i + 1)
-                elif arg.startswith(name + "="):
-                    values.append(arg[len(name) + 1 :])
                 continue
             bundle = re.match(rf"^-[a-zA-Z]*?{name[1]}(.*)$", arg)
             if not bundle or arg.startswith("--"):
@@ -319,7 +327,7 @@ def redirect_targets(argv):
                 yield target
 
 
-def patched_paths(patch_files, cwd):
+def patched_paths(patch_files, cwd, strip):
     for patch_file in patch_files:
         try:
             lines = (Path(cwd or PROJECT_DIR) / patch_file).read_text().splitlines()
@@ -328,7 +336,14 @@ def patched_paths(patch_files, cwd):
         for line in lines:
             match = PATCH_PATH.match(line)
             if match and match["path"] != "/dev/null":
+                yield "/".join(match["path"].split("/")[strip:]) or "."
+            match = PATCH_RENAME.match(line)
+            if match:
                 yield match["path"]
+            match = PATCH_HEADER.match(line)
+            if match:
+                for path in (match["old"], match["new"]):
+                    yield "/".join(path.split("/")[strip:]) or "."
 
 
 def copy_destinations(destination, sources, recursive, into_destination):
@@ -373,15 +388,28 @@ def restored_paths(subcommand, args):
 def applied_paths(args, cwd):
     """Paths that `git apply` writes. A patch read from stdin is not seen, so it counts as
     writing the whole current directory."""
-    directories, value_indexes = option_values(args, {"--directory"})
-    patches = positionals_without(args, value_indexes)
-    if not patches or "-" in patches:
+    directories, directory_indexes = option_values(args, {"--directory"})
+    strips, strip_indexes = option_values(args, {"-p"})
+    patches = positionals_without(args, directory_indexes | strip_indexes)
+    if not patches or "-" in patches or not all(strip.isdigit() for strip in strips):
         return [(".", True)]
+    strip = int(strips[-1]) if strips else 1
     return [
         (os.path.join(directory, path), False)
-        for path in patched_paths(patches, cwd)
+        for path in patched_paths(patches, cwd, strip)
         for directory in directories or [""]
     ]
+
+
+def git_directory(args):
+    """The directory that `git -C <dir> ...` runs in, relative to the shell's."""
+    directory = ""
+    for i, arg in enumerate(args):
+        if not arg.startswith("-"):
+            break
+        if arg == "-C" and i + 1 < len(args):
+            directory = os.path.join(directory, args[i + 1])
+    return directory
 
 
 def written_paths(program, args, cwd):
@@ -419,13 +447,18 @@ def written_paths(program, args, cwd):
         return [(path, False) for path in files]
     if program == "git":
         subcommand, rest = git_subcommand(["git", *args])
+        directory = git_directory(args)
         if subcommand in {"checkout", "restore"}:
-            return restored_paths(subcommand, rest)
-        if subcommand in GIT_REMOVING_SUBCOMMANDS:
+            written = restored_paths(subcommand, rest)
+        elif subcommand in GIT_REMOVING_SUBCOMMANDS:
             from_file = [(".", True)] if any(arg.startswith("--pathspec-from-file") for arg in rest) else []
-            return [(path, True) for path in positionals(rest)] + from_file
-        if subcommand == "apply":
-            return applied_paths(rest, cwd)
+            written = [(path, True) for path in positionals(rest)] + from_file
+        elif subcommand == "apply":
+            written = applied_paths(rest, os.path.join(cwd or PROJECT_DIR, directory))
+            return [(os.path.join(directory, path), parents) for path, parents in written] + written
+        else:
+            return []
+        return [(os.path.join(directory, path), parents) for path, parents in written]
     return []
 
 
@@ -440,11 +473,18 @@ def protected_write(argv, program, args, cwd):
 
 def admin_merge(program, args):
     merging = any(args[i : i + 2] == ["pr", "merge"] for i in range(len(args) - 1))
-    return program == "gh" and merging and "--admin" in args
+    admin = any(
+        arg == "--admin" or (arg.startswith("--admin=") and arg[8:].lower() not in {"false", "0"})
+        for arg in args
+    )
+    return program == "gh" and merging and admin
 
 
 def violation(argv, cwd):
     if argv and argv[0] == "export":
+        message = protected_write(argv, "export", argv[1:], cwd)
+        if message:
+            return message
         if any(arg.startswith("SKIP=") and arg != "SKIP=" for arg in argv[1:]):
             return SKIP_FIX
         return None
