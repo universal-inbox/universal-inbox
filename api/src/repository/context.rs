@@ -710,8 +710,7 @@ impl ContextRepository for Repository {
             }
         })?;
 
-        let existing = sqlx::query_as!(
-            ContextRow,
+        let existing = sqlx::query!(
             r#"
                 SELECT
                   id,
@@ -721,6 +720,7 @@ impl ContextRepository for Repository {
                   binding_provider::TEXT as "binding_provider?",
                   binding_source_id,
                   binding_mirrored,
+                  binding_released,
                   status::TEXT as "status!",
                   is_inbox,
                   note_id,
@@ -739,10 +739,26 @@ impl ContextRepository for Repository {
         .fetch_optional(&mut **executor)
         .await
         .context("Failed to fetch context by binding from storage")?
-        .map(Context::try_from)
+        .map(|row| {
+            Context::try_from(ContextRow {
+                id: row.id,
+                user_id: row.user_id,
+                parent_id: row.parent_id,
+                name: row.name,
+                binding_provider: row.binding_provider,
+                binding_source_id: row.binding_source_id,
+                binding_mirrored: row.binding_mirrored,
+                status: row.status,
+                is_inbox: row.is_inbox,
+                note_id: row.note_id,
+                created_at: row.created_at,
+                updated_at: row.updated_at,
+            })
+            .map(|context| (context, row.binding_released))
+        })
         .transpose()?;
 
-        let Some(existing) = existing else {
+        let Some((existing, released)) = existing else {
             let now = Utc::now();
             let context = Box::new(Context {
                 id: ContextId(Uuid::new_v4()),
@@ -766,14 +782,6 @@ impl ContextRepository for Repository {
             .binding
             .as_ref()
             .is_some_and(|binding| binding.mirrored);
-        let released = !mirrored
-            && sqlx::query_scalar!(
-                "SELECT binding_released FROM context WHERE id = $1",
-                existing.id.0
-            )
-            .fetch_one(&mut **executor)
-            .await
-            .context("Failed to fetch whether a context is released from storage")?;
         if !(mirrored || released)
             || (mirrored
                 && existing.name == name
