@@ -29,8 +29,8 @@ use crate::{
     billing::{
         repository::BillingRepository,
         stripe::{
-            CheckoutSessionParams, PortalSessionParams, RawSubscription, StripeClient, StripeEvent,
-            StripeEventKind,
+            CheckoutSessionParams, PortalSessionParams, RawSubscription, StripeClient, StripeError,
+            StripeEvent, StripeEventKind,
         },
     },
     configuration::FreePlanSettings,
@@ -196,6 +196,63 @@ impl BillingService {
             Some(sub) => Ok(sub.effective_plan()),
             None => Ok(Plan::Free),
         }
+    }
+
+    pub async fn get_user_subscription(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<Option<UserSubscription>, UniversalInboxError> {
+        self.repository
+            .get_user_subscription(executor, user_id)
+            .await
+    }
+
+    pub async fn record_stripe_event(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        event_id: &str,
+        event_type: &str,
+    ) -> Result<bool, UniversalInboxError> {
+        self.repository
+            .record_stripe_event(executor, event_id, event_type)
+            .await
+    }
+
+    pub async fn count_validated_integrations(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<u32, UniversalInboxError> {
+        self.integration_counter
+            .count_validated_for_user(executor, user_id)
+            .await
+    }
+
+    pub async fn count_plan_paused_integrations(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<u32, UniversalInboxError> {
+        self.integration_counter
+            .count_plan_paused_for_user(executor, user_id)
+            .await
+    }
+
+    pub fn verify_webhook_signature(
+        &self,
+        payload: &str,
+        signature_header: &str,
+    ) -> Result<StripeEvent, StripeError> {
+        self.stripe
+            .verify_webhook_signature(payload, signature_header)
+    }
+
+    pub async fn fetch_subscription(
+        &self,
+        subscription_id: &str,
+    ) -> Result<RawSubscription, StripeError> {
+        self.stripe.fetch_subscription(subscription_id).await
     }
 
     /// Returns the effective minimum sync interval for `kind`, taking the

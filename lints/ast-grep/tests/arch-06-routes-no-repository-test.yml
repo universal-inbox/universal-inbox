@@ -1,0 +1,74 @@
+id: arch-06-routes-no-repository
+valid:
+  - |
+    async fn get_billing_state(billing_service: &BillingService) -> Result<(), UniversalInboxError> {
+        billing_service.get_user_subscription(&mut transaction, user_id).await?;
+        Ok(())
+    }
+  - |
+    use crate::universal_inbox::{UniversalInboxError, task::service::TaskService};
+  - |
+    use universal_inbox::integration_connection::integrations::slack::SlackExtensionCredential;
+  - |
+    use universal_inbox::{integration_connection::integrations::slack::SlackExtensionCredential, user::UserId};
+  - |
+    async fn tool(services: &Services) {
+        let service = services.notification_service.read().await;
+        services.integration_connection_service.read().await.schedule_due_syncs();
+    }
+  - |
+    async fn handler(services: &Services, billing_service: &BillingService) {
+        check_user_rate_limit(&services.user_rate_limiters, user_id)?;
+        let limits = billing_service.limits().clone();
+    }
+  - |
+    fn build(repository_url: &str) -> String { repository_url.to_string() }
+invalid:
+  - |
+    use crate::repository::Repository;
+  - |
+    use crate::repository::task::TaskRepository;
+  - |
+    use crate::{configuration::Settings, repository::Repository};
+  - |
+    use crate::billing::repository::BillingRepository;
+  - |
+    use crate::repository::notification;
+  - |
+    use crate::{configuration::Settings, repository};
+  - |
+    async fn handler() { crate::repository::task::find_tasks(executor).await; }
+  - |
+    fn handler(repository: Arc<Repository>) {}
+  - |
+    async fn handler(billing_service: &BillingService) {
+        billing_service.repository.get_user_subscription(&mut transaction, user_id).await;
+    }
+  - |
+    async fn handler() { crate::repository::Repository::new(pool); }
+  - |
+    use crate::integrations::oauth2::AuthorizationCode;
+  - |
+    use crate::{configuration::Settings, integrations::notion::webhook::NotionWebhookEvent};
+  - |
+    use super::super::integrations::slack::SlackService;
+  - |
+    fn handler() { let event: crate::integrations::notion::webhook::NotionWebhookEvent = todo!(); }
+  - |
+    async fn handler(notification_service: &NotificationService) {
+        notification_service.slack_service.search_emojis(&mut transaction).await;
+    }
+  - |
+    async fn handler(app: &AppState) { app.repository.begin().await; }
+  - |
+    async fn handler(billing_service: &BillingService) {
+        billing_service.integration_counter.count_validated_for_user(&mut transaction, user_id).await;
+    }
+  - |
+    async fn handler(billing_service: &BillingService) {
+        billing_service.stripe.verify_webhook_signature(payload, signature);
+    }
+  - |
+    async fn handler(notification_service: Arc<RwLock<NotificationService>>) {
+        notification_service.read().await.slack_service.search_emojis(&mut transaction).await;
+    }

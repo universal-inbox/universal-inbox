@@ -1,0 +1,206 @@
+id: arch-06-routes-no-repository
+snapshots:
+  "async fn handler() { crate::repository::Repository::new(pool); }\n":
+    labels:
+    - source: repository
+      style: primary
+      start: 28
+      end: 38
+    - source: crate::repository
+      style: secondary
+      start: 21
+      end: 38
+  "async fn handler() { crate::repository::task::find_tasks(executor).await; }\n":
+    labels:
+    - source: repository
+      style: primary
+      start: 28
+      end: 38
+    - source: crate::repository
+      style: secondary
+      start: 21
+      end: 38
+  "async fn handler(app: &AppState) { app.repository.begin().await; }\n":
+    labels:
+    - source: repository
+      style: primary
+      start: 39
+      end: 49
+  "async fn handler(billing_service: &BillingService) {\n    billing_service.integration_counter.count_validated_for_user(&mut transaction, user_id).await;\n}\n":
+    labels:
+    - source: billing_service.integration_counter
+      style: primary
+      start: 57
+      end: 92
+    - source: billing_service
+      style: secondary
+      start: 57
+      end: 72
+  "async fn handler(billing_service: &BillingService) {\n    billing_service.repository.get_user_subscription(&mut transaction, user_id).await;\n}\n":
+    labels:
+    - source: billing_service.repository
+      style: primary
+      start: 57
+      end: 83
+    - source: billing_service
+      style: secondary
+      start: 57
+      end: 72
+  "async fn handler(billing_service: &BillingService) {\n    billing_service.stripe.verify_webhook_signature(payload, signature);\n}\n":
+    labels:
+    - source: billing_service.stripe
+      style: primary
+      start: 57
+      end: 79
+    - source: billing_service
+      style: secondary
+      start: 57
+      end: 72
+  "async fn handler(notification_service: &NotificationService) {\n    notification_service.slack_service.search_emojis(&mut transaction).await;\n}\n":
+    labels:
+    - source: notification_service.slack_service
+      style: primary
+      start: 67
+      end: 101
+    - source: notification_service
+      style: secondary
+      start: 67
+      end: 87
+  "async fn handler(notification_service: Arc<RwLock<NotificationService>>) {\n    notification_service.read().await.slack_service.search_emojis(&mut transaction).await;\n}\n":
+    labels:
+    - source: notification_service.read().await.slack_service
+      style: primary
+      start: 79
+      end: 126
+    - source: notification_service.read().await
+      style: secondary
+      start: 79
+      end: 112
+  "fn handler() { let event: crate::integrations::notion::webhook::NotionWebhookEvent = todo!(); }\n":
+    labels:
+    - source: integrations
+      style: primary
+      start: 33
+      end: 45
+    - source: crate
+      style: secondary
+      start: 26
+      end: 31
+    - source: "::"
+      style: secondary
+      start: 31
+      end: 33
+  "fn handler(repository: Arc<Repository>) {}\n":
+    labels:
+    - source: Repository
+      style: primary
+      start: 27
+      end: 37
+  "use crate::billing::repository::BillingRepository;\n":
+    labels:
+    - source: repository
+      style: primary
+      start: 20
+      end: 30
+    - source: use crate::billing::repository::BillingRepository;
+      style: secondary
+      start: 0
+      end: 50
+  "use crate::integrations::oauth2::AuthorizationCode;\n":
+    labels:
+    - source: integrations
+      style: primary
+      start: 11
+      end: 23
+    - source: crate
+      style: secondary
+      start: 4
+      end: 9
+    - source: "::"
+      style: secondary
+      start: 9
+      end: 11
+  "use crate::repository::Repository;\n":
+    labels:
+    - source: repository
+      style: primary
+      start: 11
+      end: 21
+    - source: use crate::repository::Repository;
+      style: secondary
+      start: 0
+      end: 34
+  "use crate::repository::notification;\n":
+    labels:
+    - source: repository
+      style: primary
+      start: 11
+      end: 21
+    - source: use crate::repository::notification;
+      style: secondary
+      start: 0
+      end: 36
+  "use crate::repository::task::TaskRepository;\n":
+    labels:
+    - source: repository
+      style: primary
+      start: 11
+      end: 21
+    - source: use crate::repository::task::TaskRepository;
+      style: secondary
+      start: 0
+      end: 44
+  "use crate::{configuration::Settings, integrations::notion::webhook::NotionWebhookEvent};\n":
+    labels:
+    - source: integrations
+      style: primary
+      start: 37
+      end: 49
+    - source: crate
+      style: secondary
+      start: 4
+      end: 9
+    - source: >-
+        crate::{configuration::Settings,
+        integrations::notion::webhook::NotionWebhookEvent}
+      style: secondary
+      start: 4
+      end: 87
+    - source: "{configuration::Settings, integrations::notion::webhook::NotionWebhookEvent}"
+      style: secondary
+      start: 11
+      end: 87
+  "use crate::{configuration::Settings, repository::Repository};\n":
+    labels:
+    - source: repository
+      style: primary
+      start: 37
+      end: 47
+    - source: use crate::{configuration::Settings, repository::Repository};
+      style: secondary
+      start: 0
+      end: 61
+  "use crate::{configuration::Settings, repository};\n":
+    labels:
+    - source: repository
+      style: primary
+      start: 37
+      end: 47
+    - source: use crate::{configuration::Settings, repository};
+      style: secondary
+      start: 0
+      end: 49
+  "use super::super::integrations::slack::SlackService;\n":
+    labels:
+    - source: integrations
+      style: primary
+      start: 18
+      end: 30
+    - source: super::super
+      style: secondary
+      start: 4
+      end: 16
+    - source: "::"
+      style: secondary
+      start: 16
+      end: 18
