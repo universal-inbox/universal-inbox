@@ -52,7 +52,9 @@ pub trait ContextRepository {
     ///   unarchived (through [`ContextStatus::apply`]) and flagged, upstream owns all three;
     /// - mirrored and `Tombstoned`: restored, the same project came back;
     /// - mirrored and all match: `Untouched`, nothing is written;
-    /// - not mirrored: `Untouched`.
+    /// - released (see [`Self::stop_mirroring_contexts`]): mirrored again, and upstream owns its
+    ///   name, archive state and inbox flag again, whatever the user changed meanwhile;
+    /// - otherwise not mirrored: `Untouched`.
     ///
     /// The parent and note are never changed here.
     async fn upsert_mirrored_context(
@@ -75,15 +77,23 @@ pub trait ContextRepository {
         executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
     ) -> Result<ContextProviderInputs, UniversalInboxError>;
-    /// Stop mirroring the contexts mirrored from any task manager but `kept`, their inbox aside:
-    /// Universal Inbox owns their name and parent from then on, and they keep their status, note,
-    /// attachments, tasks and the project they are bound to, where a new task for them goes.
-    /// Returns the contexts no longer mirrored.
+    /// Release the contexts mirrored from any task manager but `kept`, their inbox aside: they are
+    /// no longer mirrored, so Universal Inbox owns their name and parent until their task manager
+    /// is the context provider again, and they keep their status, note, attachments, tasks and the
+    /// project they are bound to, where a new task for them goes. Returns the contexts released.
     async fn stop_mirroring_contexts(
         &self,
         executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
         kept: IntegrationProviderKind,
+    ) -> Result<Vec<Context>, UniversalInboxError>;
+    /// The contexts of the user released from `provider` (see [`Self::stop_mirroring_contexts`]).
+    /// Read-only.
+    async fn list_released_contexts(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        provider: IntegrationProviderKind,
     ) -> Result<Vec<Context>, UniversalInboxError>;
     /// Set the parent of a mirrored, non-`Tombstoned` context. Writes only when the parent
     /// differs; returns whether it wrote.
@@ -101,9 +111,9 @@ pub trait ContextRepository {
         provider: IntegrationProviderKind,
         source_id: &ProjectId,
     ) -> Result<Option<ContextId>, UniversalInboxError>;
-    /// The context mirroring the project `source_id` of `provider`, with the context provider the
-    /// user chose, in one read: what binds each task of a sync
-    async fn get_mirrored_context_id_and_context_provider_setting(
+    /// The context mirroring the project `source_id` of `provider`, or released from it, with the
+    /// context provider the user chose, in one read: what binds each task of a sync
+    async fn get_project_context_id_and_context_provider_setting(
         &self,
         executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
@@ -442,7 +452,7 @@ impl ContextRepository for Repository {
         skip_all,
         fields({ attr::USER_ID } = user_id.to_string())
     )]
-    async fn get_mirrored_context_id_and_context_provider_setting(
+    async fn get_project_context_id_and_context_provider_setting(
         &self,
         executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
@@ -458,7 +468,7 @@ impl ContextRepository for Repository {
                     WHERE user_id = $1
                       AND binding_provider = $2::integration_provider_kind
                       AND binding_source_id = $3
-                      AND binding_mirrored
+                      AND (binding_mirrored OR binding_released)
                   ) as context_id,
                   (
                     SELECT context_provider_kind
@@ -593,7 +603,7 @@ impl ContextRepository for Repository {
             ContextRow,
             r#"
                 UPDATE context
-                SET binding_mirrored = FALSE, updated_at = $3
+                SET binding_mirrored = FALSE, binding_released = TRUE, updated_at = $3
                 WHERE user_id = $1
                   AND binding_mirrored
                   AND binding_provider <> $2::integration_provider_kind
@@ -619,6 +629,50 @@ impl ContextRepository for Repository {
         .fetch_all(&mut **executor)
         .await
         .context("Failed to stop mirroring contexts in storage")?
+        .into_iter()
+        .map(Context::try_from)
+        .collect()
+    }
+
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::USER_ID } = user_id.to_string())
+    )]
+    async fn list_released_contexts(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        provider: IntegrationProviderKind,
+    ) -> Result<Vec<Context>, UniversalInboxError> {
+        sqlx::query_as!(
+            ContextRow,
+            r#"
+                SELECT
+                  id,
+                  user_id,
+                  parent_id,
+                  name,
+                  binding_provider::TEXT as "binding_provider?",
+                  binding_source_id,
+                  binding_mirrored,
+                  status::TEXT as "status!",
+                  is_inbox,
+                  note_id,
+                  created_at,
+                  updated_at
+                FROM context
+                WHERE user_id = $1
+                  AND binding_provider = $2::integration_provider_kind
+                  AND binding_released
+                ORDER BY created_at ASC, id ASC
+            "#,
+            user_id.0,
+            provider.to_string() as _,
+        )
+        .fetch_all(&mut **executor)
+        .await
+        .context("Failed to fetch released contexts from storage")?
         .into_iter()
         .map(Context::try_from)
         .collect()
@@ -708,12 +762,21 @@ impl ContextRepository for Repository {
             return Ok(UpsertStatus::Created(context));
         };
 
-        let owned_by_upstream = existing
+        let mirrored = existing
             .binding
             .as_ref()
             .is_some_and(|binding| binding.mirrored);
-        if !owned_by_upstream
-            || (existing.name == name
+        let released = !mirrored
+            && sqlx::query_scalar!(
+                "SELECT binding_released FROM context WHERE id = $1",
+                existing.id.0
+            )
+            .fetch_one(&mut **executor)
+            .await
+            .context("Failed to fetch whether a context is released from storage")?;
+        if !(mirrored || released)
+            || (mirrored
+                && existing.name == name
                 && existing.status == upstream_status
                 && existing.is_inbox == is_inbox)
         {
@@ -738,7 +801,13 @@ impl ContextRepository for Repository {
         sqlx::query!(
             r#"
                 UPDATE context
-                SET name = $1, status = $2::context_status, is_inbox = $3, updated_at = $4
+                SET
+                  name = $1,
+                  status = $2::context_status,
+                  is_inbox = $3,
+                  binding_mirrored = TRUE,
+                  binding_released = FALSE,
+                  updated_at = $4
                 WHERE id = $5
             "#,
             name,
@@ -1113,6 +1182,7 @@ impl ContextRepository for Repository {
                   binding_provider = NULL,
                   binding_source_id = NULL,
                   binding_mirrored = NULL,
+                  binding_released = FALSE,
                   status = $1::context_status,
                   parent_id = $2,
                   updated_at = $3

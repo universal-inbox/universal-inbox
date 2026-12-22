@@ -43,6 +43,22 @@ use crate::{
     expr = "I sync the tasks of my Todoist connection, which reports the item {string} in the project {string}"
 )]
 async fn i_sync_one_todoist_item(world: &mut ApiWorld, item_id: String, project_id: String) {
+    sync_one_todoist_item(world, item_id, project_id, SyncRun::Requested).await;
+}
+
+#[when(
+    expr = "I sync the tasks of my Todoist connection again, which reports the item {string} in the project {string}"
+)]
+async fn i_sync_one_todoist_item_again(world: &mut ApiWorld, item_id: String, project_id: String) {
+    sync_one_todoist_item(world, item_id, project_id, SyncRun::Forced).await;
+}
+
+async fn sync_one_todoist_item(
+    world: &mut ApiWorld,
+    item_id: String,
+    project_id: String,
+    run: SyncRun,
+) {
     let mut item = sync_todoist_items_response()
         .items
         .unwrap()
@@ -50,13 +66,7 @@ async fn i_sync_one_todoist_item(world: &mut ApiWorld, item_id: String, project_
         .find(|item| item.id == item_id)
         .expect("Todoist does not report that item");
     item.project_id = project_id;
-    sync_with_items(
-        world,
-        vec![item],
-        ProjectsAnswer::Listed,
-        SyncRun::Requested,
-    )
-    .await;
+    sync_with_items(world, vec![item], ProjectsAnswer::Listed, run).await;
 }
 
 async fn read_context_provider(world: &mut ApiWorld) -> Option<IntegrationProviderKind> {

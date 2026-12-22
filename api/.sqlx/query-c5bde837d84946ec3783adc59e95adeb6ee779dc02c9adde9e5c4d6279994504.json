@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n                UPDATE context\n                SET binding_mirrored = FALSE, updated_at = $3\n                WHERE user_id = $1\n                  AND binding_mirrored\n                  AND binding_provider <> $2::integration_provider_kind\n                  AND NOT is_inbox\n                RETURNING\n                  id,\n                  user_id,\n                  parent_id,\n                  name,\n                  binding_provider::TEXT as \"binding_provider?\",\n                  binding_source_id,\n                  binding_mirrored,\n                  status::TEXT as \"status!\",\n                  is_inbox,\n                  note_id,\n                  created_at,\n                  updated_at\n            ",
+  "query": "\n                UPDATE context\n                SET binding_mirrored = FALSE, binding_released = TRUE, updated_at = $3\n                WHERE user_id = $1\n                  AND binding_mirrored\n                  AND binding_provider <> $2::integration_provider_kind\n                  AND NOT is_inbox\n                RETURNING\n                  id,\n                  user_id,\n                  parent_id,\n                  name,\n                  binding_provider::TEXT as \"binding_provider?\",\n                  binding_source_id,\n                  binding_mirrored,\n                  status::TEXT as \"status!\",\n                  is_inbox,\n                  note_id,\n                  created_at,\n                  updated_at\n            ",
   "describe": {
     "columns": [
       {
@@ -166,5 +166,5 @@
       false
     ]
   },
-  "hash": "f492a1659bdf2e4d8f85d138eefd58b4d514edb2479694fdfe075cc11cfd8d3e"
+  "hash": "c5bde837d84946ec3783adc59e95adeb6ee779dc02c9adde9e5c4d6279994504"
 }
