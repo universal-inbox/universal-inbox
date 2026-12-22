@@ -8,7 +8,7 @@ runs:
       with:
         version: "2.5.1"
         cache-key-suffix: ci
-        incremental: "false"
+        incremental: "true"
     - name: Route cargo through mbx
       shell: bash
       run: |
