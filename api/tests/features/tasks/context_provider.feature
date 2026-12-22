@@ -66,7 +66,9 @@ Feature: One context provider when Todoist and TickTick are both connected
       When I sync the tasks of my Todoist connection, which reports no item
       And I set my context provider to TickTick
       And I rename my context "Design" to "Specs", and move it to the root
-      And I set my context provider to Todoist
+      And I archive my context "Work" through the API
+      Then the app answers 200
+      When I set my context provider to Todoist
       And Todoist now lists these projects:
         | id | name          | state  | parent | inbox |
         | T0 | Todoist Inbox | active |        | yes   |
