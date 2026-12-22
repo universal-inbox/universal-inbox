@@ -1,7 +1,6 @@
 name: ci-main
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - main
