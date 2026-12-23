@@ -1,12 +1,14 @@
-//! What Notion knows of the links a user attached to a context or a task: the title, the last
-//! edit and the parent pages of a page, read with the user's own Notion connection.
+//! What Notion knows of the links a user attached to a context or a task: the title, the icon,
+//! the last edit and the parent pages of a page, read with the user's own Notion connection.
 
 use anyhow::Context as _;
 use tracing::warn;
 use url::Url;
 
 use universal_inbox::{
-    context::{AttachmentEnrichment, AttachmentLink, attachment_provider, notion_page_id},
+    context::{
+        AttachmentEnrichment, AttachmentIcon, AttachmentLink, attachment_provider, notion_page_id,
+    },
     integration_connection::provider::IntegrationProviderKind,
     user::UserId,
 };
@@ -16,10 +18,24 @@ use crate::{
     universal_inbox::UniversalInboxError,
 };
 
-use super::{NotionService, RawNotionBlockParent, is_access_denied, webhook};
+use super::{NotionService, RawNotionBlockParent, RawNotionIcon, is_access_denied, webhook};
 
 /// How many parent pages are read to build the breadcrumb of an attached page.
 const MAX_BREADCRUMB_HOPS: usize = 3;
+
+impl RawNotionIcon {
+    /// The icon to show next to the attachment. An external image that is not an http(s) link
+    /// is dropped, not refused: the page is still enriched.
+    fn into_attachment_icon(self) -> Option<AttachmentIcon> {
+        match self {
+            RawNotionIcon::Emoji { emoji } => Some(AttachmentIcon::Emoji(emoji)),
+            RawNotionIcon::External { external } => Url::parse(&external.url)
+                .ok()
+                .and_then(|url| AttachmentIcon::image(url).ok()),
+            RawNotionIcon::Other => None,
+        }
+    }
+}
 
 impl NotionService {
     /// What the user's Notion integration reads of the page `url` opens. `None` when the user has
@@ -85,6 +101,7 @@ impl NotionService {
             title: page.title(),
             last_edited_at: page.last_edited_time,
             breadcrumb,
+            icon: page.icon.and_then(RawNotionIcon::into_attachment_icon),
         }))
     }
 
@@ -164,5 +181,60 @@ impl NotionService {
             .await
             .context("Failed to commit the refreshed attachments")?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pretty_assertions::assert_eq;
+    use rstest::*;
+    use serde_json::{Value, json};
+
+    use crate::integrations::notion::RawNotionPage;
+
+    fn page_icon(icon: Value) -> Option<AttachmentIcon> {
+        let page: RawNotionPage = serde_json::from_value(json!({
+            "id": "page-id",
+            "url": "https://www.notion.so/Roadmap-pageid",
+            "created_by": null,
+            "icon": icon
+        }))
+        .unwrap();
+        page.icon.and_then(RawNotionIcon::into_attachment_icon)
+    }
+
+    #[rstest]
+    #[case(
+        json!({ "type": "emoji", "emoji": "🗺️" }),
+        Some(AttachmentIcon::Emoji("🗺️".to_string()))
+    )]
+    #[case(
+        json!({ "type": "external", "external": { "url": "https://example.com/icon.png" } }),
+        Some(AttachmentIcon::image(Url::parse("https://example.com/icon.png").unwrap()).unwrap())
+    )]
+    #[case(json!({ "type": "external", "external": { "url": "javascript:alert(1)" } }), None)]
+    #[case(json!({ "type": "external", "external": { "url": "not a url" } }), None)]
+    #[case(
+        json!({
+            "type": "file",
+            "file": { "url": "https://s3.amazonaws.com/icon.png", "expiry_time": "2026-12-23T12:00:00Z" }
+        }),
+        None
+    )]
+    #[case(
+        json!({
+            "type": "custom_emoji",
+            "custom_emoji": { "id": "e1", "name": "party", "url": "https://s3.amazonaws.com/party.png" }
+        }),
+        None
+    )]
+    #[case(json!({ "type": "icon", "icon": { "name": "map" } }), None)]
+    #[case(Value::Null, None)]
+    fn test_the_page_icon_shown_next_to_an_attachment(
+        #[case] icon: Value,
+        #[case] expected: Option<AttachmentIcon>,
+    ) {
+        assert_eq!(page_icon(icon), expected);
     }
 }
