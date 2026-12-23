@@ -32,7 +32,7 @@ use universal_inbox::{
     user::{
         Credentials, DeleteAccountParameters, EmailValidationToken, Password, PasswordChange,
         PasswordHash, PasswordResetToken, User, UserAuthKind, UserAuthMethod, UserId, UserPatch,
-        UserPreferences, UserPreferencesPatch, Username,
+        UserPreferences, Username,
     },
 };
 
@@ -2720,22 +2720,6 @@ impl UserService {
     ) -> Result<Option<UserPreferences>, UniversalInboxError> {
         self.repository
             .get_user_preferences(executor, user_id)
-            .await
-    }
-
-    #[tracing::instrument(
-        level = "debug",
-        skip_all,
-        fields({ attr::USER_ID } = user_id.to_string())
-    )]
-    pub async fn patch_user_preferences(
-        &self,
-        executor: &mut Transaction<'_, Postgres>,
-        user_id: UserId,
-        patch: &UserPreferencesPatch,
-    ) -> Result<UserPreferences, UniversalInboxError> {
-        self.repository
-            .create_or_update_user_preferences(executor, user_id, patch)
             .await
     }
 }

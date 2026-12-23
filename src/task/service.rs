@@ -18,7 +18,7 @@ pub struct SyncTasksParameters {
 
 /// Changes to a task. Callers validate it (`Validate`) at the request
 /// boundary (HTTP, MCP); internal sync flows build it unchecked.
-#[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq, JsonSchema, Validate)]
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq, Eq, JsonSchema, Validate)]
 #[serde(deny_unknown_fields)]
 pub struct TaskPatch {
     pub status: Option<TaskStatus>,

@@ -1,12 +1,12 @@
 //! Writes to the context tree under its ownership rules (see [`universal_inbox::context`]): the
 //! provider owns the name and the parent of a mirrored context, Universal Inbox those of every
-//! other one. A context created under a mirrored parent is created in the provider first, then
-//! bound to the project the provider returns.
+//! other one. A context created under a mirrored parent, or at the root of the context provider,
+//! is created in the provider first, then bound to the project the provider returns.
 
 use anyhow::{Context as _, anyhow};
 use chrono::Utc;
 use sqlx::{Acquire, Postgres, Transaction};
-use tracing::error;
+use tracing::{error, info};
 use uuid::Uuid;
 
 use universal_inbox::{
@@ -19,13 +19,16 @@ use universal_inbox::{
     },
     integration_connection::provider::IntegrationProviderKind,
     task::{ProjectId, TaskStatus, TaskSummaryWithStatus},
-    user::UserId,
+    user::{UserId, UserPreferences, UserPreferencesPatch},
 };
 
 use crate::{
     integrations::oauth2::AccessToken,
     observability::attr,
-    repository::{context::ContextRepository, task::TaskRepository},
+    repository::{
+        context::ContextRepository, task::TaskRepository,
+        user_preferences::UserPreferencesRepository,
+    },
     universal_inbox::{UniversalInboxError, task::service::TaskService},
 };
 
@@ -54,11 +57,12 @@ struct UpstreamProject {
 impl TaskService {
     /// Create the context `name` under `parent_id` (`None`: at the root) with an empty note.
     ///
-    /// Under a mirrored parent, the project is created in the provider first and the context is
-    /// bound to it: a provider failure stores nothing, and a failure to insert the context deletes
-    /// the project again. When the sync has already mirrored the new project, that context is
-    /// returned instead of a second one. If the caller's commit fails afterwards, the project
-    /// stays in the provider and the next sync mirrors it.
+    /// Under a mirrored parent, or at the root when the user's context provider is connected (see
+    /// [`universal_inbox::context::context_provider`]), the project is created in the provider
+    /// first and the context is bound to it: a provider failure stores nothing, and a failure to
+    /// insert the context deletes the project again. When the sync has already mirrored the new
+    /// project, that context is returned instead of a second one. If the caller's commit fails
+    /// afterwards, the project stays in the provider and the next sync mirrors it.
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -90,8 +94,20 @@ impl TaskService {
             None => None,
         };
 
-        let upstream = match plan_context_creation(parent.as_ref(), parent_of_parent.as_ref())
-            .map_err(ownership_error)?
+        let context_provider = match parent {
+            Some(_) => None,
+            None => self
+                .repository
+                .get_context_provider_inputs(executor, user_id)
+                .await?
+                .connected_context_provider(),
+        };
+        let upstream = match plan_context_creation(
+            parent.as_ref(),
+            parent_of_parent.as_ref(),
+            context_provider,
+        )
+        .map_err(ownership_error)?
         {
             ContextCreation::Local => {
                 self.assert_can_activate_context(executor, user_id).await?;
@@ -101,12 +117,18 @@ impl TaskService {
                 provider,
                 parent_source_id,
             } => Some(
-                self.create_upstream_project(executor, user_id, provider, &name, &parent_source_id)
-                    .await
-                    .map_err(|err| UniversalInboxError::UpstreamWriteFailed {
-                        message: upstream_creation_failed_message(&name, provider, err.failure),
-                        source: Box::new(err.source),
-                    })?,
+                self.create_upstream_project(
+                    executor,
+                    user_id,
+                    provider,
+                    &name,
+                    parent_source_id.as_ref(),
+                )
+                .await
+                .map_err(|err| UniversalInboxError::UpstreamWriteFailed {
+                    message: upstream_creation_failed_message(&name, provider, err.failure),
+                    source: Box::new(err.source),
+                })?,
             ),
         };
 
@@ -193,6 +215,101 @@ impl TaskService {
         self.repository
             .update_owned_context(executor, id, &name, parent_id)
             .await
+    }
+
+    /// Returns the context provider of the user (see
+    /// [`universal_inbox::context::context_provider`]), stored once both task managers are
+    /// connected. The contexts mirrored from the other task manager, its inbox aside, stop being
+    /// mirrored: they stay bound to their project, so a Linear or Slack default set to one still
+    /// sends its tasks there. The context tree stays locked until the transaction ends: a sync
+    /// mirrors the tree of the provider it read, while a change of provider waits.
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::USER_ID } = user_id.to_string())
+    )]
+    pub async fn apply_context_provider(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<Option<IntegrationProviderKind>, UniversalInboxError> {
+        self.repository.lock_context_tree(executor, user_id).await?;
+        let inputs = self
+            .repository
+            .get_context_provider_inputs(executor, user_id)
+            .await?;
+        let Some(context_provider) = inputs.context_provider().map(IntegrationProviderKind::from)
+        else {
+            return Ok(None);
+        };
+        if inputs.needs_pinning() {
+            self.repository
+                .create_or_update_user_preferences(
+                    executor,
+                    user_id,
+                    &UserPreferencesPatch {
+                        context_provider_kind: Some(Some(context_provider)),
+                        ..Default::default()
+                    },
+                )
+                .await?;
+        }
+        let released = self
+            .repository
+            .stop_mirroring_contexts(executor, user_id, context_provider)
+            .await?;
+        if !released.is_empty() {
+            info!(
+                { attr::USER_ID } = user_id.to_string(),
+                "Stopped mirroring {} context(s) of a task manager other than the context \
+                 provider {context_provider}",
+                released.len()
+            );
+        }
+        Ok(Some(context_provider))
+    }
+
+    /// Patch the preferences of the user. A change of context provider stops mirroring the
+    /// contexts of the previous one at once; the tree of the new one is mirrored on its next
+    /// sync.
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::USER_ID } = user_id.to_string())
+    )]
+    pub async fn patch_user_preferences(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        patch: &UserPreferencesPatch,
+    ) -> Result<UserPreferences, UniversalInboxError> {
+        if let Some(Some(kind)) = patch.context_provider_kind
+            && UpstreamProvider::of(kind).is_none()
+        {
+            return Err(UniversalInboxError::InvalidInputData {
+                source: None,
+                user_error: format!("{kind} cannot be the context provider"),
+            });
+        }
+        if patch.context_provider_kind.is_some() {
+            self.repository.lock_context_tree(executor, user_id).await?;
+        }
+        let preferences = self
+            .repository
+            .create_or_update_user_preferences(executor, user_id, patch)
+            .await?;
+        if patch.context_provider_kind.is_none() {
+            return Ok(preferences);
+        }
+        self.apply_context_provider(executor, user_id).await?;
+        self.repository
+            .get_user_preferences(executor, user_id)
+            .await?
+            .ok_or_else(|| {
+                UniversalInboxError::ItemNotFound(format!(
+                    "Preferences of user {user_id} not found"
+                ))
+            })
     }
 
     /// The context tree of the user: the contexts with `status` (`None`: every one), with their
@@ -469,7 +586,7 @@ impl TaskService {
         user_id: UserId,
         provider: UpstreamProvider,
         name: &str,
-        parent_source_id: &ProjectId,
+        parent_source_id: Option<&ProjectId>,
     ) -> Result<UpstreamProject, UpstreamCreationError> {
         let (source_id, access_token) = match provider {
             UpstreamProvider::Todoist => {
@@ -490,7 +607,7 @@ impl TaskService {
                     .await?;
                 let source_id = self
                     .ticktick_service
-                    .create_list_in_folder(&access_token, name, parent_source_id)
+                    .create_list(&access_token, name, parent_source_id)
                     .await?;
                 (source_id, access_token)
             }

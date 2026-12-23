@@ -28,13 +28,13 @@ use crate::{
     utils::api::ApiClientError,
 };
 
-/// Request body for creating a list in a folder (`POST /open/v1/project`, undocumented for
-/// `groupId`)
+/// Request body for creating a list (`POST /open/v1/project`, undocumented for `groupId`)
 #[derive(Serialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 struct TickTickCreateProjectRequest {
     name: String,
-    group_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    group_id: Option<String>,
     kind: &'static str,
     view_mode: &'static str,
 }
@@ -52,24 +52,29 @@ impl TickTickService {
             .context("Failed to list TickTick folders")?)
     }
 
-    /// Create the TickTick list `name` in the folder bound to `folder_source_id` and return its
-    /// id; the cached projects are refreshed so the new list resolves at once. Sent once, never
-    /// retried. TickTick's unspecific server error is what it answers once the plan's list limit
-    /// is reached: it is told apart, any other failure is not.
-    pub async fn create_list_in_folder(
+    /// Create the TickTick list `name` in the folder bound to `folder_source_id` (`None`: in no
+    /// folder) and return its id; the cached projects are refreshed so the new list resolves at
+    /// once. Sent once, never retried. TickTick's unspecific server error is what it answers once
+    /// the plan's list limit is reached: it is told apart, any other failure is not.
+    pub async fn create_list(
         &self,
         access_token: &AccessToken,
         name: &str,
-        folder_source_id: &ProjectId,
+        folder_source_id: Option<&ProjectId>,
     ) -> Result<ProjectId, UpstreamCreationError> {
         let group_id = folder_source_id
-            .0
-            .strip_prefix(TICKTICK_FOLDER_SOURCE_ID_PREFIX)
-            .ok_or_else(|| anyhow!("{folder_source_id} is not a TickTick folder"))
+            .map(|folder_source_id| {
+                folder_source_id
+                    .0
+                    .strip_prefix(TICKTICK_FOLDER_SOURCE_ID_PREFIX)
+                    .map(str::to_string)
+                    .ok_or_else(|| anyhow!("{folder_source_id} is not a TickTick folder"))
+            })
+            .transpose()
             .map_err(UniversalInboxError::from)?;
         let request = TickTickCreateProjectRequest {
             name: name.to_string(),
-            group_id: group_id.to_string(),
+            group_id,
             kind: "TASK",
             view_mode: "list",
         };
@@ -101,7 +106,7 @@ impl TickTickService {
         }
     }
 
-    /// Delete the TickTick list `source_id`, to undo [`Self::create_list_in_folder`]. Never
+    /// Delete the TickTick list `source_id`, to undo [`Self::create_list`]. Never
     /// retried.
     pub async fn delete_list(
         &self,

@@ -884,14 +884,14 @@ impl TodoistService {
         Ok(access_token)
     }
 
-    /// Create the Todoist project `name` under `parent_source_id` and return the id Todoist gave
-    /// it. The next project fetch sees it.
+    /// Create the Todoist project `name` under `parent_source_id` (`None`: at the root) and return
+    /// the id Todoist gave it. The next project fetch sees it.
     #[tracing::instrument(level = "debug", skip_all)]
     pub async fn create_project(
         &self,
         access_token: &AccessToken,
         name: &str,
-        parent_source_id: &ProjectId,
+        parent_source_id: Option<&ProjectId>,
     ) -> Result<ProjectId, UniversalInboxError> {
         let sync_result = self
             .send_sync_commands(
@@ -900,7 +900,7 @@ impl TodoistService {
                     temp_id: Uuid::new_v4(),
                     args: TodoistSyncCommandProjectAddArgs {
                         name: name.to_string(),
-                        parent_id: Some(parent_source_id.0.clone()),
+                        parent_id: parent_source_id.map(|parent| parent.0.clone()),
                     },
                 }],
                 access_token,

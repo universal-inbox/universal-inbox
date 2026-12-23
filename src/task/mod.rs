@@ -193,6 +193,20 @@ impl From<ProjectId> for String {
 }
 
 impl Task {
+    /// The task manager the task lives in: its own for a Todoist or TickTick task, its sink's for
+    /// a task synced to one (a Linear issue synced to TickTick). `None` for any other task.
+    pub fn task_manager(&self) -> Option<IntegrationProviderKind> {
+        match self.kind {
+            TaskSourceKind::Todoist => Some(IntegrationProviderKind::Todoist),
+            TaskSourceKind::TickTick => Some(IntegrationProviderKind::TickTick),
+            _ => match self.sink_item.as_ref()?.get_third_party_item_source_kind() {
+                ThirdPartyItemSourceKind::Todoist => Some(IntegrationProviderKind::Todoist),
+                ThirdPartyItemSourceKind::TickTick => Some(IntegrationProviderKind::TickTick),
+                _ => None,
+            },
+        }
+    }
+
     /// Whether the task sits in its task manager's inbox, by identity, never by the project
     /// name: the inbox context flag for Todoist, the TickTick inbox project id for TickTick.
     ///

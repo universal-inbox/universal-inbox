@@ -46,6 +46,7 @@ impl UserPreferencesRepository for Repository {
                     user_id,
                     default_task_manager_provider_kind,
                     open_links_in_background,
+                    context_provider_kind,
                     created_at,
                     updated_at
                 FROM user_preferences
@@ -92,15 +93,22 @@ impl UserPreferencesRepository for Repository {
                 Some(value) => (value, true),
                 None => (false, false),
             };
+        // $6/$7: context_provider_kind value / provided
+        let (context_provider_kind, context_provider_kind_provided) =
+            match &patch.context_provider_kind {
+                Some(opt) => (opt.as_ref().map(|kind| kind.to_string()), true),
+                None => (None, false),
+            };
 
         let row = sqlx::query(
             r#"
                 INSERT INTO user_preferences (
                     user_id,
                     default_task_manager_provider_kind,
-                    open_links_in_background
+                    open_links_in_background,
+                    context_provider_kind
                 )
-                VALUES ($1, $2, $4)
+                VALUES ($1, $2, $4, $6)
                 ON CONFLICT (user_id)
                 DO UPDATE SET
                     default_task_manager_provider_kind = CASE
@@ -111,11 +119,16 @@ impl UserPreferencesRepository for Repository {
                         WHEN $5 THEN $4
                         ELSE user_preferences.open_links_in_background
                     END,
+                    context_provider_kind = CASE
+                        WHEN $7 THEN $6
+                        ELSE user_preferences.context_provider_kind
+                    END,
                     updated_at = NOW()
                 RETURNING
                     user_id,
                     default_task_manager_provider_kind,
                     open_links_in_background,
+                    context_provider_kind,
                     created_at,
                     updated_at
             "#,
@@ -125,6 +138,8 @@ impl UserPreferencesRepository for Repository {
         .bind(provided)
         .bind(open_links_in_background)
         .bind(open_links_in_background_provided)
+        .bind(context_provider_kind)
+        .bind(context_provider_kind_provided)
         .fetch_one(&mut **executor)
         .await
         .map_err(|err| {
@@ -147,24 +162,32 @@ fn user_preferences_from_row(
     let default_task_manager_provider_kind: Option<String> =
         row.get("default_task_manager_provider_kind");
     let open_links_in_background: bool = row.get("open_links_in_background");
+    let context_provider_kind: Option<String> = row.get("context_provider_kind");
     let created_at: DateTime<Utc> = row.get("created_at");
     let updated_at: DateTime<Utc> = row.get("updated_at");
 
-    let default_task_manager_provider_kind = default_task_manager_provider_kind
-        .map(|kind| {
+    let parse_kind = |column: &str, kind: Option<String>| {
+        kind.map(|kind| {
             IntegrationProviderKind::from_str(&kind).map_err(|_| {
                 UniversalInboxError::InvalidInputData {
                     source: None,
-                    user_error: format!("Invalid default_task_manager_provider_kind value: {kind}"),
+                    user_error: format!("Invalid {column} value: {kind}"),
                 }
             })
         })
-        .transpose()?;
+        .transpose()
+    };
+    let default_task_manager_provider_kind = parse_kind(
+        "default_task_manager_provider_kind",
+        default_task_manager_provider_kind,
+    )?;
+    let context_provider_kind = parse_kind("context_provider_kind", context_provider_kind)?;
 
     Ok(UserPreferences {
         user_id: user_id.into(),
         default_task_manager_provider_kind,
         open_links_in_background,
+        context_provider_kind,
         created_at,
         updated_at,
     })

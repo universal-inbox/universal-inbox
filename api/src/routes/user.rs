@@ -39,7 +39,7 @@ use crate::{
     },
     universal_inbox::{
         UniversalInboxError, UpdateStatus, auth_token::service::AuthenticationTokenService,
-        oauth2::service::OAuth2Service, user::service::UserService,
+        oauth2::service::OAuth2Service, task::service::TaskService, user::service::UserService,
     },
     utils::{
         cache::Cache,
@@ -1366,6 +1366,7 @@ pub async fn get_user_preferences(
             user_id,
             default_task_manager_provider_kind: None,
             open_links_in_background: false,
+            context_provider_kind: None,
             created_at: Utc::now(),
             updated_at: Utc::now(),
         })),
@@ -1373,7 +1374,7 @@ pub async fn get_user_preferences(
 }
 
 pub async fn patch_user_preferences(
-    user_service: web::Data<Arc<UserService>>,
+    task_service: web::Data<Arc<RwLock<TaskService>>>,
     patch: web::Json<UserPreferencesPatch>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
@@ -1382,7 +1383,7 @@ pub async fn patch_user_preferences(
         .sub
         .parse::<UserId>()
         .context("Wrong user ID format")?;
-    let service = user_service.clone();
+    let service = task_service.read().await;
     let mut transaction = service
         .begin()
         .await
