@@ -86,6 +86,7 @@ mod task_manager_choice;
 mod tasks;
 mod third_party;
 mod throttle;
+mod ticktick_contexts;
 mod ticktick_task_changes;
 mod ticktick_tasks_sync;
 mod todoist_legacy_ids;
