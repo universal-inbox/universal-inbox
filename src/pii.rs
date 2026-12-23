@@ -17,9 +17,9 @@ use validator::ValidateLength;
 /// The exporter-side regex redaction (`api/src/observability/redaction.rs`)
 /// stays as a safety net for what this type cannot cover.
 ///
-/// `just check-pii-logging` rejects `expose()` / `into_inner()` written inside
-/// a tracing macro or `#[tracing::instrument]` attribute. It cannot see a value
-/// exposed into a variable first and logged later: don't do that either.
+/// The dylint lint `ui_lints::pii_in_tracing` rejects a value read out of a
+/// `Pii` that reaches tracing, even through local variables. It does not follow
+/// a value out of its function: don't hand one to a helper that logs it.
 #[derive(Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Pii<T>(T);

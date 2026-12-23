@@ -1,0 +1,48 @@
+id: log-01-no-pii-in-tracing
+valid:
+  - |
+    fn sync(user: &User) {
+        info!(user.id = %user.id, "Synced");
+    }
+  - |
+    fn sync(user: &User) {
+        let email = user.email.expose();
+        send(email);
+    }
+  - |
+    fn sync(body: Json<Payload>) {
+        let payload = body.into_inner();
+        format!("{}", payload.expose());
+    }
+  - |
+    #[tracing::instrument(skip_all, fields(user.id = %user.id))]
+    fn sync(user: &User) {}
+invalid:
+  - |
+    fn sync(user: &User) {
+        info!("Synced {}", user.email.expose());
+    }
+  - |
+    fn sync(user: &User) {
+        tracing::warn!(
+            email = %user.email.expose(),
+            "Sync failed"
+        );
+    }
+  - |
+    fn sync(user: User) {
+        log::error!("{}", user.name.into_inner());
+    }
+  - |
+    fn sync(user: &User) {
+        let span = info_span!("sync", email = %user.email.expose());
+    }
+  - |
+    #[tracing::instrument(skip_all, fields(email = %user.email.expose()))]
+    fn sync(user: &User) {}
+  - |
+    #[instrument(
+        skip_all,
+        fields(name = %user.name.expose())
+    )]
+    fn sync(user: &User) {}
