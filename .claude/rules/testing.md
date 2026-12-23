@@ -74,7 +74,9 @@ align is tracked in `universal-inbox-y9bs`.
 ## Plain Rust tests
 
 A few tests stay plain rstest in the `plain` binary (`api/tests/plain/`): cron, cache, fixtures,
-CIMD settings and the API client. Unit tests live inline in `#[cfg(test)]` modules next to the code.
+CIMD settings, the API client, and the Rust enums that must match their Postgres enum types
+(`test_enum_types.rs`: add a case when a Rust enum is stored as a new Postgres enum type).
+Unit tests live inline in `#[cfg(test)]` modules next to the code.
 
 ## Helpers, mocks and fixtures
 
