@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Checks that lints/ui_lints locks the same tracing crates as the root workspace. Its
+# pii_in_tracing_instrument example tests the lint against the real #[instrument], whose spans
+# decide what the lint sees, so a tracing upgrade at the root must reach that test too.
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+workspace_lock=${1:-$root/Cargo.lock}
+lint_lock=${2:-$root/lints/ui_lints/Cargo.lock}
+failures=0
+
+versions() {
+    awk -v name="$1" '
+        $0 == "name = \"" name "\"" { found = 1; next }
+        found && /^version = / { gsub(/"/, "", $3); print $3; found = 0 }
+    ' "$2" | sort | paste -sd ' '
+}
+
+for crate in tracing tracing-attributes tracing-core; do
+    expected=$(versions "$crate" "$workspace_lock")
+    actual=$(versions "$crate" "$lint_lock")
+    if [ "$expected" != "$actual" ]; then
+        echo "TRACE-SYNC: $crate is ${expected:-absent} in $workspace_lock but ${actual:-absent} in $lint_lock" >&2
+        failures=$((failures + 1))
+    fi
+done
+
+if [ "$failures" -gt 0 ]; then
+    echo "TRACE-SYNC: in lints/ui_lints, inside devenv --profile dylint shell, run" \
+        "cargo update -p <crate> --precise <root version>, then cargo test" >&2
+    exit 1
+fi
