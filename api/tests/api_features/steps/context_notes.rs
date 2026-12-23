@@ -21,7 +21,7 @@ use crate::{
     world::ApiWorld,
 };
 
-fn sample(name: &str) -> String {
+pub(super) fn sample(name: &str) -> String {
     match name {
         "empty" => String::new(),
         "trailing newline" => "# Title\n\n- one\n".to_string(),

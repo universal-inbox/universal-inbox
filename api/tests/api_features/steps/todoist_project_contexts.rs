@@ -538,6 +538,7 @@ async fn i_remember_my_tasks(world: &mut ApiWorld) {
     assert!(!world.todoist_contexts.remembered_tasks.is_empty());
 }
 
+#[given(expr = "my tasks are all bound to the context {string}")]
 #[when(expr = "my tasks are all bound to the context {string}")]
 async fn my_tasks_are_all_bound_to_a_context(world: &mut ApiWorld, name: String) {
     let context = context_named(world, &name).await;

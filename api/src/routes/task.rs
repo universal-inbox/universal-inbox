@@ -28,6 +28,7 @@ use universal_inbox::{
 
 use crate::{
     jobs::JobStorage,
+    routes::attachment,
     universal_inbox::{
         UniversalInboxError, UpdateStatus,
         integration_connection::service::IntegrationConnectionService, task::service::TaskService,
@@ -51,6 +52,15 @@ pub fn scope() -> Scope {
             web::resource("/{task_id}")
                 .route(web::get().to(get_task))
                 .route(web::patch().to(patch_task)),
+        )
+        .service(
+            web::resource("/{task_id}/attachments")
+                .route(web::get().to(attachment::list_task_attachments))
+                .route(web::post().to(attachment::add_task_attachment)),
+        )
+        .route(
+            "/{task_id}/attachments/order",
+            web::put().to(attachment::reorder_task_attachments),
         )
         .service(web::scope("/projects").route("/search", web::get().to(search_projects)))
 }
