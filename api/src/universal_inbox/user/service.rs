@@ -190,11 +190,13 @@ impl UserService {
         Ok(written)
     }
 
+    // no-span: transaction plumbing, the caller's span covers it
     pub async fn begin(&self) -> Result<Transaction<'_, Postgres>, UniversalInboxError> {
         self.repository.begin().await
     }
 
     /// Set a validated email address on the user, eg. when anonymizing a database
+    #[tracing::instrument(level = "debug", skip_all, fields({ attr::USER_ID } = user_id.to_string()))]
     pub async fn set_verified_email(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -213,6 +215,7 @@ impl UserService {
         Ok(())
     }
 
+    // no-span: per-item lookup
     pub async fn get_user(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -288,6 +291,7 @@ impl UserService {
         })
     }
 
+    // no-span: per-item lookup
     pub async fn get_user_by_email(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -296,6 +300,7 @@ impl UserService {
         self.repository.get_user_by_email(executor, email).await
     }
 
+    #[tracing::instrument(level = "debug", skip_all)]
     pub async fn fetch_all_users(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -303,6 +308,7 @@ impl UserService {
         self.repository.fetch_all_users(executor).await
     }
 
+    #[tracing::instrument(level = "debug", skip_all)]
     pub async fn fetch_all_users_and_auth(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -323,6 +329,7 @@ impl UserService {
         Ok(user_auths.iter().map(UserAuthMethod::from).collect())
     }
 
+    // no-span: per-item lookup
     pub async fn get_user_auth(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -821,6 +828,7 @@ impl UserService {
     /// (self-hosted default) no Stripe code runs. The OAuth grants of the
     /// user's integration connections are then revoked at the providers
     /// (best effort).
+    #[tracing::instrument(level = "debug", skip_all, fields({ attr::USER_ID } = user_id.to_string()))]
     pub async fn delete_user(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -1025,6 +1033,7 @@ impl UserService {
     }
 
     /// False when no email (SMTP) settings are configured.
+    // no-span: in-memory read, no I/O
     pub async fn is_email_enabled(&self) -> bool {
         self.mailer.read().await.is_enabled()
     }
@@ -1372,6 +1381,7 @@ impl UserService {
         }
     }
 
+    #[tracing::instrument(level = "debug", skip_all)]
     pub async fn build_auth_url(
         &self,
         openid_connect_settings: &OpenIDConnectSettings,
@@ -2349,6 +2359,7 @@ impl UserService {
     /// issued at `issued_at` (unix seconds), is still valid. Fails closed: a
     /// Redis error is returned as `SessionStoreUnavailable` (503) rather than
     /// letting a possibly revoked session through.
+    // no-span: per-item lookup, called on every authenticated request
     pub async fn is_session_active(
         &self,
         user_id: UserId,

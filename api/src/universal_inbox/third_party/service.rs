@@ -90,10 +90,12 @@ impl ThirdPartyItemService {
         self.notification_service = notification_service;
     }
 
+    // no-span: transaction plumbing, the caller's span covers it
     pub async fn begin(&self) -> Result<Transaction<'_, Postgres>, UniversalInboxError> {
         self.repository.begin().await
     }
 
+    // no-span: connection plumbing, the caller's span covers it
     pub async fn connect(&self) -> Result<PoolConnection<Postgres>, UniversalInboxError> {
         self.repository.connect().await
     }
@@ -567,6 +569,7 @@ impl ThirdPartyItemService {
         Ok(Box::new(*uptodate_sink_party_item))
     }
 
+    // no-span: per-item lookup
     pub async fn has_third_party_item_for_source_id(
         &self,
         executor: &mut PgConnection,
@@ -578,6 +581,7 @@ impl ThirdPartyItemService {
             .await
     }
 
+    // no-span: per-item lookup
     pub async fn find_third_party_items_for_source_id(
         &self,
         executor: &mut Transaction<'_, Postgres>,

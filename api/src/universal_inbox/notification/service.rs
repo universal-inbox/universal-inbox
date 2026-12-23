@@ -138,6 +138,7 @@ impl NotificationService {
         self.task_service = task_service;
     }
 
+    // no-span: transaction plumbing, the caller's span covers it
     pub async fn begin(&self) -> Result<Transaction<'_, Postgres>, UniversalInboxError> {
         self.repository.begin().await
     }
@@ -743,6 +744,7 @@ impl NotificationService {
         result.record_span_error()
     }
 
+    // no-span: thin wrapper, sync_notifications_for_source has the span
     pub async fn sync_notifications_with_transaction(
         &self,
         source: NotificationSyncSourceKind,
@@ -753,6 +755,7 @@ impl NotificationService {
             .await
     }
 
+    #[tracing::instrument(level = "debug", skip_all, fields({ attr::USER_ID } = user_id.to_string(), { attr::SYNC_FORCE } = force_sync))]
     pub async fn sync_all_notifications(
         &self,
         user_id: UserId,
@@ -828,6 +831,7 @@ impl NotificationService {
             .collect())
     }
 
+    #[tracing::instrument(level = "debug", skip_all, fields({ attr::SYNC_SOURCE_KIND } = ?source, { attr::SYNC_FORCE } = force_sync))]
     pub async fn sync_notifications_for_all_users(
         &self,
         source: Option<NotificationSyncSourceKind>,
@@ -1293,9 +1297,7 @@ impl NotificationService {
         Ok(None)
     }
 
-    /// No span of its own: [`Self::upsert_notification_from_third_party_item`] records the
-    /// `create_notification_from_third_party_item` span, named after this fn so the span name
-    /// stays stable for existing dashboards and queries.
+    // no-span: upsert_notification_from_third_party_item records the span under this fn's name, kept stable for dashboards
     pub async fn create_notification_from_third_party_item<T, U>(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -1701,6 +1703,14 @@ impl NotificationService {
         Ok(notification_creation_results)
     }
 
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields(
+            { attr::THIRD_PARTY_ITEM_ID } = third_party_item.id.to_string(),
+            { attr::USER_ID } = user_id.to_string()
+        )
+    )]
     pub async fn save_third_party_item_as_notification<T, U>(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -1833,6 +1843,14 @@ impl NotificationService {
     #[expect(
         clippy::too_many_arguments,
         reason = "takes the task, its third-party item and provider plus the service that owns the source"
+    )]
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields(
+            { attr::TASK_ID } = task.id.to_string(),
+            { attr::USER_ID } = user_id.to_string()
+        )
     )]
     pub async fn save_task_as_notification<T, U>(
         &self,
