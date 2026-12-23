@@ -213,8 +213,8 @@ pub async fn seed_task_project(
 /// The context a task of the task manager `provider` is bound to from its project `project_id`.
 /// The task manager owns the binding: the mirrored context is the value, the inbox context only
 /// seeds a task whose project is not mirrored yet, and never moves a bound task. A task manager
-/// that is not the context provider mirrors only its inbox, which only seeds: the user assigns
-/// its tasks to contexts and the sync keeps that.
+/// that is not the context provider only seeds: in the context released from its project if any,
+/// else in its inbox. The user assigns its tasks to contexts and the sync keeps that.
 ///
 /// The sync has applied the context provider first (`TaskService::apply_context_provider`): a
 /// stored setting names it, and without one the syncing task manager is the only one connected,
@@ -226,12 +226,12 @@ pub async fn task_context(
     provider: IntegrationProviderKind,
     project_id: &ProjectId,
 ) -> Result<DefaultValue<ContextId>, UniversalInboxError> {
-    let (mirrored, setting) = repository
-        .get_mirrored_context_id_and_context_provider_setting(
+    let (project_context, setting) = repository
+        .get_project_context_id_and_context_provider_setting(
             executor, user_id, provider, project_id,
         )
         .await?;
-    let Some(context_id) = mirrored else {
+    let Some(context_id) = project_context else {
         let seed = inbox_context_id(repository, executor, user_id, provider).await?;
         return Ok(DefaultValue::new(seed, None));
     };
