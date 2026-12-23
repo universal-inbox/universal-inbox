@@ -37,6 +37,7 @@ impl AuditService {
         self.retention_days
     }
 
+    // no-span: transaction plumbing, the caller's span covers it
     pub async fn begin(&self) -> Result<Transaction<'_, Postgres>, UniversalInboxError> {
         self.repository.begin().await
     }

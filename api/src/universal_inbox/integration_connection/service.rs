@@ -240,6 +240,7 @@ impl IntegrationConnectionService {
     /// Count *validated* integration connections for a user. Used by the
     /// billing subsystem (via the [`IntegrationConnectionCounter`] adapter)
     /// to enforce the Free-plan cap.
+    // no-span: per-item lookup
     pub async fn count_validated_integration_connections(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -250,6 +251,7 @@ impl IntegrationConnectionService {
             .await
     }
 
+    // no-span: transaction plumbing, the caller's span covers it
     pub async fn begin(&self) -> Result<Transaction<'_, Postgres>, UniversalInboxError> {
         self.repository.begin().await
     }
@@ -267,6 +269,7 @@ impl IntegrationConnectionService {
         self.oauth2_providers.get(kind).map(|p| p.as_ref())
     }
 
+    // no-span: per-item lookup
     pub async fn get_integration_connection(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -277,6 +280,7 @@ impl IntegrationConnectionService {
             .await
     }
 
+    #[tracing::instrument(level = "debug", skip_all, fields({ attr::USER_ID } = for_user_id.to_string()))]
     pub async fn fetch_all_integration_connections(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -2073,6 +2077,7 @@ impl IntegrationConnectionService {
         Ok(connection)
     }
 
+    // no-span: per-item lookup
     pub async fn get_validated_integration_connection_per_kind(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -2092,6 +2097,7 @@ impl IntegrationConnectionService {
 
     /// This function searches for a validated Slack integration connection with up-to-date
     /// registered OAuth scopes to access Slack API endpoints not related to a specific user.
+    // no-span: per-item lookup
     pub async fn find_slack_access_token(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -2116,6 +2122,7 @@ impl IntegrationConnectionService {
             .await
     }
 
+    // no-span: per-item lookup
     pub async fn find_access_token(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -2141,6 +2148,7 @@ impl IntegrationConnectionService {
             .await
     }
 
+    // no-span: per-item lookup
     pub async fn find_access_token_for_connection(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -2249,6 +2257,11 @@ impl IntegrationConnectionService {
         Ok(updated_integration_connection)
     }
 
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::USER_ID } = for_user_id.map(|id| id.to_string()))
+    )]
     pub async fn find_slack_integration_connections_without_context(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -2615,6 +2628,7 @@ impl IntegrationConnectionService {
     /// Whether any user has a validated connection to the provider workspace.
     /// Cached: webhook routes call it for every event of a workspace, most of
     /// them unrelated to Universal Inbox users.
+    // no-span: per-item lookup, cached
     pub async fn has_validated_integration_connection_in_provider_workspace(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -2630,6 +2644,7 @@ impl IntegrationConnectionService {
         .await
     }
 
+    // no-span: per-item lookup, cached
     pub async fn get_integration_connection_config_for_provider_user_id(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -2904,6 +2919,14 @@ impl IntegrationConnectionService {
         result.record_span_error()
     }
 
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields(
+            { attr::INTEGRATION_CONNECTION_ID } = integration_connection_id.to_string(),
+            { attr::USER_ID } = user_id.to_string()
+        )
+    )]
     pub async fn start_oauth_authorization(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -3027,6 +3050,7 @@ impl IntegrationConnectionService {
     /// delivered the callback. The state must have been issued to that user
     /// and name a connection they own; otherwise the authorization code is
     /// not exchanged and nothing is stored.
+    #[tracing::instrument(level = "debug", skip_all, fields({ attr::USER_ID } = user_id.to_string()))]
     pub async fn complete_oauth_callback(
         &self,
         executor: &mut Transaction<'_, Postgres>,

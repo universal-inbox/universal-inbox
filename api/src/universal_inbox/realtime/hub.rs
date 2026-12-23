@@ -59,6 +59,7 @@ impl EventHub {
     }
 
     /// Wait until the pod's subscriber is subscribed: an event published before is lost.
+    // no-span: in-process channel wait, no I/O
     pub async fn wait_subscribed(&self) {
         let _ = self
             .subscribed
@@ -144,6 +145,7 @@ pub struct Subscription {
 }
 
 impl Subscription {
+    // no-span: in-process channel wait, no I/O
     pub async fn recv(&mut self) -> Result<HubMessage, RecvError> {
         match &mut self.receiver {
             Some(receiver) => receiver.recv().await,

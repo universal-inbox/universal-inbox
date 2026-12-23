@@ -1,0 +1,83 @@
+id: trace-03-service-entry-span
+valid:
+  - |
+    impl Service {
+        #[tracing::instrument(level = "debug", skip_all)]
+        pub async fn fetch(&self) {}
+    }
+  - |
+    impl Service {
+        /// Fetch the user.
+        #[instrument(level = "info", skip_all)]
+        #[allow(clippy::too_many_arguments)]
+        pub async fn fetch(&self) {}
+    }
+  - |
+    impl Service {
+        // no-span: per-item lookup
+        pub async fn get(&self) {}
+    }
+  - |
+    impl Service {
+        /// Get the user.
+        // no-span: per-item lookup
+        pub async fn get(&self) {}
+    }
+  - |
+    impl Service {
+        async fn private(&self) {}
+    }
+  - |
+    impl Service {
+        pub fn sync(&self) {}
+    }
+  - |
+    impl Service {
+        pub(crate) async fn internal(&self) {}
+    }
+  - |
+    pub async fn free_function() {}
+invalid:
+  - |
+    impl Service {
+        pub async fn fetch(&self) {}
+    }
+  - |
+    impl Service {
+        #[tracing::instrument(level = "debug", skip_all)]
+        pub async fn first(&self) {}
+
+        pub async fn second(&self) {}
+    }
+  - |
+    impl Service {
+        // no-span: per-item lookup
+        pub async fn first(&self) {}
+
+        pub async fn second(&self) {}
+    }
+  - |
+    impl<T> Service<T> {
+        pub async fn fetch<U, V>(&self, u: U, v: V) {}
+    }
+  - |
+    impl Service {
+        // no-span:
+        pub async fn get(&self) {}
+    }
+  - |
+    impl Service {
+        /// no-span: per-item lookup
+        pub async fn get(&self) {}
+    }
+  - |
+    impl Service {
+        /// Fetch the user.
+        #[allow(clippy::too_many_arguments)]
+        pub async fn fetch(&self) {}
+    }
+  - |
+    impl Service {
+        #[instrumented]
+        pub async fn fetch(&self) {}
+    }
