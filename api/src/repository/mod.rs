@@ -48,6 +48,19 @@ impl Repository {
             .map_err(|err| pool_error(err, "Failed to connection to the database"))
     }
 
+    /// `SELECT 1` straight on the pool: a transaction would hold a connection for the whole
+    /// round-trip, which an unauthenticated `/ping` flood could turn into pool exhaustion.
+    pub async fn ping(&self) -> Result<(), UniversalInboxError> {
+        sqlx::query_scalar!("SELECT 1")
+            .fetch_one(&*self.pool)
+            .await
+            .map(|_| ())
+            .map_err(|err| UniversalInboxError::DatabaseError {
+                message: format!("Failed to ping database: {err}"),
+                source: err,
+            })
+    }
+
     /// Begin a transaction carrying the current audit actor (see
     /// `universal_inbox::audit::actor_context`), recorded by the audit triggers.
     pub async fn begin(&self) -> Result<Transaction<'_, Postgres>, UniversalInboxError> {
