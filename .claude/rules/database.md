@@ -90,7 +90,8 @@ lists every encrypted column in `ENCRYPTED_COLUMNS` (`*_enc` columns, sealed wit
 row id; OAuth tokens too). Lookups by email use blind indexes. Add a new sensitive column there so
 the `data-encryption` CLI (encrypt-plaintext, key rotation, status) covers it. In the domain crate
 wrap such values in `Pii<T>` (`Pii<String>` for third-party payloads); never log or span-record
-them. `just check-pii-logging` lints `expose()` inside tracing macros. The legacy plaintext columns
+them. The dylint lint `ui_lints::pii_in_tracing` (`just check-dylint`) rejects a value read out
+of a `Pii` that reaches tracing, even through a local variable. The legacy plaintext columns
 were dropped by migration `20261015090000_drop_plaintext_columns`, which refuses to run while any
 is non-NULL, so run `data-encryption encrypt-plaintext` first.
 

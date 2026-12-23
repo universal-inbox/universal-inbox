@@ -1,0 +1,91 @@
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/main.rs:58:17
+   |
+LL |     info!("{}", email.expose());
+   |                 ^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+   = note: requested on the command line with `-D ui-lints::pii-in-tracing`
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/main.rs:63:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/main.rs:70:17
+   |
+LL |     info!("{}", message);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/main.rs:75:21
+   |
+LL |         info!("{}", address);
+   |                     ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/main.rs:82:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/main.rs:86:17
+   |
+LL |     info!("{}", Pii::expose(email));
+   |                 ^^^^^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/main.rs:91:31
+   |
+LL |     span.record("user.email", address);
+   |                               ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/main.rs:127:38
+   |
+LL |         Some(address) => info!("{}", address),
+   |                                      ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/main.rs:135:17
+   |
+LL |     info!("{}", message);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/main.rs:139:38
+   |
+LL |     Span::record(span, "user.email", email.expose());
+   |                                      ^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/main.rs:143:38
+   |
+LL |     span.set_attribute("user.email", email.expose().clone());
+   |                                      ^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: aborting due to 11 previous errors
+

@@ -234,12 +234,7 @@ pub async fn generate_testing_user(
             .await
             .context("Failed to create new transaction while generating new testing user")?;
 
-        let user = generate_user(&mut transaction, user_service).await?;
-        let email = user
-            .email
-            .as_ref()
-            .map(|email| email.expose().to_string())
-            .unwrap_or_else(|| user.id.to_string());
+        let (user, email) = generate_user(&mut transaction, user_service).await?;
 
         generate_all_notifications(
             &mut transaction,
@@ -282,12 +277,7 @@ pub async fn generate_empty_user(
             .await
             .context("Failed to create new transaction while generating new empty user")?;
 
-        let user = generate_user(&mut transaction, user_service).await?;
-        let email = user
-            .email
-            .as_ref()
-            .map(|email| email.expose().to_string())
-            .unwrap_or_else(|| user.id.to_string());
+        let (user, email) = generate_user(&mut transaction, user_service).await?;
 
         transaction
             .commit()
@@ -1632,18 +1622,15 @@ async fn create_integration_connection(
 async fn generate_user(
     executor: &mut Transaction<'_, Postgres>,
     user_service: Arc<UserService>,
-) -> Result<User, UniversalInboxError> {
+) -> Result<(User, String), UniversalInboxError> {
     let id = Uuid::new_v4();
     let short_id: String = id.to_string().chars().take(8).collect();
+    let email = format!("alex.morgan+{short_id}@universal-inbox.com");
     let user = User {
         id: id.into(),
         first_name: Some(Pii::new("Alex".to_string())),
         last_name: Some(Pii::new("Morgan".to_string())),
-        email: Some(
-            format!("alex.morgan+{short_id}@universal-inbox.com")
-                .parse()
-                .unwrap(),
-        ),
+        email: Some(email.parse().unwrap()),
         email_validated_at: Some(Utc::now().with_nanosecond(0).unwrap()),
         email_validation_sent_at: Some(Utc::now().with_nanosecond(0).unwrap()),
         chat_support_email_signature: None,
@@ -1659,7 +1646,10 @@ async fn generate_user(
         password_reset_sent_at: None,
     }));
 
-    user_service.register_user(executor, user, user_auth).await
+    let user = user_service
+        .register_user(executor, user, user_auth)
+        .await?;
+    Ok((user, email))
 }
 
 #[expect(

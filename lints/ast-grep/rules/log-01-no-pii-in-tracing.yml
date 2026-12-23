@@ -1,0 +1,24 @@
+id: log-01-no-pii-in-tracing
+language: rust
+severity: error
+message: "Pii::expose()/into_inner() inside tracing leaks personal data to telemetry"
+note: |
+  Log an id or a redacted value instead. This rule sees only what is written inside the
+  macro or the #[instrument] attribute; the dylint lint ui_lints::pii_in_tracing (just
+  check-dylint) also follows the value through local variables.
+files:
+  - src/**
+  - api/**
+  - web/**
+rule:
+  any:
+    - kind: macro_invocation
+      regex: '\.(expose|into_inner)\(\)|Pii::(expose|into_inner)\('
+      has:
+        field: macro
+        regex: '(^|::)(trace|debug|info|warn|error|event|span|(trace|debug|info|warn|error)_span)$'
+    - kind: attribute_item
+      regex: '^#\[(tracing::)?instrument\('
+      has:
+        kind: attribute
+        regex: '\.(expose|into_inner)\(\)|Pii::(expose|into_inner)\('

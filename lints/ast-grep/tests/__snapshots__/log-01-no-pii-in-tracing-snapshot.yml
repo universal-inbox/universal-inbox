@@ -1,0 +1,84 @@
+id: log-01-no-pii-in-tracing
+snapshots:
+  "#[instrument(\n    skip_all,\n    fields(name = %user.name.expose())\n)]\nfn sync(user: &User) {}\n":
+    labels:
+    - source: |-
+        #[instrument(
+            skip_all,
+            fields(name = %user.name.expose())
+        )]
+      style: primary
+      start: 0
+      end: 69
+    - source: |-
+        instrument(
+            skip_all,
+            fields(name = %user.name.expose())
+        )
+      style: secondary
+      start: 2
+      end: 68
+  "#[tracing::instrument(skip_all, fields(email = %user.email.expose()))]\nfn sync(user: &User) {}\n":
+    labels:
+    - source: "#[tracing::instrument(skip_all, fields(email = %user.email.expose()))]"
+      style: primary
+      start: 0
+      end: 70
+    - source: tracing::instrument(skip_all, fields(email = %user.email.expose()))
+      style: secondary
+      start: 2
+      end: 69
+  "fn sync(user: &User) {\n    info!(\"Synced {}\", Pii::expose(&user.email));\n}\n":
+    labels:
+    - source: info!("Synced {}", Pii::expose(&user.email))
+      style: primary
+      start: 27
+      end: 71
+    - source: info
+      style: secondary
+      start: 27
+      end: 31
+  "fn sync(user: &User) {\n    info!(\"Synced {}\", user.email.expose());\n}\n":
+    labels:
+    - source: info!("Synced {}", user.email.expose())
+      style: primary
+      start: 27
+      end: 66
+    - source: info
+      style: secondary
+      start: 27
+      end: 31
+  "fn sync(user: &User) {\n    let span = info_span!(\"sync\", email = %user.email.expose());\n}\n":
+    labels:
+    - source: info_span!("sync", email = %user.email.expose())
+      style: primary
+      start: 38
+      end: 86
+    - source: info_span
+      style: secondary
+      start: 38
+      end: 47
+  "fn sync(user: &User) {\n    tracing::warn!(\n        email = %user.email.expose(),\n        \"Sync failed\"\n    );\n}\n":
+    labels:
+    - source: |-
+        tracing::warn!(
+                email = %user.email.expose(),
+                "Sync failed"
+            )
+      style: primary
+      start: 27
+      end: 108
+    - source: tracing::warn
+      style: secondary
+      start: 27
+      end: 40
+  "fn sync(user: User) {\n    log::error!(\"{}\", user.name.into_inner());\n}\n":
+    labels:
+    - source: log::error!("{}", user.name.into_inner())
+      style: primary
+      start: 26
+      end: 67
+    - source: log::error
+      style: secondary
+      start: 26
+      end: 36

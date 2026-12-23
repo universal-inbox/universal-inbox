@@ -2,6 +2,7 @@
 
 extern crate rustc_lint;
 extern crate rustc_session;
+mod pii_in_tracing;
 
 dylint_linting::dylint_library!();
 
@@ -9,6 +10,7 @@ dylint_linting::dylint_library!();
 pub fn register_lints(sess: &rustc_session::Session, lint_store: &mut rustc_lint::LintStore) {
     dylint_linting::init_config(sess);
     lint_store.register_lints(&[]);
+    pii_in_tracing::register_lints(sess, lint_store);
 }
 
 #[test]
