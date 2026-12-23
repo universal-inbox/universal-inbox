@@ -28,6 +28,16 @@ snapshots:
       style: secondary
       start: 2
       end: 69
+  "fn sync(user: &User) {\n    info!(\"Synced {}\", Pii::expose(&user.email));\n}\n":
+    labels:
+    - source: info!("Synced {}", Pii::expose(&user.email))
+      style: primary
+      start: 27
+      end: 71
+    - source: info
+      style: secondary
+      start: 27
+      end: 31
   "fn sync(user: &User) {\n    info!(\"Synced {}\", user.email.expose());\n}\n":
     labels:
     - source: info!("Synced {}", user.email.expose())

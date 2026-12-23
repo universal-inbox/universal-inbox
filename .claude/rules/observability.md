@@ -21,8 +21,9 @@ The API traces with `tracing` + OpenTelemetry. The source of truth is the module
 - New key: add a constant to `attributes.rs` first.
 - Never put PII in span fields (e.g. `provider_user_id`, the email for Google).
   The dylint lint `ui_lints::pii_in_tracing` (`just check-dylint`) fails when a value read out of a
-  `Pii` reaches a tracing macro, an `#[instrument]` field or `Span::record`, even through a local
-  variable. The ast-grep rule `log-01-no-pii-in-tracing` flags the direct case as you edit.
+  `Pii` reaches a tracing macro, an `#[instrument]` field, `Span::record` or `set_attribute`, even
+  through a local variable. The ast-grep rule `log-01-no-pii-in-tracing` flags the direct case as
+  you edit.
 
 ## Span levels
 

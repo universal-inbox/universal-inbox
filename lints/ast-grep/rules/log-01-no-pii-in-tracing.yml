@@ -13,7 +13,7 @@ files:
 rule:
   any:
     - kind: macro_invocation
-      regex: '\.(expose|into_inner)\(\)'
+      regex: '\.(expose|into_inner)\(\)|Pii::(expose|into_inner)\('
       has:
         field: macro
         regex: '(^|::)(trace|debug|info|warn|error|event|span|(trace|debug|info|warn|error)_span)$'
@@ -21,4 +21,4 @@ rule:
       regex: '^#\[(tracing::)?instrument\('
       has:
         kind: attribute
-        regex: '\.(expose|into_inner)\(\)'
+        regex: '\.(expose|into_inner)\(\)|Pii::(expose|into_inner)\('

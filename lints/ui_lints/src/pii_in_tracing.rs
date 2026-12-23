@@ -121,6 +121,16 @@ fn tainted_locals<'tcx>(cx: &LateContext<'tcx>, body: &Body<'tcx>) -> FxIndexSet
                         tainted.insert(local);
                     }
                 }
+                ExprKind::MethodCall(_, receiver, args, _)
+                    if args.iter().any(|arg| carries_pii(cx, arg, &tainted))
+                        && mutates_receiver(cx, expr) =>
+                {
+                    if let Some(local) = local_of(receiver)
+                        && can_hold_text(cx, local)
+                    {
+                        tainted.insert(local);
+                    }
+                }
                 _ => {}
             }
             ControlFlow::<()>::Continue(())
@@ -129,6 +139,20 @@ fn tainted_locals<'tcx>(cx: &LateContext<'tcx>, body: &Body<'tcx>) -> FxIndexSet
             return tainted;
         }
     }
+}
+
+/// `address.push_str(..)`, `list.push(..)`: a method taking `&mut self` writes its arguments into
+/// its receiver.
+fn mutates_receiver(cx: &LateContext<'_>, call: &Expr<'_>) -> bool {
+    cx.typeck_results()
+        .type_dependent_def_id(call.hir_id)
+        .is_some_and(|def_id| {
+            let sig = cx.tcx.fn_sig(def_id).skip_binder().skip_binder();
+            matches!(
+                sig.inputs().first().map(|self_ty| self_ty.kind()),
+                Some(ty::Ref(_, _, ty::Mutability::Mut))
+            )
+        })
 }
 
 fn bind(cx: &LateContext<'_>, pat: &Pat<'_>, tainted: &mut FxIndexSet<HirId>) {
@@ -142,7 +166,11 @@ fn bind(cx: &LateContext<'_>, pat: &Pat<'_>, tainted: &mut FxIndexSet<HirId>) {
 /// A number, a `bool`, a `char` or `()` computed from personal data (a length, a check) does not
 /// carry it.
 fn can_hold_text(cx: &LateContext<'_>, local: HirId) -> bool {
-    let ty = cx.typeck_results().node_type(local).peel_refs();
+    holds_text(cx.typeck_results().node_type(local))
+}
+
+fn holds_text(ty: ty::Ty<'_>) -> bool {
+    let ty = ty.peel_refs();
     !ty.is_scalar() && !ty.is_unit()
 }
 
@@ -212,6 +240,11 @@ fn reaches_tracing(cx: &LateContext<'_>, expr: &Expr<'_>) -> bool {
                 {
                     return true;
                 }
+                if written_in_source(parent.span)
+                    && !holds_text(cx.typeck_results().expr_ty(parent))
+                {
+                    return false;
+                }
             }
             Node::Item(_) | Node::ImplItem(_) | Node::TraitItem(_) => return false,
             _ => {}
@@ -236,11 +269,28 @@ fn written_in_source(span: Span) -> bool {
     macro_backtrace(span).next().is_none()
 }
 
+/// `span.record(.., value)` or `Span::record(&span, .., value)`, and the same for `set_attribute`.
 fn is_span_sink_arg(cx: &LateContext<'_>, parent: &Expr<'_>, child: HirId) -> bool {
-    let ExprKind::MethodCall(segment, receiver, args, _) = parent.kind else {
-        return false;
+    let (callee, receiver, args) = match parent.kind {
+        ExprKind::MethodCall(_, receiver, args, _) => (
+            cx.typeck_results().type_dependent_def_id(parent.hir_id),
+            receiver,
+            args,
+        ),
+        ExprKind::Call(
+            func @ Expr {
+                kind: ExprKind::Path(qpath),
+                ..
+            },
+            [receiver, args @ ..],
+        ) => (
+            cx.qpath_res(qpath, func.hir_id).opt_def_id(),
+            receiver,
+            args,
+        ),
+        _ => return false,
     };
-    SPAN_SINK_METHODS.contains(&segment.ident.name.as_str())
+    callee.is_some_and(|def_id| SPAN_SINK_METHODS.contains(&cx.tcx.item_name(def_id).as_str()))
         && args.iter().any(|arg| arg.hir_id == child)
         && matches!(
             cx.typeck_results().expr_ty(receiver).peel_refs().kind(),

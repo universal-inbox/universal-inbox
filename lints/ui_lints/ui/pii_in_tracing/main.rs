@@ -24,6 +24,8 @@ mod tracing {
 
     impl Span {
         pub fn record<V>(&self, _field: &str, _value: V) {}
+
+        pub fn set_attribute<V>(&self, _key: &str, _value: V) {}
     }
 
     #[macro_export]
@@ -118,6 +120,37 @@ fn shadowed(email: &Pii<String>) {
     let address = email.expose();
     let address = "redacted";
     info!("{}", address);
+}
+
+fn via_match_arm(email: Option<Pii<String>>) {
+    match email.map(|email| email.into_inner()) {
+        Some(address) => info!("{}", address),
+        None => {}
+    }
+}
+
+fn via_mutation(email: &Pii<String>) {
+    let mut message = String::from("user ");
+    message.push_str(email.expose());
+    info!("{}", message);
+}
+
+fn qualified_span_record(span: &Span, email: &Pii<String>) {
+    Span::record(span, "user.email", email.expose());
+}
+
+fn span_set_attribute(span: &Span, email: &Pii<String>) {
+    span.set_attribute("user.email", email.expose().clone());
+}
+
+fn length_logged(email: &Pii<String>) {
+    info!("{}", email.expose().len());
+}
+
+fn read_without_mutation(email: &Pii<String>) {
+    let message = String::from("user");
+    let found = message.contains(email.expose().as_str());
+    info!("{} {}", message, found);
 }
 
 fn main() {

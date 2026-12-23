@@ -35,6 +35,10 @@ invalid:
     }
   - |
     fn sync(user: &User) {
+        info!("Synced {}", Pii::expose(&user.email));
+    }
+  - |
+    fn sync(user: &User) {
         let span = info_span!("sync", email = %user.email.expose());
     }
   - |
