@@ -48,38 +48,38 @@ pub struct AttachmentEnrichment {
     pub icon: Option<AttachmentIcon>,
 }
 
-/// The icon a provider shows next to an item. An image is always an http(s) link.
+/// The icon a provider shows next to an item.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]
-#[serde(tag = "type", content = "content", try_from = "AttachmentIconData")]
+#[serde(tag = "type", content = "content")]
 pub enum AttachmentIcon {
     Emoji(String),
-    Image(Url),
-}
-
-/// Deserialization shape of [`AttachmentIcon`], validated through [`AttachmentIcon::image`]
-#[derive(Deserialize, JsonSchema)]
-#[serde(tag = "type", content = "content")]
-enum AttachmentIconData {
-    Emoji(String),
-    Image(Url),
-}
-
-impl TryFrom<AttachmentIconData> for AttachmentIcon {
-    type Error = ContextError;
-
-    fn try_from(data: AttachmentIconData) -> Result<Self, Self::Error> {
-        match data {
-            AttachmentIconData::Emoji(emoji) => Ok(AttachmentIcon::Emoji(emoji)),
-            AttachmentIconData::Image(url) => AttachmentIcon::image(url),
-        }
-    }
+    Image(IconImageUrl),
 }
 
 impl AttachmentIcon {
     /// An image icon: only an http(s) link is accepted.
     pub fn image(url: Url) -> Result<Self, ContextError> {
+        Ok(AttachmentIcon::Image(IconImageUrl::try_from(url)?))
+    }
+}
+
+/// The http(s) link of an image icon.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]
+#[serde(try_from = "Url")]
+pub struct IconImageUrl(Url);
+
+impl TryFrom<Url> for IconImageUrl {
+    type Error = ContextError;
+
+    fn try_from(url: Url) -> Result<Self, Self::Error> {
         check_http_url(&url)?;
-        Ok(AttachmentIcon::Image(url))
+        Ok(IconImageUrl(url))
+    }
+}
+
+impl IconImageUrl {
+    pub fn url(&self) -> &Url {
+        &self.0
     }
 }
 
