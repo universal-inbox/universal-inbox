@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n                        SELECT\n                          id,\n                          user_id,\n                          context_id,\n                          task_id,\n                          kind::TEXT as \"kind!\",\n                          url,\n                          title,\n                          provider::TEXT as \"provider?\",\n                          position,\n                          created_at,\n                          updated_at\n                        FROM attachment\n                        WHERE task_id = $1\n                        ORDER BY position ASC, id ASC\n                    ",
+  "query": "\n                SELECT\n                  id,\n                  user_id,\n                  context_id,\n                  task_id,\n                  kind::TEXT as \"kind!\",\n                  url,\n                  title,\n                  provider::TEXT as \"provider?\",\n                  enrichment,\n                  position,\n                  created_at,\n                  updated_at\n                FROM attachment\n                WHERE user_id = $1\n                ORDER BY created_at ASC, id ASC\n            ",
   "describe": {
     "columns": [
       {
@@ -83,6 +83,17 @@
       },
       {
         "ordinal": 8,
+        "name": "enrichment",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "attachment",
+            "name": "enrichment"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
         "name": "position",
         "type_info": "Int4",
         "origin": {
@@ -93,7 +104,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "created_at",
         "type_info": "Timestamp",
         "origin": {
@@ -104,7 +115,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "updated_at",
         "type_info": "Timestamp",
         "origin": {
@@ -129,10 +140,11 @@
       false,
       true,
       null,
+      true,
       false,
       false,
       false
     ]
   },
-  "hash": "fe463d8df169ae0273ba10b0f6889dc0f56bb387bc0fe0ee65ac586a3e34913d"
+  "hash": "ebc88f9eb5c2091193b950db48066c7f0eb8e88ab5bdcad72dd142c92b9eaebc"
 }

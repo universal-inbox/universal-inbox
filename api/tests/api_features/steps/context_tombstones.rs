@@ -4,9 +4,7 @@ use pretty_assertions::assert_eq;
 use url::Url;
 use uuid::Uuid;
 
-use universal_inbox::context::{
-    AttachableKind, Attachment, AttachmentId, AttachmentKind, ContextStatus,
-};
+use universal_inbox::context::{AttachableKind, Attachment, ContextStatus};
 
 use universal_inbox_api::repository::context::ContextRepository;
 
@@ -20,18 +18,17 @@ async fn attach(world: &mut ApiWorld, attached_to: (AttachableKind, Uuid), link:
     app.repository
         .create_attachment(
             &mut transaction,
-            Box::new(Attachment {
-                id: AttachmentId(Uuid::new_v4()),
-                user_id,
-                attached_to,
-                kind: AttachmentKind::Url,
-                url: Url::parse(link).unwrap(),
-                title: None,
-                provider: None,
-                position: 0,
-                created_at: now,
-                updated_at: now,
-            }),
+            Box::new(
+                Attachment::new(
+                    user_id,
+                    attached_to,
+                    Url::parse(link).unwrap(),
+                    None,
+                    0,
+                    now,
+                )
+                .unwrap(),
+            ),
         )
         .await
         .unwrap();
@@ -39,14 +36,15 @@ async fn attach(world: &mut ApiWorld, attached_to: (AttachableKind, Uuid), link:
 }
 
 async fn links_of(world: &mut ApiWorld, attached_to: (AttachableKind, Uuid)) -> Vec<String> {
+    let user_id = world.user().id;
     let app = world.app.get().await;
     let mut transaction = app.repository.begin().await.unwrap();
     app.repository
-        .list_attachments(&mut transaction, attached_to)
+        .list_attachments(&mut transaction, user_id, attached_to)
         .await
         .unwrap()
         .into_iter()
-        .map(|attachment| attachment.url.to_string())
+        .map(|attachment| attachment.url().to_string())
         .collect()
 }
 
