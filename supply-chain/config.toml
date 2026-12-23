@@ -1176,10 +1176,6 @@ criteria = "safe-to-deploy"
 version = "0.2.1"
 criteria = "safe-to-deploy"
 
-[[exemptions.enum_derive]]
-version = "0.1.7"
-criteria = "safe-to-deploy"
-
 [[exemptions.enumset]]
 version = "1.1.15"
 criteria = "safe-to-deploy"
@@ -1946,10 +1942,6 @@ criteria = "safe-to-run"
 
 [[exemptions.mac_address]]
 version = "1.2.2"
-criteria = "safe-to-deploy"
-
-[[exemptions.macro-attr]]
-version = "0.2.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.macro-string]]

@@ -3,6 +3,7 @@ use std::{fmt, str::FromStr};
 use chrono::{DateTime, TimeDelta, Timelike, Utc};
 use serde::{Deserialize, Serialize};
 use serde_with::serde_as;
+use strum::{Display, EnumIter, EnumString, IntoStaticStr};
 use uuid::Uuid;
 
 use crate::{
@@ -274,27 +275,49 @@ pub struct IntegrationConnectionCreation {
     pub provider_kind: IntegrationProviderKind,
 }
 
-macro_attr! {
-    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq, EnumFromStr!, EnumDisplay!, Hash)]
-    pub enum IntegrationConnectionStatus {
-        Created,
-        Validated,
-        Failing,
-        Paused,
-    }
+#[derive(
+    Debug,
+    Serialize,
+    Deserialize,
+    PartialEq,
+    Clone,
+    Copy,
+    Eq,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+    Hash,
+)]
+pub enum IntegrationConnectionStatus {
+    Created,
+    Validated,
+    Failing,
+    Paused,
 }
 
-macro_attr! {
-    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq, EnumFromStr!, EnumDisplay!, Hash)]
-    pub enum IntegrationConnectionPausedReason {
-        /// The user has not used Universal Inbox for longer than the
-        /// configured inactivity threshold.
-        Inactivity,
-        /// The connection, of any OAuth provider, has been `Failing` for
-        /// longer than the configured threshold, while its grant may still
-        /// have been valid at the provider.
-        LongFailing,
-    }
+#[derive(
+    Debug,
+    Serialize,
+    Deserialize,
+    PartialEq,
+    Clone,
+    Copy,
+    Eq,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+    Hash,
+)]
+pub enum IntegrationConnectionPausedReason {
+    /// The user has not used Universal Inbox for longer than the
+    /// configured inactivity threshold.
+    Inactivity,
+    /// The connection, of any OAuth provider, has been `Failing` for
+    /// longer than the configured threshold, while its grant may still
+    /// have been valid at the provider.
+    LongFailing,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Copy, Clone, Eq, Hash, schemars::JsonSchema)]
@@ -539,5 +562,29 @@ mod tests {
         assert!(!IntegrationConnection::has_exceeded_failure_window(
             None, 48
         ));
+    }
+}
+
+#[cfg(test)]
+mod enum_string_forms_tests {
+    use super::*;
+    use crate::utils::enum_string_forms::assert_enum_string_forms;
+
+    #[test]
+    fn integration_connection_status_keeps_its_string_forms() {
+        assert_enum_string_forms::<IntegrationConnectionStatus>(&[
+            "Created",
+            "Validated",
+            "Failing",
+            "Paused",
+        ]);
+    }
+
+    #[test]
+    fn integration_connection_paused_reason_keeps_its_string_forms() {
+        assert_enum_string_forms::<IntegrationConnectionPausedReason>(&[
+            "Inactivity",
+            "LongFailing",
+        ]);
     }
 }

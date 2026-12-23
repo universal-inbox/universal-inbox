@@ -4,6 +4,7 @@ use chrono::{DateTime, Timelike, Utc};
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 use serde_with::serde_as;
+use strum::{Display, EnumIter, EnumString, IntoStaticStr};
 use url::Url;
 use uuid::Uuid;
 
@@ -123,23 +124,21 @@ impl ThirdPartyItemData {
     }
 }
 
-macro_attr! {
-    #[derive(Copy, Clone, PartialEq, Debug, EnumFromStr!, EnumDisplay!)]
-    pub enum ThirdPartyItemKind {
-        TodoistItem,
-        TickTickItem,
-        SlackReaction,
-        SlackThread,
-        LinearIssue,
-        LinearNotification,
-        GithubNotification,
-        GoogleMailThread,
-        GoogleCalendarEvent,
-        GoogleDriveComment,
-        NotionComment,
-        NotionBlock,
-        WebPage,
-    }
+#[derive(Copy, Clone, PartialEq, Debug, EnumString, Display, EnumIter, IntoStaticStr)]
+pub enum ThirdPartyItemKind {
+    TodoistItem,
+    TickTickItem,
+    SlackReaction,
+    SlackThread,
+    LinearIssue,
+    LinearNotification,
+    GithubNotification,
+    GoogleMailThread,
+    GoogleCalendarEvent,
+    GoogleDriveComment,
+    NotionComment,
+    NotionBlock,
+    WebPage,
 }
 
 pub trait ThirdPartyItemSource: IntegrationProviderSource {
@@ -292,34 +291,60 @@ pub trait ThirdPartyItemFromSource {
     fn source_id(&self) -> String;
 }
 
-macro_attr! {
-    // Synchronization sources for third party items
-    #[derive(Serialize, Deserialize, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, ValueEnum, Debug, EnumFromStr!, EnumDisplay!)]
-    pub enum ThirdPartyItemSyncSourceKind {
-        Todoist,
-        TickTick,
-        Linear,
-        Github,
-    }
+// Synchronization sources for third party items
+#[derive(
+    Serialize,
+    Deserialize,
+    Copy,
+    Clone,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    ValueEnum,
+    Debug,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+)]
+pub enum ThirdPartyItemSyncSourceKind {
+    Todoist,
+    TickTick,
+    Linear,
+    Github,
 }
 
-macro_attr! {
-    #[derive(Serialize, Deserialize, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, ValueEnum, Debug, EnumFromStr!, EnumDisplay!)]
-    pub enum ThirdPartyItemSourceKind {
-        Todoist,
-        TickTick,
-        SlackReaction,
-        SlackThread,
-        LinearIssue,
-        LinearNotification,
-        GithubNotification,
-        GoogleMailThread,
-        GoogleCalendarEvent,
-        GoogleDriveComment,
-        NotionComment,
-        NotionBlock,
-        WebPage,
-    }
+#[derive(
+    Serialize,
+    Deserialize,
+    Copy,
+    Clone,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    ValueEnum,
+    Debug,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+)]
+pub enum ThirdPartyItemSourceKind {
+    Todoist,
+    TickTick,
+    SlackReaction,
+    SlackThread,
+    LinearIssue,
+    LinearNotification,
+    GithubNotification,
+    GoogleMailThread,
+    GoogleCalendarEvent,
+    GoogleDriveComment,
+    NotionComment,
+    NotionBlock,
+    WebPage,
 }
 
 impl TryFrom<IntegrationProviderKind> for ThirdPartyItemSyncSourceKind {
@@ -410,5 +435,56 @@ mod tests {
             first_message.parent.last_read,
             Some(last_message.origin.ts.clone())
         );
+    }
+}
+
+#[cfg(test)]
+mod enum_string_forms_tests {
+    use super::*;
+    use crate::utils::enum_string_forms::assert_enum_string_forms;
+
+    #[test]
+    fn third_party_item_kind_keeps_its_string_forms() {
+        assert_enum_string_forms::<ThirdPartyItemKind>(&[
+            "TodoistItem",
+            "TickTickItem",
+            "SlackReaction",
+            "SlackThread",
+            "LinearIssue",
+            "LinearNotification",
+            "GithubNotification",
+            "GoogleMailThread",
+            "GoogleCalendarEvent",
+            "GoogleDriveComment",
+            "NotionComment",
+            "NotionBlock",
+            "WebPage",
+        ]);
+    }
+
+    #[test]
+    fn third_party_item_sync_source_kind_keeps_its_string_forms() {
+        assert_enum_string_forms::<ThirdPartyItemSyncSourceKind>(&[
+            "Todoist", "TickTick", "Linear", "Github",
+        ]);
+    }
+
+    #[test]
+    fn third_party_item_source_kind_keeps_its_string_forms() {
+        assert_enum_string_forms::<ThirdPartyItemSourceKind>(&[
+            "Todoist",
+            "TickTick",
+            "SlackReaction",
+            "SlackThread",
+            "LinearIssue",
+            "LinearNotification",
+            "GithubNotification",
+            "GoogleMailThread",
+            "GoogleCalendarEvent",
+            "GoogleDriveComment",
+            "NotionComment",
+            "NotionBlock",
+            "WebPage",
+        ]);
     }
 }

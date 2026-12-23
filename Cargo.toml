@@ -43,10 +43,8 @@ chrono-tz = { workspace = true }
 clap = { workspace = true }
 email_address = { workspace = true }
 emojis = { workspace = true }
-enum_derive = { workspace = true }
 html-escape = "0.3"
 git-url-parse = { version = "0.6.0", features = ["serde"] }
-macro-attr = { workspace = true }
 notionrs_types = { workspace = true }
 num_enum = "0.7.6"
 openidconnect = { workspace = true }
@@ -115,12 +113,10 @@ chrono-tz = { version = "0.10" }
 clap = { version = "4.6.10", features = ["derive"] }
 email_address = { version = "0.3" }
 emojis = { version = "0.9.1" }
-enum_derive = { version = "0.1.7" }
 http = { version = "1.6.0" }
 itertools = { version = "0.16.0" }
 lazy_static = { version = "1.5.1" }
 log = { version = "0.4.35" }
-macro-attr = { version = "0.2.0" }
 notion-blocks-render = { version = "0.1.0" }
 # Notion API types only (no HTTP client), so the domain crate stays WASM-friendly. Pinned exactly:
 # pre-1.0, and its serde shape is stored in third_party_item data.

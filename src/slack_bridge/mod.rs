@@ -3,6 +3,7 @@ use std::{fmt, str::FromStr};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use slack_morphism::prelude::*;
+use strum::{Display, EnumIter, EnumString, IntoStaticStr};
 use uuid::Uuid;
 
 use crate::{notification::NotificationId, user::UserId};
@@ -37,22 +38,40 @@ impl FromStr for SlackBridgePendingActionId {
     }
 }
 
-macro_attr! {
-    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, EnumFromStr!, EnumDisplay!)]
-    pub enum SlackBridgeActionType {
-        MarkAsRead,
-        Unsubscribe,
-    }
+#[derive(
+    Debug,
+    Serialize,
+    Deserialize,
+    PartialEq,
+    Clone,
+    Eq,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+)]
+pub enum SlackBridgeActionType {
+    MarkAsRead,
+    Unsubscribe,
 }
 
-macro_attr! {
-    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, EnumFromStr!, EnumDisplay!)]
-    pub enum SlackBridgeActionStatus {
-        Pending,
-        Completed,
-        Failed,
-        PermanentlyFailed,
-    }
+#[derive(
+    Debug,
+    Serialize,
+    Deserialize,
+    PartialEq,
+    Clone,
+    Eq,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+)]
+pub enum SlackBridgeActionStatus {
+    Pending,
+    Completed,
+    Failed,
+    PermanentlyFailed,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -81,4 +100,25 @@ pub struct SlackBridgeStatus {
     pub pending_actions_count: i64,
     pub failed_actions_count: i64,
     pub last_completed_at: Option<DateTime<Utc>>,
+}
+
+#[cfg(test)]
+mod enum_string_forms_tests {
+    use super::*;
+    use crate::utils::enum_string_forms::assert_enum_string_forms;
+
+    #[test]
+    fn slack_bridge_action_type_keeps_its_string_forms() {
+        assert_enum_string_forms::<SlackBridgeActionType>(&["MarkAsRead", "Unsubscribe"]);
+    }
+
+    #[test]
+    fn slack_bridge_action_status_keeps_its_string_forms() {
+        assert_enum_string_forms::<SlackBridgeActionStatus>(&[
+            "Pending",
+            "Completed",
+            "Failed",
+            "PermanentlyFailed",
+        ]);
+    }
 }

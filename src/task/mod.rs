@@ -12,6 +12,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
 use serde_with::serde_as;
+use strum::{Display, EnumIter, EnumString, IntoStaticStr};
 use url::Url;
 use uuid::Uuid;
 use validator::Validate;
@@ -300,15 +301,24 @@ impl Display for DueDate {
     }
 }
 
-macro_attr! {
-    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, EnumFromStr!, EnumDisplay!)]
-    #[serde(tag = "type", content = "content")]
-    pub enum PresetDueDate {
-        Today,
-        Tomorrow,
-        ThisWeekend,
-        NextWeek,
-    }
+#[derive(
+    Debug,
+    Serialize,
+    Deserialize,
+    PartialEq,
+    Clone,
+    Eq,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+)]
+#[serde(tag = "type", content = "content")]
+pub enum PresetDueDate {
+    Today,
+    Tomorrow,
+    ThisWeekend,
+    NextWeek,
 }
 
 impl DueDate {
@@ -378,13 +388,24 @@ impl From<NaiveDate> for DueDate {
     }
 }
 
-macro_attr! {
-    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq, EnumFromStr!, EnumDisplay!, JsonSchema)]
-    pub enum TaskStatus {
-        Active,
-        Done,
-        Deleted
-    }
+#[derive(
+    Debug,
+    Serialize,
+    Deserialize,
+    PartialEq,
+    Clone,
+    Copy,
+    Eq,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+    JsonSchema,
+)]
+pub enum TaskStatus {
+    Active,
+    Done,
+    Deleted,
 }
 
 /// Maximum length, in characters, of a task title set by a user.
@@ -547,24 +568,52 @@ impl Display for TaskPriority {
     }
 }
 
-macro_attr! {
-    // Synchronization sources for tasks
-    #[derive(Serialize, Deserialize, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, ValueEnum, Debug, EnumFromStr!, EnumDisplay!, JsonSchema)]
-    pub enum TaskSyncSourceKind {
-        Todoist,
-        TickTick,
-        Linear
-    }
+// Synchronization sources for tasks
+#[derive(
+    Serialize,
+    Deserialize,
+    Copy,
+    Clone,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    ValueEnum,
+    Debug,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+    JsonSchema,
+)]
+pub enum TaskSyncSourceKind {
+    Todoist,
+    TickTick,
+    Linear,
 }
 
-macro_attr! {
-    #[derive(Serialize, Deserialize, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, ValueEnum, Debug, EnumFromStr!, EnumDisplay!, JsonSchema)]
-    pub enum TaskSourceKind {
-        Todoist,
-        TickTick,
-        Slack,
-        Linear
-    }
+#[derive(
+    Serialize,
+    Deserialize,
+    Copy,
+    Clone,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    ValueEnum,
+    Debug,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+    JsonSchema,
+)]
+pub enum TaskSourceKind {
+    Todoist,
+    TickTick,
+    Slack,
+    Linear,
 }
 
 impl TryFrom<ThirdPartyItemSourceKind> for TaskSourceKind {
@@ -956,5 +1005,36 @@ mod tests {
                 DueDate::Date(NaiveDate::from_ymd_opt(2024, 1, 15).unwrap())
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod enum_string_forms_tests {
+    use super::*;
+    use crate::utils::enum_string_forms::assert_enum_string_forms;
+
+    #[test]
+    fn preset_due_date_keeps_its_string_forms() {
+        assert_enum_string_forms::<PresetDueDate>(&[
+            "Today",
+            "Tomorrow",
+            "ThisWeekend",
+            "NextWeek",
+        ]);
+    }
+
+    #[test]
+    fn task_status_keeps_its_string_forms() {
+        assert_enum_string_forms::<TaskStatus>(&["Active", "Done", "Deleted"]);
+    }
+
+    #[test]
+    fn task_sync_source_kind_keeps_its_string_forms() {
+        assert_enum_string_forms::<TaskSyncSourceKind>(&["Todoist", "TickTick", "Linear"]);
+    }
+
+    #[test]
+    fn task_source_kind_keeps_its_string_forms() {
+        assert_enum_string_forms::<TaskSourceKind>(&["Todoist", "TickTick", "Slack", "Linear"]);
     }
 }
