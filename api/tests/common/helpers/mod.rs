@@ -1,5 +1,6 @@
 use std::{collections::HashMap, env, fs, sync::Arc};
 
+use chrono::{DateTime, Utc};
 use openidconnect::{ClientId, IntrospectionUrl, IssuerUrl};
 use rstest::*;
 use sqlx::{PgPool, Postgres, Transaction};
@@ -47,6 +48,7 @@ pub use crate::common::{db_connection, redis_storage, settings, tracing_setup};
 
 pub mod auth;
 pub mod billing;
+pub mod data_encryption;
 pub mod integration_connection;
 pub mod jobs;
 pub mod mailer;
@@ -680,6 +682,14 @@ pub async fn set_audit_actor(transaction: &mut Transaction<'_, Postgres>, actor:
         .execute(&mut **transaction)
         .await
         .expect("Failed to set the audit actor");
+}
+
+pub async fn backdate_creation_audit_events(app: &TestedApp, created_at: DateTime<Utc>) {
+    sqlx::query("UPDATE audit_event SET created_at = $1 WHERE action = 'Created'")
+        .bind(created_at)
+        .execute(&*app.repository.pool)
+        .await
+        .unwrap();
 }
 
 pub fn fixture_path(fixture_file_name: &str) -> String {

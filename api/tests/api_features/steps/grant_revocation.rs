@@ -1,7 +1,6 @@
 use cucumber::{gherkin::Step, given, then, when};
 use pretty_assertions::assert_eq;
 use serde_json::json;
-use uuid::Uuid;
 use wiremock::{
     Mock, MockGuard, ResponseTemplate,
     matchers::{basic_auth, body_json, body_string_contains, header, method, path},
@@ -28,7 +27,8 @@ use crate::{
         TestedApp,
         integration_connection::{
             OAuthCredentialFixture, create_and_mock_integration_connection,
-            github_oauth_credential, google_mail_oauth_credential, linear_oauth_credential,
+            expire_oauth_access_token, fetch_grant_revocations, github_oauth_credential,
+            google_mail_oauth_credential, linear_oauth_credential, make_grant_revocations_due,
             notion_oauth_credential, slack_oauth_credential, ticktick_oauth_credential,
         },
     },
@@ -116,14 +116,7 @@ async fn i_have_a_rotating_slack_connection(world: &mut ApiWorld) {
 async fn its_access_token_expired(world: &mut ApiWorld) {
     let id = world.connections.granted.as_ref().unwrap().id;
     let app = world.app.get().await;
-    sqlx::query(
-        "UPDATE oauth_credential SET access_token_expires_at = NOW() - INTERVAL '1 hour' \
-         WHERE integration_connection_id = $1",
-    )
-    .bind(id.0)
-    .execute(&*app.repository.pool)
-    .await
-    .unwrap();
+    expire_oauth_access_token(app, id).await;
 }
 
 async fn slack_revocation(
@@ -365,10 +358,7 @@ async fn i_connect_it_again(world: &mut ApiWorld) {
 #[when("the waiting revocations come due")]
 async fn the_waiting_revocations_come_due(world: &mut ApiWorld) {
     let app = world.app.get().await;
-    sqlx::query("UPDATE oauth_grant_revocation SET next_attempt_at = NOW()")
-        .execute(&*app.repository.pool)
-        .await
-        .unwrap();
+    make_grant_revocations_due(app).await;
 }
 
 #[when(expr = "the revocation retry job runs, allowing {int} attempts")]
@@ -466,25 +456,20 @@ struct Revocation {
 async fn stored_revocations(world: &mut ApiWorld) -> Vec<Revocation> {
     let granted = world.connections.granted.as_ref().map(|c| c.id.0);
     let app = world.app.get().await;
-    sqlx::query_as::<_, (String, i32, bool, Option<Uuid>)>(
-        "SELECT status::TEXT, attempts, encrypted_access_token IS NOT NULL, integration_connection_id \
-         FROM oauth_grant_revocation ORDER BY created_at",
-    )
-    .fetch_all(&*app.repository.pool)
-    .await
-    .unwrap()
-    .into_iter()
-    .map(|(status, attempts, has_tokens, connection_id)| Revocation {
-        status,
-        attempts,
-        tokens: if has_tokens { "kept" } else { "erased" }.to_string(),
-        connection: match connection_id {
-            None => "none".to_string(),
-            Some(id) if Some(id) == granted => "mine".to_string(),
-            Some(id) => format!("{id}"),
-        },
-    })
-    .collect()
+    fetch_grant_revocations(app)
+        .await
+        .into_iter()
+        .map(|(status, attempts, has_tokens, connection_id)| Revocation {
+            status,
+            attempts,
+            tokens: if has_tokens { "kept" } else { "erased" }.to_string(),
+            connection: match connection_id {
+                None => "none".to_string(),
+                Some(id) if Some(id) == granted => "mine".to_string(),
+                Some(id) => format!("{id}"),
+            },
+        })
+        .collect()
 }
 
 #[then("the stored revocations are")]

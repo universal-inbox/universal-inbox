@@ -7,18 +7,16 @@ async fn my_access_token_was_stored_in_the_legacy_format(world: &mut ApiWorld) {
     let connection_id = todoist_connection_id(world);
     let settings = settings();
     let app = world.app.get().await;
-    sqlx::query(
-        "UPDATE oauth_credential SET encrypted_access_token = $1 WHERE integration_connection_id = $2",
+    set_stored_access_token(
+        app,
+        connection_id,
+        legacy_encrypt_token(
+            todoist_oauth_credential().access_token.as_str(),
+            connection_id.as_bytes(),
+            key_1(&settings),
+        ),
     )
-    .bind(legacy_encrypt_token(
-        todoist_oauth_credential().access_token.as_str(),
-        connection_id.as_bytes(),
-        key_1(&settings),
-    ))
-    .bind(connection_id)
-    .execute(&*app.repository.pool)
-    .await
-    .unwrap();
+    .await;
 }
 
 #[then(
