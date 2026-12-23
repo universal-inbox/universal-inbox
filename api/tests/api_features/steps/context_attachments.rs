@@ -1,4 +1,6 @@
-use cucumber::{gherkin::Step, given, then, when};
+use std::str::FromStr;
+
+use cucumber::{Parameter, gherkin::Step, given, then, when};
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use url::Url;
@@ -10,7 +12,7 @@ use wiremock::{
 
 use universal_inbox::{
     audit::{AuditActor, AuditUserChannel},
-    context::{AttachableKind, Attachment, AttachmentId},
+    context::{AttachableKind, Attachment, AttachmentIcon, AttachmentId, AttachmentKind},
     integration_connection::{IntegrationConnection, IntegrationConnectionStatus},
     notification::NotificationSyncSourceKind,
     user::UserId,
@@ -57,8 +59,101 @@ async fn mount_page(world: &mut ApiWorld, id: &str, response: ResponseTemplate) 
         .await;
 }
 
+#[derive(Clone, Copy, Debug)]
+enum NotionIcon {
+    MapEmoji,
+    OutsideImage,
+    NotionHostedImage,
+    JavascriptLink,
+}
+
+impl Parameter for NotionIcon {
+    const REGEX: &'static str =
+        "a map emoji|an outside image|a Notion-hosted image|a javascript: image link";
+    const NAME: &'static str = "notion_icon";
+}
+
+impl FromStr for NotionIcon {
+    type Err = String;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        match name {
+            "a map emoji" => Ok(Self::MapEmoji),
+            "an outside image" => Ok(Self::OutsideImage),
+            "a Notion-hosted image" => Ok(Self::NotionHostedImage),
+            "a javascript: image link" => Ok(Self::JavascriptLink),
+            other => Err(format!("Unknown Notion icon {other:?}")),
+        }
+    }
+}
+
+impl NotionIcon {
+    fn page_icon(self) -> serde_json::Value {
+        match self {
+            Self::MapEmoji => json!({ "type": "emoji", "emoji": "🗺️" }),
+            Self::OutsideImage => {
+                json!({ "type": "external", "external": { "url": "https://example.com/map.png" } })
+            }
+            Self::NotionHostedImage => json!({
+                "type": "file",
+                "file": {
+                    "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/map.png",
+                    "expiry_time": "2026-12-01T11:00:00Z"
+                }
+            }),
+            Self::JavascriptLink => {
+                json!({ "type": "external", "external": { "url": "javascript:alert(1)" } })
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct ShownIcon(Option<AttachmentIcon>);
+
+impl Parameter for ShownIcon {
+    const REGEX: &'static str = "the map emoji|the outside image|no icon";
+    const NAME: &'static str = "shown_icon";
+}
+
+impl FromStr for ShownIcon {
+    type Err = String;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        match name {
+            "the map emoji" => Ok(Self(Some(AttachmentIcon::Emoji("🗺️".to_string())))),
+            "the outside image" => Ok(Self(Some(
+                AttachmentIcon::image(Url::parse("https://example.com/map.png").unwrap()).unwrap(),
+            ))),
+            "no icon" => Ok(Self(None)),
+            other => Err(format!("Unknown shown icon {other:?}")),
+        }
+    }
+}
+
 #[given(expr = "Notion shares the page {string}, under the page {string}")]
 async fn notion_shares_a_page(world: &mut ApiWorld, title: String, parent_title: String) {
+    mount_shared_page(world, &title, &parent_title, serde_json::Value::Null).await;
+}
+
+#[given(
+    expr = "Notion shares the page {string}, under the page {string}, with {notion_icon} as its icon"
+)]
+async fn notion_shares_a_page_with_an_icon(
+    world: &mut ApiWorld,
+    title: String,
+    parent_title: String,
+    icon: NotionIcon,
+) {
+    mount_shared_page(world, &title, &parent_title, icon.page_icon()).await;
+}
+
+async fn mount_shared_page(
+    world: &mut ApiWorld,
+    title: &str,
+    parent_title: &str,
+    icon: serde_json::Value,
+) {
     mount_page(
         world,
         PAGE_ID,
@@ -68,7 +163,8 @@ async fn notion_shares_a_page(world: &mut ApiWorld, title: String, parent_title:
             "url": notion_url(),
             "last_edited_time": "2026-12-01T10:00:00Z",
             "parent": { "type": "page_id", "page_id": PARENT_PAGE_ID },
-            "properties": page_title(&title)
+            "icon": icon,
+            "properties": page_title(title)
         })),
     )
     .await;
@@ -80,7 +176,7 @@ async fn notion_shares_a_page(world: &mut ApiWorld, title: String, parent_title:
             "id": PARENT_PAGE_ID,
             "url": format!("https://www.notion.so/Team-{PARENT_PAGE_ID}"),
             "parent": { "type": "workspace", "workspace": true },
-            "properties": page_title(&parent_title)
+            "properties": page_title(parent_title)
         })),
     )
     .await;
@@ -278,6 +374,27 @@ async fn the_owner_lists_attachments(
         })
         .collect();
     assert_eq!(actual, expected);
+}
+
+#[then(expr = "the Notion page attached to the context {string} shows {shown_icon}")]
+async fn the_notion_page_shows_the_icon(world: &mut ApiWorld, name: String, shown: ShownIcon) {
+    let attachments = attachments_of(world, "context", &name).await;
+    let icons: Vec<(String, AttachmentKind, Option<AttachmentIcon>)> = attachments
+        .iter()
+        .map(|attachment| {
+            (
+                attachment.url().to_string(),
+                attachment.kind(),
+                attachment
+                    .enrichment()
+                    .and_then(|enrichment| enrichment.icon.clone()),
+            )
+        })
+        .collect();
+    assert_eq!(
+        icons,
+        vec![(notion_url(), AttachmentKind::ThirdPartyItem, shown.0)]
+    );
 }
 
 async fn attachment_id_of(world: &mut ApiWorld, kind: &str, name: &str, url: &str) -> AttachmentId {

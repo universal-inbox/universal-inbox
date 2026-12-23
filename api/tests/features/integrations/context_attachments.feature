@@ -42,6 +42,28 @@ Feature: Attachments of a context
         | title   | kind           | breadcrumb | url      |
         | Roadmap | ThirdPartyItem | Team       | {notion} |
 
+    Scenario Outline: A Notion page shows its icon when the icon is an emoji or an outside image
+      Given I am connected to Notion, syncing only my mentions
+      And Notion shares the page "Roadmap", under the page "Team", with <icon> as its icon
+      When I add the Notion page link to the context "Work"
+      Then the Notion page attached to the context "Work" shows <shown>
+
+      Examples:
+        | icon                     | shown             |
+        | a map emoji              | the map emoji     |
+        | an outside image         | the outside image |
+        | a Notion-hosted image    | no icon           |
+        | a javascript: image link | no icon           |
+
+    Scenario: A Notion page without an icon is enriched with no icon
+      Given I am connected to Notion, syncing only my mentions
+      And Notion shares the page "Roadmap", under the page "Team"
+      When I add the Notion page link to the context "Work"
+      Then the context "Work" lists these attachments, in this order:
+        | title   | kind           | breadcrumb | url      |
+        | Roadmap | ThirdPartyItem | Team       | {notion} |
+      And the Notion page attached to the context "Work" shows no icon
+
     Scenario: A page the integration cannot read stays a plain link
       Given I am connected to Notion, syncing only my mentions
       And Notion does not share that page with my integration

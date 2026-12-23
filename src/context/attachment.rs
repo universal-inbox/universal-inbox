@@ -44,6 +44,56 @@ pub struct AttachmentEnrichment {
     pub last_edited_at: Option<DateTime<Utc>>,
     /// The titles of the parents, from the root down to the parent of the item
     pub breadcrumb: Vec<String>,
+    #[serde(default)]
+    pub icon: Option<AttachmentIcon>,
+}
+
+/// The icon a provider shows next to an item.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]
+#[serde(tag = "type", content = "content")]
+pub enum AttachmentIcon {
+    Emoji(String),
+    Image(IconImageUrl),
+}
+
+impl AttachmentIcon {
+    /// An image icon: only an http(s) link is accepted.
+    pub fn image(url: Url) -> Result<Self, ContextError> {
+        Ok(AttachmentIcon::Image(IconImageUrl::try_from(url)?))
+    }
+}
+
+/// The http(s) link of an image icon.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]
+#[serde(try_from = "Url")]
+pub struct IconImageUrl(Url);
+
+impl TryFrom<Url> for IconImageUrl {
+    type Error = ContextError;
+
+    fn try_from(url: Url) -> Result<Self, Self::Error> {
+        check_http_url(&url)?;
+        Ok(IconImageUrl(url))
+    }
+}
+
+impl IconImageUrl {
+    pub fn url(&self) -> &Url {
+        &self.0
+    }
+}
+
+fn check_http_url(url: &Url) -> Result<(), ContextError> {
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err(ContextError::InvalidAttachmentUrl(format!(
+            "scheme {}",
+            url.scheme()
+        )));
+    }
+    if url.host_str().is_none_or(str::is_empty) {
+        return Err(ContextError::InvalidAttachmentUrl("no host".to_string()));
+    }
+    Ok(())
 }
 
 /// Deserialization shape of [`Attachment`], validated through [`Attachment::from_parts`]
@@ -117,15 +167,7 @@ impl Attachment {
         created_at: DateTime<Utc>,
         updated_at: DateTime<Utc>,
     ) -> Result<Self, ContextError> {
-        if !matches!(url.scheme(), "http" | "https") {
-            return Err(ContextError::InvalidAttachmentUrl(format!(
-                "scheme {}",
-                url.scheme()
-            )));
-        }
-        if url.host_str().is_none_or(str::is_empty) {
-            return Err(ContextError::InvalidAttachmentUrl("no host".to_string()));
-        }
+        check_http_url(&url)?;
         let title = title
             .map(|title| title.trim().to_string())
             .filter(|title| !title.is_empty());
@@ -246,8 +288,46 @@ mod tests {
                 title: "Roadmap".to_string(),
                 last_edited_at: None,
                 breadcrumb: vec!["Team".to_string()],
+                icon: Some(AttachmentIcon::Emoji("🗺️".to_string())),
             },
         }
+    }
+
+    #[rstest]
+    #[case(AttachmentIcon::Emoji("🗺️".to_string()))]
+    #[case(AttachmentIcon::image(Url::parse("https://example.com/icon.png").unwrap()).unwrap())]
+    fn test_an_icon_round_trips(#[case] icon: AttachmentIcon) {
+        let round_trip: AttachmentIcon =
+            serde_json::from_value(serde_json::to_value(&icon).unwrap()).unwrap();
+        assert_eq!(round_trip, icon);
+    }
+
+    #[rstest]
+    #[case("javascript:alert(1)")]
+    #[case("data:image/png;base64,AAAA")]
+    #[case("file:///etc/passwd")]
+    fn test_an_image_icon_must_be_an_http_link(#[case] url: &str) {
+        assert!(matches!(
+            AttachmentIcon::image(Url::parse(url).unwrap()),
+            Err(ContextError::InvalidAttachmentUrl(_))
+        ));
+        assert!(
+            serde_json::from_value::<AttachmentIcon>(
+                serde_json::json!({ "type": "Image", "content": url })
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn test_an_enrichment_stored_without_an_icon_has_none() {
+        let enrichment: AttachmentEnrichment = serde_json::from_value(serde_json::json!({
+            "title": "Roadmap",
+            "last_edited_at": null,
+            "breadcrumb": ["Team"]
+        }))
+        .unwrap();
+        assert_eq!(enrichment.icon, None);
     }
 
     #[rstest]
