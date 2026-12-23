@@ -240,9 +240,7 @@ fn reaches_tracing(cx: &LateContext<'_>, expr: &Expr<'_>) -> bool {
                 {
                     return true;
                 }
-                if written_in_source(parent.span)
-                    && !holds_text(cx.typeck_results().expr_ty(parent))
-                {
+                if reduces_to_scalar(cx, parent, child) {
                     return false;
                 }
             }
@@ -254,14 +252,29 @@ fn reaches_tracing(cx: &LateContext<'_>, expr: &Expr<'_>) -> bool {
     false
 }
 
+/// `address.len()`, `address == other`, `!flag`: a source-written operation on `child` that yields
+/// a number, a `bool`, a `char` or `()`. Code generated around `child` (by `#[instrument]`) is not
+/// one.
+fn reduces_to_scalar(cx: &LateContext<'_>, parent: &Expr<'_>, child: HirId) -> bool {
+    let operates_on_child = match parent.kind {
+        ExprKind::MethodCall(_, receiver, ..) => receiver.hir_id == child,
+        ExprKind::Binary(..) | ExprKind::Unary(..) => true,
+        _ => false,
+    };
+    operates_on_child
+        && written_in_source(parent.span)
+        && !holds_text(cx.typeck_results().expr_ty(parent))
+}
+
 /// Whether `span` comes from a logging macro (or `#[instrument]`) whose invocation, as written,
-/// contains `argument`. An `#[instrument]` wraps the whole function body, but only its own
-/// attribute holds the fields it records.
+/// starts `argument`. An `#[instrument]` wraps the whole function body, but only its own
+/// attribute holds the fields it records. Only the start is compared: `#[instrument]` gives a
+/// field a span that runs from the attribute to the function's parameter of the same name.
 fn logging_macro_takes(cx: &LateContext<'_>, span: Span, argument: Span) -> bool {
     macro_backtrace(span).any(|call| {
         let name = cx.tcx.item_name(call.def_id);
         (name.as_str() == INSTRUMENT || LOGGING_MACROS.contains(&name.as_str()))
-            && call.span.contains(argument)
+            && call.span.contains(argument.shrink_to_lo())
     })
 }
 
