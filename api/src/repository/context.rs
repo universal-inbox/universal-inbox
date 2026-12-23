@@ -47,8 +47,9 @@ pub trait ContextRepository {
     ///   empty note (through `create_context_with_note`);
     /// - mirrored and the name, the archive state or the inbox flag differs: renamed, archived or
     ///   unarchived (through [`ContextStatus::apply`]) and flagged, upstream owns all three;
+    /// - mirrored and `Tombstoned`: restored, the same project came back;
     /// - mirrored and all match: `Untouched`, nothing is written;
-    /// - not mirrored, or `Tombstoned`: `Untouched`.
+    /// - not mirrored: `Untouched`.
     ///
     /// The parent and note are never changed here.
     async fn upsert_mirrored_context(
@@ -419,7 +420,6 @@ impl ContextRepository for Repository {
             .as_ref()
             .is_some_and(|binding| binding.mirrored);
         if !owned_by_upstream
-            || existing.status == ContextStatus::Tombstoned
             || (existing.name == name
                 && existing.status == upstream_status
                 && existing.is_inbox == is_inbox)
@@ -429,6 +429,12 @@ impl ContextRepository for Repository {
 
         let status = match (existing.status, upstream_status) {
             (from, to) if from == to => Ok(from),
+            (ContextStatus::Tombstoned, ContextStatus::Archived) => ContextStatus::Tombstoned
+                .apply(ContextStatusChange::Restore)
+                .and_then(|restored| restored.apply(ContextStatusChange::Archive)),
+            (ContextStatus::Tombstoned, _) => {
+                ContextStatus::Tombstoned.apply(ContextStatusChange::Restore)
+            }
             (from, ContextStatus::Archived) => from.apply(ContextStatusChange::Archive),
             (from, _) => from.apply(ContextStatusChange::Unarchive),
         }

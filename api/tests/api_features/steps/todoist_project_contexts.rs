@@ -374,6 +374,13 @@ fn the_sync_failed_with(world: &mut ApiWorld, message: String) {
     );
 }
 
+#[when(
+    "I sync the tasks of my Todoist connection once more, which reports no item and cannot list the projects"
+)]
+async fn i_sync_once_more_with_no_item_and_no_projects(world: &mut ApiWorld) {
+    sync_with_no_item(world, ProjectsAnswer::Failing, SyncRun::Forced).await;
+}
+
 #[when("the cached list of Todoist projects expires")]
 async fn the_cached_list_of_projects_expires(world: &mut ApiWorld) {
     let app = world.app.get().await;
