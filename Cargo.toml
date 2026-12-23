@@ -8,6 +8,9 @@ license.workspace = true
 [workspace]
 members = ["api", "web"]
 
+[workspace.metadata.dylint]
+libraries = [{ path = "lints/ui_lints" }]
+
 [workspace.package]
 version = "0.1.0"
 edition = "2024"

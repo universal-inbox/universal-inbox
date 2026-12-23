@@ -1,0 +1,9 @@
+[target.'cfg(all())']
+linker = "dylint-link"
+
+[unstable]
+profile-rustflags = true
+
+# filetime 0.2.30 calls fs::set_times, still unstable on this nightly (universal-inbox-rvao.2)
+[profile.dev.package.filetime]
+rustflags = ["-Zcrate-attr=feature(fs_set_times)"]
