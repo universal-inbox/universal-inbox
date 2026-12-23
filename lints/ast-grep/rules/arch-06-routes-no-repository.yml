@@ -1,0 +1,64 @@
+id: arch-06-routes-no-repository
+language: rust
+severity: error
+message: Route handlers call services, never a repository or an integration
+note: |
+  A handler parses input, opens and commits a transaction, calls one service
+  method and maps the result. Name no repository module, no type whose name
+  ends in Repository, no repository field, nothing from crate::integrations,
+  and read no field of a service (its repository, client or sub-service): call
+  a service method instead. Add the service method you need.
+files:
+  - api/src/routes/**
+  - api/src/billing/routes.rs
+  - api/src/mcp/**
+ignores:
+  # 2026-12-22: Slack emoji reach-through, fixed in P6.6 (universal-inbox-rvao.44)
+  - api/src/routes/integration_connection.rs
+  # 2026-12-22: Notion webhook handling moves to a service with the integration redesign
+  - api/src/routes/webhook.rs
+rule:
+  any:
+    - kind: field_identifier
+      regex: "^repository$"
+    - any:
+        - kind: identifier
+        - kind: type_identifier
+      regex: "Repository$"
+    - kind: identifier
+      regex: "^repository$"
+      any:
+        - inside:
+            kind: use_declaration
+            stopBy: end
+        - inside:
+            any:
+              - kind: scoped_identifier
+              - kind: scoped_type_identifier
+    - kind: identifier
+      regex: "^integrations$"
+      any:
+        - follows:
+            regex: "^::$"
+            follows:
+              regex: "^(crate|super(::super)*)$"
+        - all:
+            - not:
+                follows:
+                  regex: "^::$"
+            - inside:
+                kind: use_list
+                stopBy: end
+                inside:
+                  kind: scoped_use_list
+                  has:
+                    field: path
+                    regex: "^(crate|super(::super)*)$"
+    - kind: field_expression
+      has:
+        field: value
+        regex: '(^|[._])service(\.(read|write)\(\)\.await)?$'
+      not:
+        inside:
+          kind: call_expression
+          field: function

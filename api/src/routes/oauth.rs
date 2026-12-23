@@ -3,7 +3,6 @@ use std::sync::Arc;
 use crate::middlewares::jwt_auth::{Authenticated, MaybeAuthenticated};
 use actix_web::{HttpResponse, Scope, web};
 use anyhow::Context;
-use secrecy::SecretBox;
 use serde::Deserialize;
 use tokio::sync::RwLock;
 use tracing::error;
@@ -12,7 +11,6 @@ use universal_inbox::{integration_connection::IntegrationConnectionId, user::Use
 
 use crate::{
     configuration::Settings,
-    integrations::oauth2::AuthorizationCode,
     universal_inbox::{
         UniversalInboxError, integration_connection::service::IntegrationConnectionService,
     },
@@ -204,13 +202,7 @@ pub async fn oauth_callback(
     };
 
     match service
-        .complete_oauth_callback(
-            &mut transaction,
-            &SecretBox::new(Box::new(AuthorizationCode(code.to_string()))),
-            state,
-            &cache,
-            user_id,
-        )
+        .complete_oauth_callback(&mut transaction, code, state, &cache, user_id)
         .await
     {
         Ok(()) => {

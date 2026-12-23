@@ -3086,7 +3086,7 @@ impl IntegrationConnectionService {
     pub async fn complete_oauth_callback(
         &self,
         executor: &mut Transaction<'_, Postgres>,
-        authorization_code: &SecretBox<AuthorizationCode>,
+        authorization_code: &str,
         state: &str,
         cache: &Cache,
         user_id: UserId,
@@ -3157,7 +3157,7 @@ impl IntegrationConnectionService {
             .oauth2_flow_service
             .exchange_code_for_token(
                 provider,
-                authorization_code,
+                &SecretBox::new(Box::new(AuthorizationCode(authorization_code.to_string()))),
                 state_data.pkce_verifier.as_ref(),
             )
             .await?;

@@ -82,7 +82,6 @@ pub async fn get_billing_state(
     settings: web::Data<Settings>,
     authenticated: Authenticated<Claims>,
 ) -> Result<HttpResponse, UniversalInboxError> {
-    use crate::billing::repository::BillingRepository;
     let user_id = authenticated.user_id()?;
 
     let mut transaction = billing_service
@@ -105,7 +104,6 @@ pub async fn get_billing_state(
     // reflected). The plan is derived from this row instead of a second
     // `get_user_plan` round-trip on the same table.
     let sub = billing_service
-        .repository
         .get_user_subscription(&mut transaction, user_id)
         .await?;
     let plan = sub
@@ -114,12 +112,10 @@ pub async fn get_billing_state(
         .unwrap_or(Plan::Free);
 
     let used = billing_service
-        .integration_counter
-        .count_validated_for_user(&mut transaction, user_id)
+        .count_validated_integrations(&mut transaction, user_id)
         .await?;
     let paused_by_plan = billing_service
-        .integration_counter
-        .count_plan_paused_for_user(&mut transaction, user_id)
+        .count_plan_paused_integrations(&mut transaction, user_id)
         .await?;
 
     let cancel_at_period_end = sub
@@ -271,10 +267,7 @@ pub async fn stripe_webhook(
         }
     };
 
-    let event = match billing_service
-        .stripe
-        .verify_webhook_signature(payload, signature)
-    {
+    let event = match billing_service.verify_webhook_signature(payload, signature) {
         Ok(e) => e,
         Err(err) => {
             warn!("Rejected invalid Stripe webhook: {err}");
@@ -287,7 +280,6 @@ pub async fn stripe_webhook(
     current_span.record(attr::STRIPE_EVENT_ID, event.id.as_str());
     current_span.record(attr::STRIPE_EVENT_TYPE, event.type_.as_str());
 
-    use crate::billing::repository::BillingRepository;
     use crate::billing::stripe::StripeEventKind;
 
     // Fetch any subscription state this event needs from Stripe *before*
@@ -314,7 +306,7 @@ pub async fn stripe_webhook(
         _ => None,
     };
     let prefetched = match subscription_to_fetch {
-        Some(sub_id) => Some(billing_service.stripe.fetch_subscription(&sub_id).await?),
+        Some(sub_id) => Some(billing_service.fetch_subscription(&sub_id).await?),
         None => None,
     };
 
@@ -324,7 +316,6 @@ pub async fn stripe_webhook(
         .context("Failed to create transaction while processing Stripe webhook")?;
 
     let newly_recorded = billing_service
-        .repository
         .record_stripe_event(&mut transaction, &event.id, &event.type_)
         .await?;
 
