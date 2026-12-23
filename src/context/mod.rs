@@ -23,7 +23,7 @@ pub use attachment::*;
 pub use ownership::*;
 
 /// A named place work belongs to. Contexts form a tree and each has exactly one [`Note`].
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]
 pub struct Context {
     pub id: ContextId,
     pub user_id: UserId,
@@ -106,7 +106,7 @@ impl Context {
 
 /// Link between a context and the upstream project it mirrors. It is made on the provider's
 /// `source_id`, never on the project name.
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]
 #[serde(try_from = "ContextBindingData")]
 pub struct ContextBinding {
     /// A task service: Todoist or TickTick (see [`ContextBinding::new`])
@@ -118,7 +118,7 @@ pub struct ContextBinding {
 }
 
 /// Deserialization shape of [`ContextBinding`], validated through [`ContextBinding::new`]
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 struct ContextBindingData {
     provider: IntegrationProviderKind,
     source_id: ProjectId,
@@ -367,17 +367,26 @@ pub fn summarize_contexts(contexts: &[Context]) -> HashMap<ContextId, ContextSum
         .collect()
 }
 
-/// A context in the tree, with what a client may write to it
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
+/// A context in the tree, with what a client may write to it and what it holds
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]
 pub struct ContextNode {
     #[serde(flatten)]
     pub context: Context,
     #[serde(flatten)]
     pub capabilities: ContextCapabilities,
+    #[serde(flatten)]
+    pub counts: ContextCounts,
+}
+
+/// What a context holds itself, not counting its child contexts
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq, Default, JsonSchema)]
+pub struct ContextCounts {
+    pub attachment_count: usize,
+    pub active_task_count: usize,
 }
 
 /// A context with everything it holds
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, JsonSchema)]
 pub struct ContextDetail {
     #[serde(flatten)]
     pub node: ContextNode,
@@ -411,8 +420,12 @@ macro_attr! {
 
 /// The contexts of `contexts` with `status` (`None`: every one), each with the ancestors it has in
 /// `contexts`, whatever their status, so that every `parent_id` of the tree is in the tree. The
-/// order of `contexts` is kept.
-pub fn context_tree(contexts: &[Context], status: Option<ContextStatus>) -> Vec<ContextNode> {
+/// order of `contexts` is kept. A context missing from `counts` holds nothing.
+pub fn context_tree(
+    contexts: &[Context],
+    status: Option<ContextStatus>,
+    counts: &HashMap<ContextId, ContextCounts>,
+) -> Vec<ContextNode> {
     let by_id: HashMap<ContextId, &Context> = contexts.iter().map(|c| (c.id, c)).collect();
     let parent_of = |context: &Context| context.parent_id.and_then(|id| by_id.get(&id).copied());
     let mut kept: HashSet<ContextId> = HashSet::new();
@@ -433,12 +446,13 @@ pub fn context_tree(contexts: &[Context], status: Option<ContextStatus>) -> Vec<
         .map(|context| ContextNode {
             context: context.clone(),
             capabilities: context_capabilities(context, parent_of(context)),
+            counts: counts.get(&context.id).copied().unwrap_or_default(),
         })
         .collect()
 }
 
 /// The markdown note of a context. Universal Inbox owns its body.
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]
 pub struct Note {
     pub id: NoteId,
     pub context_id: ContextId,
@@ -448,7 +462,7 @@ pub struct Note {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]
 #[serde(tag = "type", content = "content")]
 pub enum NoteBackend {
     Local,
@@ -456,7 +470,7 @@ pub enum NoteBackend {
 }
 
 /// Where an external note lives. Opaque to the storage so that adding a backend needs no migration.
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, JsonSchema)]
 #[serde(try_from = "NoteBackendBindingData")]
 pub struct NoteBackendBinding {
     kind: String,
@@ -464,7 +478,7 @@ pub struct NoteBackendBinding {
 }
 
 /// Deserialization shape of [`NoteBackendBinding`], validated through [`NoteBackendBinding::new`]
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 struct NoteBackendBindingData {
     kind: String,
     binding: serde_json::Value,
@@ -799,7 +813,7 @@ mod tests {
             let home = context("Home", None, ContextStatus::Active);
             let contexts = vec![old, kept, gone, home];
 
-            let tree = context_tree(&contexts, Some(ContextStatus::Active));
+            let tree = context_tree(&contexts, Some(ContextStatus::Active), &HashMap::new());
 
             assert_eq!(names(&tree), vec!["Old", "Kept", "Home"]);
             let ids: HashSet<ContextId> = tree.iter().map(|node| node.context.id).collect();
@@ -816,7 +830,10 @@ mod tests {
             let kept = context("Kept", Some(&old), ContextStatus::Active);
             let contexts = vec![old, kept];
 
-            assert_eq!(names(&context_tree(&contexts, None)), vec!["Old", "Kept"]);
+            assert_eq!(
+                names(&context_tree(&contexts, None, &HashMap::new())),
+                vec!["Old", "Kept"]
+            );
         }
 
         #[test]
@@ -827,7 +844,11 @@ mod tests {
             let contexts = vec![a, b];
 
             assert_eq!(
-                names(&context_tree(&contexts, Some(ContextStatus::Active))),
+                names(&context_tree(
+                    &contexts,
+                    Some(ContextStatus::Active),
+                    &HashMap::new()
+                )),
                 vec!["A", "B"]
             );
         }

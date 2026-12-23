@@ -18,6 +18,14 @@ Feature: The MCP endpoint
       | list_tasks                      |
       | update_task                     |
       | search_audit_log                |
+      | list_contexts                   |
+      | get_context                     |
+      | create_context                  |
+      | add_attachment                  |
+      | read_note                       |
+      | write_note                      |
+      | archive_context                 |
+      | activate_context                |
 
   Scenario: Nobody else can read, use or close the MCP session of a user
     Given an MCP session is open with my API token

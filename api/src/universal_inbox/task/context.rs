@@ -11,9 +11,9 @@ use uuid::Uuid;
 
 use universal_inbox::{
     context::{
-        AttachableKind, Context, ContextBinding, ContextCreation, ContextDetail, ContextId,
-        ContextNode, ContextStatus, ContextStatusChange, ContextWriteError, NOTE_BODY_MAX_BYTES,
-        Note, NoteBackend, NoteId, UpstreamCreationFailure, UpstreamProvider,
+        AttachableKind, Context, ContextBinding, ContextCounts, ContextCreation, ContextDetail,
+        ContextId, ContextNode, ContextStatus, ContextStatusChange, ContextWriteError,
+        NOTE_BODY_MAX_BYTES, Note, NoteBackend, NoteId, UpstreamCreationFailure, UpstreamProvider,
         check_context_archive, check_context_rename, check_context_reparent, context_capabilities,
         context_tree, plan_context_creation, plan_keep_as_local, upstream_creation_failed_message,
     },
@@ -193,7 +193,8 @@ impl TaskService {
     }
 
     /// The context tree of the user: the contexts with `status` (`None`: every one), with their
-    /// ancestors whatever their status, so that every `parent_id` is in the tree
+    /// ancestors whatever their status, so that every `parent_id` is in the tree, each with the
+    /// number of attachments and active tasks it holds
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -209,7 +210,11 @@ impl TaskService {
             .repository
             .list_contexts_for_user(executor, user_id)
             .await?;
-        Ok(context_tree(&contexts, status))
+        let counts = self
+            .repository
+            .count_context_contents(executor, user_id)
+            .await?;
+        Ok(context_tree(&contexts, status, &counts))
     }
 
     /// The context `id` with its attachments, its active tasks and its note
@@ -248,6 +253,10 @@ impl TaskService {
         Ok(ContextDetail {
             node: ContextNode {
                 capabilities: context_capabilities(&context, parent.as_ref()),
+                counts: ContextCounts {
+                    attachment_count: attachments.len(),
+                    active_task_count: tasks.len(),
+                },
                 context,
             },
             attachments,
