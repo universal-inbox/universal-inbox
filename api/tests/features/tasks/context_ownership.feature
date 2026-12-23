@@ -128,3 +128,9 @@ Feature: Contexts are written under their ownership
       Given I own the context "Home", under no context
       When I rename my context "Home" to ""
       Then the app answers 400
+
+    Scenario: Without billing, the contexts Universal Inbox owns are not limited
+      Given I own the context "Home", under no context
+      And I own the context "Garden", under no context
+      When I create the context "Office"
+      Then the app answers 201

@@ -279,6 +279,7 @@ format = "Pretty"
 #
 # [application.billing.free_plan]
 # max_integration_connections = 2          # default 2
+# max_active_contexts = 2                  # default 2 (contexts mirrored from a task manager don't count)
 # notification_sync_interval_in_minutes = 1440  # default 1440 (once a day)
 # task_sync_interval_in_minutes = 1440          # default 1440 (once a day)
 # rollout_grace_days = 30                       # default 30
