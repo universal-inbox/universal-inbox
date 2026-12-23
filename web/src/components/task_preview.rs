@@ -291,7 +291,7 @@ pub fn get_task_action_buttons(task: ReadSignal<Task>, show_shortcut: bool) -> V
             show_shortcut,
             onclick: move |_| {
                 context().task_service
-                    .send(TaskCommand::Complete(task().id));
+                    .send(TaskCommand::Complete(task().id, None));
             },
             icon_class: "icon-[lucide--check-circle]"
         }
