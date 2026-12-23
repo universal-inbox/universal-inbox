@@ -113,7 +113,7 @@ version = "0.2.22"
 criteria = "safe-to-deploy"
 
 [[exemptions.ammonia]]
-version = "4.2.6"
+version = "4.2.7"
 criteria = "safe-to-deploy"
 
 [[exemptions.android_system_properties]]
