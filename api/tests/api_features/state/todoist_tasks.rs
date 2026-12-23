@@ -15,4 +15,5 @@ pub struct TodoistTasks {
     pub status: Option<StatusCode>,
     pub listed: usize,
     pub requests_noted: Option<usize>,
+    pub sync_error: Option<String>,
 }
