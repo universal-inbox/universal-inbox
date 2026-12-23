@@ -4,7 +4,7 @@ use chrono::{DateTime, Timelike, Utc};
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 use serde_with::serde_as;
-use strum::{Display, EnumIter, EnumString, IntoStaticStr};
+use strum::{Display, EnumDiscriminants, EnumIter, EnumString, IntoStaticStr};
 use url::Url;
 use uuid::Uuid;
 
@@ -86,8 +86,12 @@ impl HasHtmlUrl for ThirdPartyItem {
 
 pub type ThirdPartyItemId = TypedId<Uuid, ThirdPartyItem>;
 
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, EnumDiscriminants)]
 #[serde(tag = "type", content = "content")]
+#[strum_discriminants(
+    name(ThirdPartyItemKind),
+    derive(EnumString, Display, EnumIter, IntoStaticStr)
+)]
 pub enum ThirdPartyItemData {
     TodoistItem(Box<TodoistItem>),
     TickTickItem(Box<TickTickItem>),
@@ -106,39 +110,8 @@ pub enum ThirdPartyItemData {
 
 impl ThirdPartyItemData {
     pub fn kind(&self) -> ThirdPartyItemKind {
-        match self {
-            ThirdPartyItemData::TodoistItem(_) => ThirdPartyItemKind::TodoistItem,
-            ThirdPartyItemData::TickTickItem(_) => ThirdPartyItemKind::TickTickItem,
-            ThirdPartyItemData::SlackReaction(_) => ThirdPartyItemKind::SlackReaction,
-            ThirdPartyItemData::SlackThread(_) => ThirdPartyItemKind::SlackThread,
-            ThirdPartyItemData::LinearIssue(_) => ThirdPartyItemKind::LinearIssue,
-            ThirdPartyItemData::LinearNotification(_) => ThirdPartyItemKind::LinearNotification,
-            ThirdPartyItemData::GithubNotification(_) => ThirdPartyItemKind::GithubNotification,
-            ThirdPartyItemData::GoogleMailThread(_) => ThirdPartyItemKind::GoogleMailThread,
-            ThirdPartyItemData::GoogleCalendarEvent(_) => ThirdPartyItemKind::GoogleCalendarEvent,
-            ThirdPartyItemData::GoogleDriveComment(_) => ThirdPartyItemKind::GoogleDriveComment,
-            ThirdPartyItemData::NotionComment(_) => ThirdPartyItemKind::NotionComment,
-            ThirdPartyItemData::NotionBlock(_) => ThirdPartyItemKind::NotionBlock,
-            ThirdPartyItemData::WebPage(_) => ThirdPartyItemKind::WebPage,
-        }
+        self.into()
     }
-}
-
-#[derive(Copy, Clone, PartialEq, Debug, EnumString, Display, EnumIter, IntoStaticStr)]
-pub enum ThirdPartyItemKind {
-    TodoistItem,
-    TickTickItem,
-    SlackReaction,
-    SlackThread,
-    LinearIssue,
-    LinearNotification,
-    GithubNotification,
-    GoogleMailThread,
-    GoogleCalendarEvent,
-    GoogleDriveComment,
-    NotionComment,
-    NotionBlock,
-    WebPage,
 }
 
 pub trait ThirdPartyItemSource: IntegrationProviderSource {
