@@ -3413,12 +3413,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "enum_derive"
-version = "0.1.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "406ac2a8c9eedf8af9ee1489bee9e50029278a6456c740f7454cf8a158abc816"
-
-[[package]]
 name = "enumset"
 version = "1.1.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5348,12 +5342,6 @@ dependencies = [
  "nix 0.32.0",
  "windows-sys 0.61.2",
 ]
-
-[[package]]
-name = "macro-attr"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "00e51c6f0e2bf862b01b3d784fc32b02feb248a69062c51fb0b6d14cd526cc2a"
 
 [[package]]
 name = "macro-string"
@@ -10475,10 +10463,8 @@ dependencies = [
  "clap",
  "email_address 0.3.1",
  "emojis 0.9.1",
- "enum_derive",
  "git-url-parse",
  "html-escape 0.3.1",
- "macro-attr",
  "notionrs_types",
  "num_enum",
  "openidconnect",
@@ -10536,7 +10522,6 @@ dependencies = [
  "cucumber",
  "email_address 0.3.1",
  "enum-display",
- "enum_derive",
  "format_serde_error",
  "futures",
  "governor",
@@ -10552,7 +10537,6 @@ dependencies = [
  "libtest-mimic",
  "log",
  "lzma-rust2",
- "macro-attr",
  "mailgen",
  "oauth2",
  "once_cell",
@@ -10592,6 +10576,7 @@ dependencies = [
  "slack-blocks-render",
  "slack-morphism",
  "sqlx",
+ "strum",
  "subtle",
  "tabled",
  "thiserror 2.0.21",

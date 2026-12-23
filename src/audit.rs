@@ -9,6 +9,7 @@ use std::{collections::BTreeMap, fmt, str::FromStr};
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use strum::{Display, EnumIter, EnumString, IntoStaticStr};
 use uuid::Uuid;
 
 use crate::{integration_connection::provider::IntegrationProviderKind, user::UserId};
@@ -43,34 +44,70 @@ impl FromStr for AuditEventId {
     }
 }
 
-macro_attr! {
-    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq, Hash, EnumFromStr!, EnumDisplay!, JsonSchema)]
-    pub enum AuditEntityKind {
-        Notification,
-        Task,
-    }
+#[derive(
+    Debug,
+    Serialize,
+    Deserialize,
+    PartialEq,
+    Clone,
+    Copy,
+    Eq,
+    Hash,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+    JsonSchema,
+)]
+pub enum AuditEntityKind {
+    Notification,
+    Task,
 }
 
-macro_attr! {
-    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq, Hash, EnumFromStr!, EnumDisplay!, JsonSchema)]
-    pub enum AuditAction {
-        Created,
-        Updated,
-        Removed,
-    }
+#[derive(
+    Debug,
+    Serialize,
+    Deserialize,
+    PartialEq,
+    Clone,
+    Copy,
+    Eq,
+    Hash,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+    JsonSchema,
+)]
+pub enum AuditAction {
+    Created,
+    Updated,
+    Removed,
 }
 
-macro_attr! {
-    /// The kind of change an event carries, used to filter the audit log.
-    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq, Hash, EnumFromStr!, EnumDisplay!, JsonSchema)]
-    pub enum AuditChangeKind {
-        Created,
-        Status,
-        Snoozed,
-        SetAside,
-        TaskLink,
-        Removed,
-    }
+/// The kind of change an event carries, used to filter the audit log.
+#[derive(
+    Debug,
+    Serialize,
+    Deserialize,
+    PartialEq,
+    Clone,
+    Copy,
+    Eq,
+    Hash,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+    JsonSchema,
+)]
+pub enum AuditChangeKind {
+    Created,
+    Status,
+    Snoozed,
+    SetAside,
+    TaskLink,
+    Removed,
 }
 
 impl AuditChangeKind {
@@ -127,19 +164,31 @@ pub enum AuditActor {
     Unknown,
 }
 
-macro_attr! {
-    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq, Hash, EnumFromStr!, EnumDisplay!, JsonSchema)]
-    pub enum AuditActorKind {
-        User,
-        ApiKey,
-        Extension,
-        Mcp,
-        System,
-        Webhook,
-        Agent,
-        Cli,
-        Unknown,
-    }
+#[derive(
+    Debug,
+    Serialize,
+    Deserialize,
+    PartialEq,
+    Clone,
+    Copy,
+    Eq,
+    Hash,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+    JsonSchema,
+)]
+pub enum AuditActorKind {
+    User,
+    ApiKey,
+    Extension,
+    Mcp,
+    System,
+    Webhook,
+    Agent,
+    Cli,
+    Unknown,
 }
 
 impl AuditActor {
@@ -268,5 +317,43 @@ mod tests {
                 .to_string();
             assert_eq!(actor.kind().to_string(), tag);
         }
+    }
+}
+
+#[cfg(test)]
+mod enum_string_forms_tests {
+    use super::*;
+    use crate::utils::enum_string_forms::assert_enum_string_forms;
+
+    #[test]
+    fn audit_entity_kind_keeps_its_string_forms() {
+        assert_enum_string_forms::<AuditEntityKind>(&["Notification", "Task"]);
+    }
+
+    #[test]
+    fn audit_action_keeps_its_string_forms() {
+        assert_enum_string_forms::<AuditAction>(&["Created", "Updated", "Removed"]);
+    }
+
+    #[test]
+    fn audit_change_kind_keeps_its_string_forms() {
+        assert_enum_string_forms::<AuditChangeKind>(&[
+            "Created", "Status", "Snoozed", "SetAside", "TaskLink", "Removed",
+        ]);
+    }
+
+    #[test]
+    fn audit_actor_kind_keeps_its_string_forms() {
+        assert_enum_string_forms::<AuditActorKind>(&[
+            "User",
+            "ApiKey",
+            "Extension",
+            "Mcp",
+            "System",
+            "Webhook",
+            "Agent",
+            "Cli",
+            "Unknown",
+        ]);
     }
 }

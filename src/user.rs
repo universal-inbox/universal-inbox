@@ -6,6 +6,7 @@ use email_address::EmailAddress;
 use secrecy::{CloneableSecret, ExposeSecret, SecretBox, SerializableSecret, zeroize::Zeroize};
 use serde::{Deserialize, Serialize};
 use serde_with::serde_as;
+use strum::{Display, EnumIter, EnumString, IntoStaticStr};
 use uuid::Uuid;
 use validator::Validate;
 
@@ -399,14 +400,25 @@ impl FromStr for PasswordResetToken {
     }
 }
 
-macro_attr! {
-    #[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Hash, EnumFromStr!, EnumDisplay!)]
-    pub enum UserAuthKind {
-        Local,
-        OIDCGoogleAuthorizationCode,
-        OIDCAuthorizationCodePKCE,
-        Passkey,
-    }
+#[derive(
+    Debug,
+    Serialize,
+    Deserialize,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+)]
+pub enum UserAuthKind {
+    Local,
+    OIDCGoogleAuthorizationCode,
+    OIDCAuthorizationCodePKCE,
+    Passkey,
 }
 
 /// Frontend-safe representation of a user's authentication method (no secrets exposed).
@@ -540,5 +552,21 @@ mod user_patch_validation_tests {
     fn unknown_fields_are_rejected() {
         assert!(serde_json::from_str::<UserPatch>(r#"{"first_name": "John", "id": "x"}"#).is_err());
         assert!(serde_json::from_str::<UserPatch>(r#"{"first_name": "John"}"#).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod enum_string_forms_tests {
+    use super::*;
+    use crate::utils::enum_string_forms::assert_enum_string_forms;
+
+    #[test]
+    fn user_auth_kind_keeps_its_string_forms() {
+        assert_enum_string_forms::<UserAuthKind>(&[
+            "Local",
+            "OIDCGoogleAuthorizationCode",
+            "OIDCAuthorizationCodePKCE",
+            "Passkey",
+        ]);
     }
 }

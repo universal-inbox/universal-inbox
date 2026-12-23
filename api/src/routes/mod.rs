@@ -240,7 +240,7 @@ mod tests {
     fn is_client_error_matches_the_http_status_class() {
         let errors = vec![
             UniversalInboxError::InvalidEnumData {
-                source: enum_derive::ParseEnumError,
+                source: strum::ParseError::VariantNotFound,
                 output: String::new(),
             },
             UniversalInboxError::InvalidUrlData {

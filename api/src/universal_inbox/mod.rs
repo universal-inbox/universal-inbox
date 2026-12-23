@@ -40,7 +40,7 @@ pub enum UniversalInboxError {
     #[error("Error while parsing enum")]
     InvalidEnumData {
         #[source]
-        source: enum_derive::ParseEnumError,
+        source: strum::ParseError,
         output: String,
     },
     #[error("Error while parsing URL")]

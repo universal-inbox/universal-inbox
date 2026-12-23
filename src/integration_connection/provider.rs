@@ -2,6 +2,7 @@ use anyhow::{Result, anyhow};
 use clap::ValueEnum;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use strum::{Display, EnumIter, EnumString, IntoStaticStr};
 
 use crate::{
     integration_connection::{
@@ -540,21 +541,34 @@ pub trait IntegrationProviderSource {
     fn get_integration_provider_kind(&self) -> IntegrationProviderKind;
 }
 
-macro_attr! {
-    // tag: New notification integration
-    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq, EnumFromStr!, EnumDisplay!, Hash, ValueEnum, JsonSchema)]
-    pub enum IntegrationProviderKind {
-        Github,
-        Linear,
-        GoogleCalendar,
-        GoogleDrive,
-        GoogleMail,
-        Notion,
-        Slack,
-        Todoist,
-        TickTick,
-        API,
-    }
+// tag: New notification integration
+#[derive(
+    Debug,
+    Serialize,
+    Deserialize,
+    PartialEq,
+    Clone,
+    Copy,
+    Eq,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+    Hash,
+    ValueEnum,
+    JsonSchema,
+)]
+pub enum IntegrationProviderKind {
+    Github,
+    Linear,
+    GoogleCalendar,
+    GoogleDrive,
+    GoogleMail,
+    Notion,
+    Slack,
+    Todoist,
+    TickTick,
+    API,
 }
 
 impl IntegrationProviderKind {
@@ -604,5 +618,27 @@ impl IntegrationProviderKind {
             }
             IntegrationProviderKind::API => IntegrationConnectionConfig::API,
         }
+    }
+}
+
+#[cfg(test)]
+mod enum_string_forms_tests {
+    use super::*;
+    use crate::utils::enum_string_forms::assert_enum_string_forms;
+
+    #[test]
+    fn integration_provider_kind_keeps_its_string_forms() {
+        assert_enum_string_forms::<IntegrationProviderKind>(&[
+            "Github",
+            "Linear",
+            "GoogleCalendar",
+            "GoogleDrive",
+            "GoogleMail",
+            "Notion",
+            "Slack",
+            "Todoist",
+            "TickTick",
+            "API",
+        ]);
     }
 }

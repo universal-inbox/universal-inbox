@@ -6,7 +6,7 @@ use clap::ValueEnum;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_with::serde_as;
-use strum::{Display, EnumIter, EnumString};
+use strum::{Display, EnumIter, EnumString, IntoStaticStr};
 use url::Url;
 use uuid::Uuid;
 
@@ -221,48 +221,87 @@ impl FromStr for NotificationId {
     }
 }
 
-macro_attr! {
-    #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy, Eq, EnumFromStr!, EnumDisplay!, JsonSchema)]
-    pub enum NotificationStatus {
-        Unread,
-        Read,
-        Deleted,
-        Unsubscribed,
-    }
+#[derive(
+    Debug,
+    Serialize,
+    Deserialize,
+    PartialEq,
+    Clone,
+    Copy,
+    Eq,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+    JsonSchema,
+)]
+pub enum NotificationStatus {
+    Unread,
+    Read,
+    Deleted,
+    Unsubscribed,
 }
 
-macro_attr! {
-    // tag: New notification integration
-    // Synchronization sources for notifications
-    #[derive(Serialize, Deserialize, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, ValueEnum, Debug, EnumFromStr!, EnumDisplay!, JsonSchema)]
-    pub enum NotificationSyncSourceKind {
-        Github,
-        Linear,
-        GoogleMail,
-        GoogleDrive,
-        Notion,
-        Slack,
-        Todoist,
-        TickTick
-    }
+// tag: New notification integration
+// Synchronization sources for notifications
+#[derive(
+    Serialize,
+    Deserialize,
+    Copy,
+    Clone,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    ValueEnum,
+    Debug,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+    JsonSchema,
+)]
+pub enum NotificationSyncSourceKind {
+    Github,
+    Linear,
+    GoogleMail,
+    GoogleDrive,
+    Notion,
+    Slack,
+    Todoist,
+    TickTick,
 }
 
-macro_attr! {
-    // tag: New notification integration
-    // notification sources, either direct or from tasks
-    #[derive(Serialize, Deserialize, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, ValueEnum, Debug, EnumFromStr!, EnumDisplay!, EnumIter, JsonSchema)]
-    pub enum NotificationSourceKind {
-        Github,
-        Todoist,
-        TickTick,
-        Linear,
-        GoogleMail,
-        GoogleCalendar,
-        GoogleDrive,
-        Notion,
-        Slack,
-        API,
-    }
+// tag: New notification integration
+// notification sources, either direct or from tasks
+#[derive(
+    Serialize,
+    Deserialize,
+    Copy,
+    Clone,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    ValueEnum,
+    Debug,
+    EnumString,
+    Display,
+    EnumIter,
+    IntoStaticStr,
+    JsonSchema,
+)]
+pub enum NotificationSourceKind {
+    Github,
+    Todoist,
+    TickTick,
+    Linear,
+    GoogleMail,
+    GoogleCalendar,
+    GoogleDrive,
+    Notion,
+    Slack,
+    API,
 }
 
 impl TryFrom<ThirdPartyItemSourceKind> for NotificationSourceKind {
@@ -391,4 +430,50 @@ pub enum NotificationListOrder {
     #[default]
     UpdatedAtAsc,
     UpdatedAtDesc,
+}
+
+#[cfg(test)]
+mod enum_string_forms_tests {
+    use super::*;
+    use crate::utils::enum_string_forms::assert_enum_string_forms;
+
+    #[test]
+    fn notification_status_keeps_its_string_forms() {
+        assert_enum_string_forms::<NotificationStatus>(&[
+            "Unread",
+            "Read",
+            "Deleted",
+            "Unsubscribed",
+        ]);
+    }
+
+    #[test]
+    fn notification_sync_source_kind_keeps_its_string_forms() {
+        assert_enum_string_forms::<NotificationSyncSourceKind>(&[
+            "Github",
+            "Linear",
+            "GoogleMail",
+            "GoogleDrive",
+            "Notion",
+            "Slack",
+            "Todoist",
+            "TickTick",
+        ]);
+    }
+
+    #[test]
+    fn notification_source_kind_keeps_its_string_forms() {
+        assert_enum_string_forms::<NotificationSourceKind>(&[
+            "Github",
+            "Todoist",
+            "TickTick",
+            "Linear",
+            "GoogleMail",
+            "GoogleCalendar",
+            "GoogleDrive",
+            "Notion",
+            "Slack",
+            "API",
+        ]);
+    }
 }

@@ -9,12 +9,6 @@ use url::Url;
 use integration_connection::provider::IntegrationProviderKind;
 use utils::base64::{decode_base64, encode_base64};
 
-#[macro_use]
-extern crate macro_attr;
-
-#[macro_use]
-extern crate enum_derive;
-
 pub mod audit;
 pub mod auth;
 pub mod billing;
