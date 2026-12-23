@@ -839,7 +839,7 @@ impl UniversalInboxMcpServer {
     #[tool(
         name = "add_attachment",
         title = "Add attachment",
-        description = "Attach an http(s) link at the end of the attachments of a context (context_id) or of a task (task_id). Give exactly one of the two. When a connected provider recognises the link (for example a Notion page), the attachment is enriched with its title and breadcrumb; otherwise it is a plain link. Returns the attachment.",
+        description = "Attach an http(s) link at the end of the attachments of a context (context_id) or of a task (task_id). Give exactly one of the two. When a connected provider recognises the link (for example a Notion page), the attachment is enriched with its title, icon and breadcrumb; otherwise it is a plain link. Returns the attachment.",
         output_schema = add_attachment_output_schema(),
         annotations(destructive_hint = false)
     )]

@@ -143,6 +143,28 @@ pub struct RawNotionPage {
     pub parent: Option<RawNotionBlockParent>,
     #[serde(default)]
     pub properties: HashMap<String, Value>,
+    #[serde(default)]
+    pub icon: Option<RawNotionIcon>,
+}
+
+/// A page icon. Notion-hosted images (`file`, `custom_emoji`) are signed links that expire
+/// within the hour, so they are read as `Other`.
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum RawNotionIcon {
+    Emoji {
+        emoji: String,
+    },
+    External {
+        external: RawNotionExternalFile,
+    },
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+pub struct RawNotionExternalFile {
+    pub url: String,
 }
 
 #[derive(Deserialize, Debug)]
