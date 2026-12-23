@@ -7,16 +7,9 @@ async fn my_email_is_stored_encrypted(world: &mut ApiWorld) {
     let user_id = world.user().id;
     let lowercase = world.my_email().expose().to_string().to_lowercase();
     let app = world.app.get().await;
-    let row = sqlx::query(r#"SELECT email_enc, email_hash FROM "user" WHERE id = $1"#)
-        .bind(user_id.0)
-        .fetch_one(&*app.repository.pool)
-        .await
-        .unwrap();
-    assert!(!contains(&row.get::<Vec<u8>, _>("email_enc"), "Secret"));
-    assert_eq!(
-        row.get::<String, _>("email_hash"),
-        google_account_id(&lowercase)
-    );
+    let (email_enc, email_hash) = stored_email(app, user_id).await;
+    assert!(!contains(&email_enc, "Secret"));
+    assert_eq!(email_hash, google_account_id(&lowercase));
 }
 
 #[then(expr = "a user with the email {string} cannot be created, as it already exists")]

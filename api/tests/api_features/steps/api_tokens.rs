@@ -7,7 +7,9 @@ use uuid::Uuid;
 use universal_inbox::auth::auth_token::AuthenticationToken;
 
 use crate::{
-    helpers::auth::fetch_auth_tokens_for_user,
+    helpers::auth::{
+        expire_authentication_token, fetch_auth_tokens_for_user, fetch_authentication_token_as_text,
+    },
     steps::reauthentication::create_api_token,
     world::{ApiWorld, Response},
 };
@@ -82,13 +84,7 @@ async fn the_app_stores_only_a_digest(world: &mut ApiWorld) {
     };
     let app = world.app.get().await;
     let mut transaction = app.repository.begin().await.unwrap();
-    let row_as_text: String = sqlx::query_scalar(
-        "SELECT row_to_json(authentication_token)::text FROM authentication_token WHERE id = $1",
-    )
-    .bind(id.0)
-    .fetch_one(&mut *transaction)
-    .await
-    .unwrap();
+    let row_as_text = fetch_authentication_token_as_text(&mut transaction, id).await;
     transaction.commit().await.unwrap();
     assert!(
         !row_as_text.contains(&raw_token),
@@ -147,12 +143,6 @@ async fn the_stored_expiry_passes(world: &mut ApiWorld) {
     let id = api_token(world).id.clone();
     let app = world.app.get().await;
     let mut transaction = app.repository.begin().await.unwrap();
-    sqlx::query(
-        "UPDATE authentication_token SET expire_at = now() - interval '1 day' WHERE id = $1",
-    )
-    .bind(id.0)
-    .execute(&mut *transaction)
-    .await
-    .unwrap();
+    expire_authentication_token(&mut transaction, id).await;
     transaction.commit().await.unwrap();
 }

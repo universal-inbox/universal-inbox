@@ -1,0 +1,208 @@
+id: test-03-no-sql-in-test-steps
+snapshots:
+  "async fn ping(pool: &PgPool) {\n    sqlx::query_scalar!(\"SELECT 1\").fetch_one(pool).await.unwrap();\n}\n":
+    labels:
+    - source: sqlx::query_scalar
+      style: primary
+      start: 35
+      end: 53
+    - source: sqlx
+      style: secondary
+      start: 35
+      end: 39
+    - source: query_scalar
+      style: secondary
+      start: 41
+      end: 53
+  "async fn touch(app: &TestedApp) {\n    sqlx::query(\"UPDATE notification SET updated_at = NOW()\").execute(&*app.repository.pool).await.unwrap();\n}\n":
+    labels:
+    - source: sqlx::query
+      style: primary
+      start: 38
+      end: 49
+    - source: sqlx
+      style: secondary
+      start: 38
+      end: 42
+    - source: query
+      style: secondary
+      start: 44
+      end: 49
+  "async fn wipe(pool: &PgPool) { sqlx::Executor::execute(pool, \"DELETE FROM task\").await.unwrap(); }\n":
+    labels:
+    - source: sqlx::Executor
+      style: primary
+      start: 31
+      end: 45
+    - source: sqlx
+      style: secondary
+      start: 31
+      end: 35
+    - source: Executor
+      style: secondary
+      start: 37
+      end: 45
+  "async fn wipe(pool: &PgPool) { sqlx::raw_sql(\"DELETE FROM task\").execute(pool).await.unwrap(); }\n":
+    labels:
+    - source: sqlx::raw_sql
+      style: primary
+      start: 31
+      end: 44
+    - source: sqlx
+      style: secondary
+      start: 31
+      end: 35
+    - source: raw_sql
+      style: secondary
+      start: 37
+      end: 44
+  "fn builder() { let builder = sqlx::QueryBuilder::<Postgres>::new(\"SELECT 1\"); }\n":
+    labels:
+    - source: sqlx::QueryBuilder
+      style: primary
+      start: 29
+      end: 47
+    - source: sqlx
+      style: secondary
+      start: 29
+      end: 33
+    - source: QueryBuilder
+      style: secondary
+      start: 35
+      end: 47
+  "fn ping() { ::sqlx::query!(\"SELECT 1\"); }\n":
+    labels:
+    - source: "::sqlx::query"
+      style: primary
+      start: 12
+      end: 25
+    - source: "::sqlx"
+      style: secondary
+      start: 12
+      end: 18
+    - source: query
+      style: secondary
+      start: 20
+      end: 25
+  "fn rows() { let query = sqlx::query_as::<_, (String, i32)>(\"SELECT name, n FROM task\"); }\n":
+    labels:
+    - source: sqlx::query_as
+      style: primary
+      start: 24
+      end: 38
+    - source: sqlx
+      style: secondary
+      start: 24
+      end: 28
+    - source: query_as
+      style: secondary
+      start: 30
+      end: 38
+  "use ::sqlx::*;\n":
+    labels:
+    - source: "::sqlx::*"
+      style: primary
+      start: 4
+      end: 13
+  "use sqlx::*;\n":
+    labels:
+    - source: sqlx::*
+      style: primary
+      start: 4
+      end: 11
+  "use sqlx::Executor;\n":
+    labels:
+    - source: sqlx::Executor
+      style: primary
+      start: 4
+      end: 18
+    - source: sqlx
+      style: secondary
+      start: 4
+      end: 8
+    - source: Executor
+      style: secondary
+      start: 10
+      end: 18
+  "use sqlx::query as q;\n":
+    labels:
+    - source: sqlx::query
+      style: primary
+      start: 4
+      end: 15
+    - source: sqlx
+      style: secondary
+      start: 4
+      end: 8
+    - source: query
+      style: secondary
+      start: 10
+      end: 15
+  "use sqlx::query;\n":
+    labels:
+    - source: sqlx::query
+      style: primary
+      start: 4
+      end: 15
+    - source: sqlx
+      style: secondary
+      start: 4
+      end: 8
+    - source: query
+      style: secondary
+      start: 10
+      end: 15
+  "use sqlx::{Executor, Row};\n":
+    labels:
+    - source: Executor
+      style: primary
+      start: 11
+      end: 19
+    - source: sqlx
+      style: secondary
+      start: 4
+      end: 8
+    - source: sqlx::{Executor, Row}
+      style: secondary
+      start: 4
+      end: 25
+    - source: "{Executor, Row}"
+      style: secondary
+      start: 10
+      end: 25
+  "use sqlx::{query as q, Row};\n":
+    labels:
+    - source: query
+      style: primary
+      start: 11
+      end: 16
+    - source: sqlx
+      style: secondary
+      start: 4
+      end: 8
+    - source: sqlx::{query as q, Row}
+      style: secondary
+      start: 4
+      end: 27
+    - source: "{query as q, Row}"
+      style: secondary
+      start: 10
+      end: 27
+  "use sqlx::{query_scalar, Row};\n":
+    labels:
+    - source: query_scalar
+      style: primary
+      start: 11
+      end: 23
+    - source: sqlx
+      style: secondary
+      start: 4
+      end: 8
+    - source: sqlx::{query_scalar, Row}
+      style: secondary
+      start: 4
+      end: 29
+    - source: "{query_scalar, Row}"
+      style: secondary
+      start: 10
+      end: 29

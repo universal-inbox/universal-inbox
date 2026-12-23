@@ -6,7 +6,6 @@ use ring::{
     rand::{SecureRandom, SystemRandom},
 };
 use secrecy::SecretBox;
-use sqlx::Row;
 use uuid::Uuid;
 
 use email_address::EmailAddress;
@@ -40,8 +39,13 @@ use crate::{
     common::settings,
     helpers::{
         TestedApp,
+        data_encryption::{
+            set_stored_access_token, stored_access_token, stored_email, stored_raw_token_response,
+            stored_task_body_and_search_vector, stored_third_party_item_data,
+        },
         integration_connection::{
-            create_integration_connection, google_account_id, todoist_oauth_credential,
+            create_integration_connection, fetch_provider_user_id, google_account_id,
+            todoist_oauth_credential,
         },
         task::todoist::todoist_item,
         third_party::create_task_third_party_item,
@@ -95,17 +99,6 @@ fn legacy_encrypt_token(plaintext: &str, aad: &[u8], hex_key: &str) -> Vec<u8> {
     )
     .unwrap();
     [nonce.to_vec(), in_out].concat()
-}
-
-async fn stored_access_token(app: &TestedApp, integration_connection_id: Uuid) -> Vec<u8> {
-    sqlx::query(
-        "SELECT encrypted_access_token FROM oauth_credential WHERE integration_connection_id = $1",
-    )
-    .bind(integration_connection_id)
-    .fetch_one(&*app.repository.pool)
-    .await
-    .unwrap()
-    .get("encrypted_access_token")
 }
 
 fn values_on_key(status: &DataEncryptionStatus, column: &str, key: &str) -> i64 {

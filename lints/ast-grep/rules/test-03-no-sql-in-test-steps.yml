@@ -1,0 +1,37 @@
+id: test-03-no-sql-in-test-steps
+language: rust
+severity: error
+message: Test steps hold no raw SQL
+note: |
+  sqlx::query* and sqlx::raw_sql functions and macros, sqlx::QueryBuilder,
+  sqlx::Executor (it runs raw SQL strings) and glob imports of sqlx stay out of api/tests/api_features/steps/**. Move the
+  SQL into a helper under api/tests/common/helpers/ and call it from the step.
+files:
+  - api/tests/api_features/steps/**
+utils:
+  sqlx-path:
+    regex: '^(::)?sqlx$'
+  sql-name:
+    regex: '^(query\w*|raw_sql|QueryBuilder|Executor)$'
+rule:
+  any:
+    - kind: scoped_identifier
+      all:
+        - has:
+            field: path
+            matches: sqlx-path
+        - has:
+            field: name
+            matches: sql-name
+    - kind: identifier
+      matches: sql-name
+      inside:
+        kind: use_list
+        stopBy: end
+        inside:
+          kind: scoped_use_list
+          has:
+            field: path
+            matches: sqlx-path
+    - kind: use_wildcard
+      regex: '^(::)?sqlx::\*$'

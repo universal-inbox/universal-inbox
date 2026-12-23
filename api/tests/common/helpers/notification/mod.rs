@@ -116,6 +116,32 @@ pub async fn set_notification_updated_at(
         .unwrap();
 }
 
+pub async fn set_user_notifications_updated_at(
+    app: &TestedApp,
+    user_id: UserId,
+    updated_at: DateTime<Utc>,
+) {
+    sqlx::query("UPDATE notification SET updated_at = $1 WHERE user_id = $2")
+        .bind(updated_at.naive_utc())
+        .bind(user_id.0)
+        .execute(&*app.repository.pool)
+        .await
+        .unwrap();
+}
+
+pub async fn fetch_notification_set_aside_at(
+    app: &TestedApp,
+    notification_id: NotificationId,
+) -> Option<DateTime<Utc>> {
+    sqlx::query_scalar::<_, Option<DateTime<Utc>>>(
+        "SELECT set_aside_at FROM notification WHERE id = $1",
+    )
+    .bind(notification_id.0)
+    .fetch_one(&*app.repository.pool)
+    .await
+    .expect("Failed to fetch the notification set aside timestamp")
+}
+
 /// The page of Unread notifications in `order_by` order, from `page_token`.
 pub async fn list_notifications_page(
     client: &Client,

@@ -7,7 +7,9 @@ use universal_inbox::user::{EmailValidationToken, UserId};
 
 use crate::{
     common::settings,
-    helpers::user::{get_current_user, get_user_email_validation_token},
+    helpers::user::{
+        backdate_email_validation_sent_at, get_current_user, get_user_email_validation_token,
+    },
     world::{ApiWorld, Response},
 };
 
@@ -146,18 +148,7 @@ async fn my_verification_email_was_sent_over_the_validity_period_ago(world: &mut
         .security
         .email_verification_token_validity_in_hours;
     let app = world.app.get().await;
-    sqlx::query(
-        r#"
-            UPDATE "user"
-            SET email_validation_sent_at = NOW() - make_interval(hours => $2, mins => 1)
-            WHERE id = $1
-        "#,
-    )
-    .bind(user_id.0)
-    .bind(validity_in_hours as i32)
-    .execute(&*app.repository.pool)
-    .await
-    .unwrap();
+    backdate_email_validation_sent_at(app, user_id, validity_in_hours as i32).await;
 }
 
 #[then("the app refuses the link")]

@@ -85,13 +85,10 @@ fn no_plaintext_value_is_left(world: &mut ApiWorld) {
 
 #[then(expr = "the Google Mail connection is pinned to the blind index of {string}")]
 async fn the_connection_is_pinned_to_the_blind_index(world: &mut ApiWorld, address: String) {
-    let id = world.integrations.google_connection.as_ref().unwrap().id.0;
+    let id = world.integrations.google_connection.as_ref().unwrap().id;
     let app = world.app.get().await;
-    let provider_user_id: Option<String> =
-        sqlx::query_scalar("SELECT provider_user_id FROM integration_connection WHERE id = $1")
-            .bind(id)
-            .fetch_one(&*app.repository.pool)
-            .await
-            .unwrap();
-    assert_eq!(provider_user_id, Some(google_account_id(&address)));
+    assert_eq!(
+        fetch_provider_user_id(app, id).await,
+        Some(google_account_id(&address))
+    );
 }

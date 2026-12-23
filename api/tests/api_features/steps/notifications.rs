@@ -32,6 +32,7 @@ use crate::{
                 create_notification_from_linear_notification, sync_linear_notifications_response,
             },
             list_notifications, list_notifications_page, list_only_snoozed_notifications,
+            set_user_notifications_updated_at,
         },
         rest::{
             get_resource, get_resource_response, patch_resource, patch_resource_collection,
@@ -238,12 +239,7 @@ async fn i_have_tied_github_notifications(world: &mut ApiWorld, count: usize) {
     let updated_at = Utc.with_ymd_and_hms(2026, 10, 21, 12, 57, 31).unwrap();
     let user_id = world.user().id;
     let app = world.app.get().await;
-    sqlx::query("UPDATE notification SET updated_at = $1 WHERE user_id = $2")
-        .bind(updated_at.naive_utc())
-        .bind(user_id.0)
-        .execute(&*app.repository.pool)
-        .await
-        .unwrap();
+    set_user_notifications_updated_at(app, user_id, updated_at).await;
     world.notifications.tied_updated_at = Some(updated_at);
     world.notifications.tied.sort_by_key(|id| id.0);
 }
