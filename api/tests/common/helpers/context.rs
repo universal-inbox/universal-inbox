@@ -5,7 +5,9 @@ use sqlx::Row;
 
 use universal_inbox::{
     audit::{AuditActor, AuditEntityKind, AuditEvent, AuditEventFilter, AuditUserChannel},
-    context::{Context, ContextBinding, ContextId, ContextStatus, Note, NoteId},
+    context::{
+        Context, ContextBinding, ContextId, ContextStatus, ContextStatusChange, Note, NoteId,
+    },
     task::{CreateOrUpdateTaskRequest, Task},
     user::UserId,
     utils::default_value::DefaultValue,
@@ -46,12 +48,13 @@ pub async fn create_context(
     user_id: UserId,
     name: &str,
     binding: Option<ContextBinding>,
+    parent_id: Option<ContextId>,
 ) -> Box<Context> {
     let now = Utc::now().trunc_subsecs(6);
     let context = Box::new(Context {
         id: ContextId(Uuid::new_v4()),
         user_id,
-        parent_id: None,
+        parent_id,
         name: name.to_string(),
         binding,
         status: ContextStatus::Active,
@@ -230,4 +233,20 @@ pub async fn update_a_task_without_context(
         .unwrap();
     transaction.commit().await.unwrap();
     status
+}
+
+pub async fn tombstone_context(app: &TestedApp, context_id: ContextId) {
+    let mut transaction = app.repository.begin().await.unwrap();
+    set_audit_actor(
+        &mut transaction,
+        &AuditActor::User {
+            via: AuditUserChannel::Web,
+        },
+    )
+    .await;
+    app.repository
+        .update_context_status(&mut transaction, context_id, ContextStatusChange::Tombstone)
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
 }
