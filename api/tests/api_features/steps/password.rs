@@ -14,7 +14,7 @@ use universal_inbox_api::{mailer::EmailTemplate, universal_inbox::user::model::U
 use crate::{
     helpers::{
         TestedApp,
-        auth::get_user_auth,
+        auth::{backdate_password_reset_sent_at, get_user_auth},
         user::{
             emails_sent_to, front_origin_header, get_current_user_response,
             get_password_reset_token, login_user_response, reset_password_response,
@@ -348,12 +348,6 @@ async fn my_password_reset_email_was_sent_two_hours_ago(world: &mut ApiWorld) {
     let user_id = world.account.user().id;
     let app = world.app.get().await;
     let mut transaction = app.repository.begin().await.unwrap();
-    sqlx::query(
-        "UPDATE user_auth SET password_reset_sent_at = password_reset_sent_at - interval '2 hours' WHERE user_id = $1",
-    )
-    .bind(user_id.0)
-    .execute(&mut *transaction)
-    .await
-    .unwrap();
+    backdate_password_reset_sent_at(&mut transaction, user_id).await;
     transaction.commit().await.unwrap();
 }

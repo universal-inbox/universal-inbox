@@ -1,0 +1,72 @@
+id: test-03-no-sql-in-test-steps
+valid:
+  - |
+    use sqlx::{Row as SqlRow, types::Json as SqlJson};
+  - |
+    use sqlx::Row;
+    #[then("the stored value is encrypted")]
+    async fn stored_value_is_encrypted(world: &mut ApiWorld) {
+        let row = read_encrypted_task_row(&world.app, world.task_id).await;
+        assert!(row.try_get::<Vec<u8>, _>("body_enc").is_ok());
+    }
+  - |
+    fn payload() -> sqlx::types::Json<serde_json::Value> { sqlx::types::Json(serde_json::json!({})) }
+  - |
+    async fn mock(app: &TestedApp) { mock_linear_notifications_query(&app.linear_mock_server, &response).await; }
+  - |
+    fn url(request: &Request) -> &str { request.url.query().unwrap_or_default() }
+  - |
+    use sqlx::{Postgres, Transaction};
+invalid:
+  - |
+    async fn ping(pool: &PgPool) {
+        sqlx::query_scalar!("SELECT 1").fetch_one(pool).await.unwrap();
+    }
+  - |
+    async fn touch(app: &TestedApp) {
+        sqlx::query("UPDATE notification SET updated_at = NOW()").execute(&*app.repository.pool).await.unwrap();
+    }
+  - |
+    fn rows() { let query = sqlx::query_as::<_, (String, i32)>("SELECT name, n FROM task"); }
+  - |
+    fn builder() { let builder = sqlx::QueryBuilder::<Postgres>::new("SELECT 1"); }
+  - |
+    fn ping() { ::sqlx::query!("SELECT 1"); }
+  - |
+    async fn wipe(pool: &PgPool) { sqlx::raw_sql("DELETE FROM task").execute(pool).await.unwrap(); }
+  - |
+    use sqlx::query;
+  - |
+    use sqlx::{query_scalar, Row};
+  - |
+    use sqlx::query as q;
+  - |
+    use sqlx::{query as q, Row};
+  - |
+    use sqlx::Executor;
+  - |
+    use sqlx::{Executor, Row};
+  - |
+    async fn wipe(pool: &PgPool) { sqlx::Executor::execute(pool, "DELETE FROM task").await.unwrap(); }
+  - |
+    use sqlx::*;
+  - |
+    use ::sqlx::*;
+  - |
+    use sqlx as db;
+  - |
+    use ::sqlx as db;
+  - |
+    use sqlx::{self as db, Row};
+  - |
+    use sqlx::{*};
+  - |
+    use sqlx::prelude::*;
+  - |
+    use sqlx::{prelude::*, Row};
+  - |
+    use sqlx::prelude::Executor;
+  - |
+    use sqlx::prelude::{Executor, Row};
+  - |
+    async fn wipe(pool: &PgPool) { sqlx::prelude::Executor::execute(pool, "DELETE FROM task").await.unwrap(); }

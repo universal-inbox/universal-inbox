@@ -64,6 +64,7 @@ use crate::{
             todoist_oauth_credential,
         },
         notification::{
+            fetch_notification_set_aside_at,
             github::{create_notification_from_github_notification, github_notification},
             google_calendar::{
                 create_notification_from_google_calendar_event, google_calendar_event,
@@ -462,13 +463,7 @@ pub async fn fetch_set_aside_at(
     scene: &Scene<'_>,
     notification: &Notification,
 ) -> Option<DateTime<Utc>> {
-    sqlx::query_scalar::<_, Option<DateTime<Utc>>>(
-        "SELECT set_aside_at FROM notification WHERE id = $1",
-    )
-    .bind(notification.id.0)
-    .fetch_one(&*scene.app.repository.pool)
-    .await
-    .expect("Failed to fetch the notification set aside timestamp")
+    fetch_notification_set_aside_at(scene.app, notification.id).await
 }
 
 pub async fn update_integration_connection_config_response(

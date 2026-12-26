@@ -2,6 +2,7 @@ use chrono::{DateTime, Utc};
 use reqwest::{Client, Response};
 use rstest::fixture;
 use slack_morphism::SlackTeamId;
+use uuid::Uuid;
 
 use universal_inbox::{
     integration_connection::{
@@ -436,4 +437,117 @@ pub fn notion_oauth_credential() -> OAuthCredentialFixture {
         provider_user_id: Some("notion_test_user_id".to_string()),
         registered_oauth_scopes: vec![],
     }
+}
+
+pub async fn mark_connection_as_failing(
+    app: &TestedApp,
+    integration_connection_id: IntegrationConnectionId,
+    failing_since: DateTime<Utc>,
+    first_notifications_sync_failed_at: Option<DateTime<Utc>>,
+) {
+    sqlx::query(
+        r#"
+            UPDATE integration_connection
+            SET status = 'Failing',
+                first_notifications_sync_failed_at = $3,
+                updated_at = $2
+            WHERE id = $1
+        "#,
+    )
+    .bind(integration_connection_id.0)
+    .bind(failing_since.naive_utc())
+    .bind(first_notifications_sync_failed_at.map(|failed_at| failed_at.naive_utc()))
+    .execute(&*app.repository.pool)
+    .await
+    .expect("Failed to mark the connection as failing");
+}
+
+pub async fn set_connection_updated_at(
+    app: &TestedApp,
+    integration_connection_id: IntegrationConnectionId,
+    updated_at: DateTime<Utc>,
+) {
+    sqlx::query("UPDATE integration_connection SET updated_at = $2 WHERE id = $1")
+        .bind(integration_connection_id.0)
+        .bind(updated_at.naive_utc())
+        .execute(&*app.repository.pool)
+        .await
+        .unwrap();
+}
+
+pub async fn set_inactivity_warning_sent_at(
+    app: &TestedApp,
+    user_id: UserId,
+    sent_at: DateTime<Utc>,
+) {
+    sqlx::query(
+        "UPDATE integration_connection SET inactivity_warning_sent_at = $2 WHERE user_id = $1",
+    )
+    .bind(user_id.0)
+    .bind(sent_at.naive_utc())
+    .execute(&*app.repository.pool)
+    .await
+    .expect("Failed to set the inactivity warning time");
+}
+
+pub async fn fetch_provider_user_id(
+    app: &TestedApp,
+    integration_connection_id: IntegrationConnectionId,
+) -> Option<String> {
+    sqlx::query_scalar("SELECT provider_user_id FROM integration_connection WHERE id = $1")
+        .bind(integration_connection_id.0)
+        .fetch_one(&*app.repository.pool)
+        .await
+        .unwrap()
+}
+
+pub async fn expire_oauth_access_token(
+    app: &TestedApp,
+    integration_connection_id: IntegrationConnectionId,
+) {
+    sqlx::query(
+        "UPDATE oauth_credential SET access_token_expires_at = NOW() - INTERVAL '1 hour' \
+         WHERE integration_connection_id = $1",
+    )
+    .bind(integration_connection_id.0)
+    .execute(&*app.repository.pool)
+    .await
+    .unwrap();
+}
+
+pub async fn count_oauth_credentials(app: &TestedApp) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM oauth_credential")
+        .fetch_one(&*app.repository.pool)
+        .await
+        .unwrap()
+}
+
+pub async fn count_pending_grant_revocations(
+    app: &TestedApp,
+    integration_connection_id: IntegrationConnectionId,
+) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COUNT(*) FROM oauth_grant_revocation WHERE integration_connection_id = $1 AND status = 'Pending'",
+    )
+    .bind(integration_connection_id.0)
+    .fetch_one(&*app.repository.pool)
+    .await
+    .unwrap()
+}
+
+pub async fn make_grant_revocations_due(app: &TestedApp) {
+    sqlx::query("UPDATE oauth_grant_revocation SET next_attempt_at = NOW()")
+        .execute(&*app.repository.pool)
+        .await
+        .unwrap();
+}
+
+pub async fn fetch_grant_revocations(app: &TestedApp) -> Vec<(String, i32, bool, Option<Uuid>)> {
+    sqlx::query_as::<_, (String, i32, bool, Option<Uuid>)>(
+        "SELECT status::TEXT, attempts, encrypted_access_token IS NOT NULL, integration_connection_id \
+         FROM oauth_grant_revocation ORDER BY created_at",
+    )
+    .fetch_all(&*app.repository.pool)
+    .await
+    .unwrap()
 }
