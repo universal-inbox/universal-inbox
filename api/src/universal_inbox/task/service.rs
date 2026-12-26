@@ -112,6 +112,7 @@ impl TaskService {
         }
     }
 
+    // no-span: transaction plumbing, the caller's span covers it
     pub async fn begin(&self) -> Result<Transaction<'_, Postgres>, UniversalInboxError> {
         self.repository.begin().await
     }
@@ -187,6 +188,14 @@ impl TaskService {
         Ok(())
     }
 
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields(
+            { attr::THIRD_PARTY_ITEM_ID } = synced_third_party_item.id.to_string(),
+            { attr::USER_ID } = user_id.to_string()
+        )
+    )]
     pub async fn apply_synced_task_side_effect(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -976,6 +985,14 @@ impl TaskService {
     }
 
     /// Save a third party item as a task and apply side effects
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields(
+            { attr::THIRD_PARTY_ITEM_ID } = third_party_item.id.to_string(),
+            { attr::USER_ID } = user_id.to_string()
+        )
+    )]
     pub async fn sync_third_party_item_as_task<T, U>(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -1058,6 +1075,14 @@ impl TaskService {
         Ok(upsert_task)
     }
 
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields(
+            { attr::THIRD_PARTY_ITEM_ID } = third_party_item.id.to_string(),
+            { attr::USER_ID } = user_id.to_string()
+        )
+    )]
     pub async fn save_third_party_item_as_task<T, U>(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -1096,6 +1121,7 @@ impl TaskService {
         Ok(upsert_task)
     }
 
+    #[tracing::instrument(level = "debug", skip_all)]
     pub async fn create_or_update_task(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -1146,6 +1172,7 @@ impl TaskService {
         result.record_span_error()
     }
 
+    // no-span: thin wrapper, sync_tasks_for_source has the span
     pub async fn sync_tasks_with_transaction(
         &self,
         source: TaskSyncSourceKind,
@@ -1156,6 +1183,7 @@ impl TaskService {
             .await
     }
 
+    #[tracing::instrument(level = "debug", skip_all, fields({ attr::USER_ID } = user_id.to_string(), { attr::SYNC_FORCE } = force_sync))]
     pub async fn sync_all_tasks(
         &self,
         user_id: UserId,
@@ -1177,6 +1205,7 @@ impl TaskService {
             .collect())
     }
 
+    #[tracing::instrument(level = "debug", skip_all, fields({ attr::SYNC_SOURCE_KIND } = ?source, { attr::SYNC_FORCE } = force_sync))]
     pub async fn sync_tasks_for_all_users(
         &self,
         source: Option<TaskSyncSourceKind>,
@@ -1431,6 +1460,7 @@ impl TaskService {
         }
     }
 
+    // no-span: per-item lookup or insert, called for each task in sync loops
     pub async fn get_or_create_project(
         &self,
         executor: &mut Transaction<'_, Postgres>,

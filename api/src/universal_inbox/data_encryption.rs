@@ -187,6 +187,7 @@ impl DataEncryptionService {
         }
     }
 
+    #[tracing::instrument(level = "debug", skip_all)]
     pub async fn status(&self) -> Result<DataEncryptionStatus, UniversalInboxError> {
         let mut transaction = self.repository.begin().await?;
         let mut status = DataEncryptionStatus::default();
@@ -256,6 +257,7 @@ impl DataEncryptionService {
 
     /// Number of values `encrypt-plaintext` has to process per [`ColumnStatus::column`] name,
     /// without the per key counts of [`Self::status`] (which decrypts the token columns)
+    #[tracing::instrument(level = "debug", skip_all)]
     pub async fn plaintext_counts(&self) -> Result<Vec<(String, i64)>, UniversalInboxError> {
         let mut transaction = self.repository.begin().await?;
         let mut counts = vec![];
@@ -274,6 +276,7 @@ impl DataEncryptionService {
     /// Replace the Google account emails stored before encryption by their blind index, then
     /// check every value can be read with the configured keys. Run before serving (container
     /// entrypoint).
+    // no-span: thin wrapper, encrypt_plaintext_with_progress has the span
     pub async fn encrypt_plaintext(
         &self,
         batch_size: i64,
@@ -283,6 +286,7 @@ impl DataEncryptionService {
     }
 
     /// [`Self::encrypt_plaintext`] reporting its progress to `progress`
+    #[tracing::instrument(level = "debug", skip_all)]
     pub async fn encrypt_plaintext_with_progress(
         &self,
         batch_size: i64,
@@ -350,6 +354,7 @@ impl DataEncryptionService {
 
     /// Re-encrypt with the active key every value sealed with another key (or in the legacy
     /// token format). Online and resumable: run it again after an interruption.
+    // no-span: thin wrapper, reencrypt_with_progress has the span
     pub async fn reencrypt(
         &self,
         batch_size: i64,
@@ -358,6 +363,7 @@ impl DataEncryptionService {
     }
 
     /// [`Self::reencrypt`] reporting its progress to `progress`
+    #[tracing::instrument(level = "debug", skip_all)]
     pub async fn reencrypt_with_progress(
         &self,
         batch_size: i64,

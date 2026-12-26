@@ -1,0 +1,38 @@
+id: trace-03-service-entry-span
+language: rust
+severity: error
+message: "A pub async fn of a service needs #[instrument] or a `// no-span: <reason>` line"
+note: |
+  Service entry points follow the span policy in api/src/observability/spans.rs:
+  an INFO span at a boundary, a DEBUG span for internal I/O. A function that
+  takes no span (a per-item lookup, transaction plumbing, a thin wrapper of a
+  spanned function) says why with a `// no-span: <reason>` line among the
+  attributes and comments just above it.
+files:
+  - api/src/universal_inbox/**/*.rs
+rule:
+  kind: function_item
+  all:
+    - has:
+        kind: visibility_modifier
+        regex: '^pub$'
+    - has:
+        kind: function_modifiers
+        regex: '\basync\b'
+    - inside:
+        kind: declaration_list
+        inside:
+          kind: impl_item
+    - not:
+        follows:
+          stopBy:
+            not:
+              any:
+                - kind: attribute_item
+                - kind: line_comment
+                - kind: block_comment
+          any:
+            - kind: attribute_item
+              regex: '^#\[(tracing::)?instrument\b'
+            - kind: line_comment
+              regex: '^// no-span: \S'

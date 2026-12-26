@@ -32,6 +32,15 @@ The API traces with `tracing` + OpenTelemetry. The source of truth is the module
 - DEBUG spans for internals, never with `err`: the boundary records the failure once.
 - No span on per-item lookups, pure helpers and conversions.
 
+Every `pub async fn` of an `impl` under `api/src/universal_inbox/` has `#[tracing::instrument]`
+or a `// no-span: <reason>` line among the attributes and comments just above it (ast-grep rule
+`trace-03-service-entry-span`). A doc comment does not count:
+
+```rust
+// no-span: per-item lookup
+pub async fn get_user(&self, ...) -> Result<Option<User>, UniversalInboxError> { ... }
+```
+
 ## Boundary spans and errors
 
 A boundary span declares `error.type` empty and ends with `record_span_error()` instead of
