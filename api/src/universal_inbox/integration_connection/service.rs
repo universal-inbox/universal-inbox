@@ -240,7 +240,7 @@ impl IntegrationConnectionService {
     /// Count *validated* integration connections for a user. Used by the
     /// billing subsystem (via the [`IntegrationConnectionCounter`] adapter)
     /// to enforce the Free-plan cap.
-    // no-span: per-item lookup
+    // no-span: single count query, the caller's span covers it
     pub async fn count_validated_integration_connections(
         &self,
         executor: &mut Transaction<'_, Postgres>,
