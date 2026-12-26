@@ -1,6 +1,8 @@
 id: test-03-no-sql-in-test-steps
 valid:
   - |
+    use sqlx::{Row as SqlRow, types::Json as SqlJson};
+  - |
     use sqlx::Row;
     #[then("the stored value is encrypted")]
     async fn stored_value_is_encrypted(world: &mut ApiWorld) {
@@ -50,3 +52,21 @@ invalid:
     use sqlx::*;
   - |
     use ::sqlx::*;
+  - |
+    use sqlx as db;
+  - |
+    use ::sqlx as db;
+  - |
+    use sqlx::{self as db, Row};
+  - |
+    use sqlx::{*};
+  - |
+    use sqlx::prelude::*;
+  - |
+    use sqlx::{prelude::*, Row};
+  - |
+    use sqlx::prelude::Executor;
+  - |
+    use sqlx::prelude::{Executor, Row};
+  - |
+    async fn wipe(pool: &PgPool) { sqlx::prelude::Executor::execute(pool, "DELETE FROM task").await.unwrap(); }

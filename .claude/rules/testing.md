@@ -68,8 +68,8 @@ align is tracked in `universal-inbox-y9bs`.
   cannot be mutated offline: say so instead of claiming a kill.
 - New step code: no boolean flags (enums or two functions); no comments except a forced value or
   a known quirk. Older steps still hold two boolean flags, listed in `universal-inbox-y9bs`.
-- Steps hold no raw SQL (TEST-03, `just check-sg`): put it in a helper under
-  `api/tests/common/helpers/`, and helpers prefer the repository.
+- Steps hold no raw SQL: put it in a helper under `api/tests/common/helpers/`, and helpers prefer
+  the repository. TEST-03 (`just check-sg`) checks `api/tests/api_features/steps/**` only.
 
 ## Plain Rust tests
 

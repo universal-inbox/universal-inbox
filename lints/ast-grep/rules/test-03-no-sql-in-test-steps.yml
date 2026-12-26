@@ -4,15 +4,25 @@ severity: error
 message: Test steps hold no raw SQL
 note: |
   sqlx::query* and sqlx::raw_sql functions and macros, sqlx::QueryBuilder,
-  sqlx::Executor (it runs raw SQL strings) and glob imports of sqlx stay out of api/tests/api_features/steps/**. Move the
+  sqlx::Executor (it runs raw SQL strings), glob imports of sqlx and aliases of
+  the sqlx crate stay out of api/tests/api_features/steps/**. Move the
   SQL into a helper under api/tests/common/helpers/ and call it from the step.
 files:
   - api/tests/api_features/steps/**
 utils:
   sqlx-path:
-    regex: '^(::)?sqlx$'
+    regex: '^(::)?sqlx(::prelude)?$'
   sql-name:
     regex: '^(query\w*|raw_sql|QueryBuilder|Executor)$'
+  in-sqlx-list:
+    inside:
+      kind: use_list
+      stopBy: end
+      inside:
+        kind: scoped_use_list
+        has:
+          field: path
+          matches: sqlx-path
 rule:
   any:
     - kind: scoped_identifier
@@ -25,13 +35,18 @@ rule:
             matches: sql-name
     - kind: identifier
       matches: sql-name
-      inside:
-        kind: use_list
-        stopBy: end
-        inside:
-          kind: scoped_use_list
-          has:
-            field: path
-            matches: sqlx-path
+      all:
+        - matches: in-sqlx-list
+    - kind: use_as_clause
+      has:
+        field: path
+        matches: sqlx-path
+    - kind: use_as_clause
+      has:
+        field: path
+        kind: self
+      matches: in-sqlx-list
     - kind: use_wildcard
-      regex: '^(::)?sqlx::\*$'
+      regex: '^(::)?sqlx::'
+    - kind: use_wildcard
+      matches: in-sqlx-list
