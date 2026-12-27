@@ -1,0 +1,77 @@
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_instrument.rs:21:52
+   |
+LL |   #[instrument(skip_all, fields(email = %email.expose()))]
+   |  ____________________________________________________^
+LL | | fn field_named_like_its_parameter(email: &Pii<String>) {}
+   | |_______________________________________^
+   |
+   = help: log an id or a redacted value instead
+   = note: requested on the command line with `-D ui-lints::pii-in-tracing`
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_instrument.rs:24:56
+   |
+LL |   #[instrument(skip_all, fields(user.email = email.expose().as_str()))]
+   |  ________________________________________________________^
+LL | | fn field_named_otherwise(email: &Pii<String>) {}
+   | |______________________________^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_instrument.rs:41:17
+   |
+LL |     info!("{}", email.expose());
+   |                 ^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_instrument.rs:44:52
+   |
+LL |   #[instrument(skip_all, fields(email = %email.expose()))]
+   |  ____________________________________________________^
+LL | | async fn async_field(email: &Pii<String>) {}
+   | |__________________________^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_instrument.rs:55:61
+   |
+LL |       #[instrument(skip_all, fields(email = %self.email.expose()))]
+   |  _____________________________________________________________^
+LL | |     async fn method_field(&self) {}
+   | |_______________________________^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_instrument.rs:58:56
+   |
+LL |       #[instrument(skip_all, fields(email = %email.expose()))]
+   |  ________________________________________________________^
+LL | |     fn method_field_from_parameter(&self, email: &Pii<String>) {}
+   | |_______________________________________________^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_instrument.rs:63:20
+   |
+LL |     info!(email = %email.expose(), "sent");
+   |                    ^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_instrument.rs:67:37
+   |
+LL |     Span::current().record("email", email.expose().as_str());
+   |                                     ^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: aborting due to 8 previous errors
+
