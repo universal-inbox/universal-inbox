@@ -823,7 +823,7 @@ impl UniversalInboxMcpServer {
     #[tool(
         name = "create_context",
         title = "Create context",
-        description = "Create a context named name under parent_id, or at the root when parent_id is omitted, with an empty note. Under a context mirrored from a task manager, the project is created in that task manager first and the new context mirrors it. Fails with a message to show the user when the parent cannot take a new context (for example under a TickTick list, which does not nest). Returns the new context.",
+        description = "Create a context named name under parent_id, or at the root when parent_id is omitted, with an empty note. Under a context mirrored from a task manager, the project is created in that task manager first and the new context mirrors it. Fails with a message to show the user when the parent cannot take a new context (for example under a TickTick list, which does not nest). With ticktick_folder, creates a TickTick folder at the root instead, so that lists can be created under it. Returns the new context.",
         output_schema = context_output_schema(),
         annotations(destructive_hint = false)
     )]

@@ -182,6 +182,21 @@ Feature: One context provider when Todoist and TickTick are both connected
       Then the app answers 201
       And the context I created is named "Home", at the root, and bound to the TickTick list "l9"
 
+    Scenario: A TickTick folder is refused while Todoist is the context provider
+      Given TickTick is never asked to create a folder
+      When I remember my contexts
+      And I create the TickTick folder "Trips"
+      Then the app answers 409, with the message "Folders are TickTick folders, and TickTick isn’t your context provider. Create a context instead."
+      And my contexts are exactly as I remembered them
+
+    Scenario: A TickTick folder is created at the root of TickTick as the context provider, whatever the default task manager
+      Given I set my context provider to TickTick
+      And I set my default task manager to Todoist
+      And TickTick creates the folder "Trips" as "f9", once
+      When I create the TickTick folder "Trips"
+      Then the app answers 201
+      And the context I created is named "Trips", at the root, stored, and bound to the TickTick folder "f9"
+
     Scenario Outline: <provider> cannot be the context provider
       When I set my context provider to <provider>
       Then the app answers 400

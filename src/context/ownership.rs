@@ -120,6 +120,10 @@ pub enum ContextWriteError {
         list: String,
         folder: Option<String>,
     },
+    TickTickFolderUnderParent {
+        parent: String,
+    },
+    TickTickFolderWithoutTickTick,
     SyncedArchive {
         name: String,
         provider: IntegrationProviderKind,
@@ -187,8 +191,18 @@ impl fmt::Display for ContextWriteError {
             ContextWriteError::UnderTickTickList { list, folder: None } => write!(
                 f,
                 "‘{list}’ is a TickTick list, and TickTick lists can’t hold other lists. Create \
-                 the new list under a TickTick folder, or create it in TickTick and it will show \
-                 here after the next sync."
+                 a TickTick folder at the root first and the new list under it, or create the \
+                 list in TickTick and it will show here after the next sync."
+            ),
+            ContextWriteError::TickTickFolderUnderParent { parent } => write!(
+                f,
+                "TickTick folders sit at the root only, so a folder can’t be created under \
+                 ‘{parent}’. Create the folder at the root instead."
+            ),
+            ContextWriteError::TickTickFolderWithoutTickTick => write!(
+                f,
+                "Folders are TickTick folders, and TickTick isn’t your context provider. Create \
+                 a context instead."
             ),
             ContextWriteError::SyncedArchive { name, provider } => write!(
                 f,
@@ -255,6 +269,23 @@ pub fn plan_context_creation(
             parent: parent.name.clone(),
             provider: binding.provider,
         }),
+    }
+}
+
+/// Where a TickTick folder is created: TickTick folders hold lists and sit at the root only, so
+/// only at the root, and only when TickTick is the `context_provider`.
+pub fn plan_ticktick_folder_creation(
+    parent: Option<&Context>,
+    context_provider: Option<UpstreamProvider>,
+) -> Result<(), ContextWriteError> {
+    if let Some(parent) = parent {
+        return Err(ContextWriteError::TickTickFolderUnderParent {
+            parent: parent.name.clone(),
+        });
+    }
+    match context_provider {
+        Some(UpstreamProvider::TickTick) => Ok(()),
+        _ => Err(ContextWriteError::TickTickFolderWithoutTickTick),
     }
 }
 
@@ -630,9 +661,55 @@ mod tests {
         );
         assert_eq!(
             err.to_string(),
-            "‘Errands’ is a TickTick list, and TickTick lists can’t hold other lists. Create the \
-             new list under a TickTick folder, or create it in TickTick and it will show here \
-             after the next sync."
+            "‘Errands’ is a TickTick list, and TickTick lists can’t hold other lists. Create a \
+             TickTick folder at the root first and the new list under it, or create the list in \
+             TickTick and it will show here after the next sync."
+        );
+    }
+
+    #[test]
+    fn test_a_ticktick_folder_is_created_at_the_root_of_ticktick() {
+        assert_eq!(
+            plan_ticktick_folder_creation(None, Some(UpstreamProvider::TickTick)),
+            Ok(())
+        );
+    }
+
+    #[rstest]
+    #[case::folder(ticktick("Personal", "group:f1"))]
+    #[case::list(ticktick("Errands", "l1"))]
+    #[case::local(unbound("Home"))]
+    fn test_a_ticktick_folder_is_never_created_under_a_parent(#[case] parent: Context) {
+        let err = plan_ticktick_folder_creation(Some(&parent), Some(UpstreamProvider::TickTick))
+            .unwrap_err();
+        assert_eq!(
+            err,
+            ContextWriteError::TickTickFolderUnderParent {
+                parent: parent.name.clone()
+            }
+        );
+        assert_eq!(
+            err.to_string(),
+            format!(
+                "TickTick folders sit at the root only, so a folder can’t be created under ‘{}’. \
+                 Create the folder at the root instead.",
+                parent.name
+            )
+        );
+    }
+
+    #[rstest]
+    #[case::todoist(Some(UpstreamProvider::Todoist))]
+    #[case::no_context_provider(None)]
+    fn test_a_ticktick_folder_needs_ticktick_as_context_provider(
+        #[case] context_provider: Option<UpstreamProvider>,
+    ) {
+        let err = plan_ticktick_folder_creation(None, context_provider).unwrap_err();
+        assert_eq!(err, ContextWriteError::TickTickFolderWithoutTickTick);
+        assert_eq!(
+            err.to_string(),
+            "Folders are TickTick folders, and TickTick isn’t your context provider. Create a \
+             context instead."
         );
     }
 

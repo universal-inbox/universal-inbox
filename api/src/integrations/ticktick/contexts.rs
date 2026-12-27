@@ -1,6 +1,7 @@
-//! TickTick folders and lists as contexts: the tree mirrored on each sync, and a list created in
-//! a folder for a context created under it. The folder endpoints, the list creation and its
-//! `groupId` are undocumented upstream: a failing folder read keeps the mirrored tree.
+//! TickTick folders and lists as contexts: the tree mirrored on each sync, a list created in a
+//! folder for a context created under it, and a folder created at the root. The folder endpoints,
+//! the list creation and its `groupId` are undocumented upstream: a failing folder read keeps the
+//! mirrored tree.
 
 use std::{collections::HashSet, sync::atomic::Ordering};
 
@@ -37,6 +38,12 @@ struct TickTickCreateProjectRequest {
     group_id: Option<String>,
     kind: &'static str,
     view_mode: &'static str,
+}
+
+/// Request body for creating a folder (`POST /open/v1/project/group`, undocumented)
+#[derive(Serialize, Debug, Clone)]
+struct TickTickCreateProjectGroupRequest {
+    name: String,
 }
 
 impl TickTickService {
@@ -117,6 +124,43 @@ impl TickTickService {
             .delete_no_response(self.endpoint(&["project", &source_id.0])?)
             .await
             .context("Failed to delete a TickTick list")?;
+        Ok(())
+    }
+
+    /// Create the TickTick folder `name` at the root and return the `source_id` binding it. Sent
+    /// once, never retried.
+    pub async fn create_folder(
+        &self,
+        access_token: &AccessToken,
+        name: &str,
+    ) -> Result<ProjectId, UpstreamCreationError> {
+        let request = TickTickCreateProjectGroupRequest {
+            name: name.to_string(),
+        };
+        let folder: TickTickProjectGroup = self
+            .build_ticktick_client_without_retries(access_token)?
+            .post(self.endpoint(&["project", "group"])?, Some(&request))
+            .await
+            .context("Failed to create a TickTick folder")
+            .map_err(UniversalInboxError::from)?;
+        Ok(ticktick_folder_source_id(&folder.id).into())
+    }
+
+    /// Delete the TickTick folder bound to `folder_source_id`, to undo [`Self::create_folder`].
+    /// Never retried.
+    pub async fn delete_folder(
+        &self,
+        access_token: &AccessToken,
+        folder_source_id: &ProjectId,
+    ) -> Result<(), UniversalInboxError> {
+        let group_id = folder_source_id
+            .0
+            .strip_prefix(TICKTICK_FOLDER_SOURCE_ID_PREFIX)
+            .ok_or_else(|| anyhow!("{folder_source_id} is not a TickTick folder"))?;
+        self.build_ticktick_client_without_retries(access_token)?
+            .delete_no_response(self.endpoint(&["project", "group", group_id])?)
+            .await
+            .context("Failed to delete a TickTick folder")?;
         Ok(())
     }
 }

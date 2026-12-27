@@ -15,10 +15,12 @@ use universal_inbox::{
         ContextId, ContextNode, ContextStatus, ContextStatusChange, ContextWriteError,
         NOTE_BODY_MAX_BYTES, Note, NoteBackend, NoteId, UpstreamCreationFailure, UpstreamProvider,
         check_context_archive, check_context_rename, check_context_reparent, context_capabilities,
-        context_tree, plan_context_creation, plan_keep_as_local, upstream_creation_failed_message,
+        context_tree, plan_context_creation, plan_keep_as_local, plan_ticktick_folder_creation,
+        upstream_creation_failed_message,
     },
     integration_connection::provider::IntegrationProviderKind,
     task::{ProjectId, TaskStatus, TaskSummaryWithStatus},
+    third_party::integrations::ticktick::is_ticktick_folder_source_id,
     user::{UserId, UserPreferences, UserPreferencesPatch},
 };
 
@@ -60,9 +62,11 @@ impl TaskService {
     /// Under a mirrored parent, or at the root when the user's context provider is connected (see
     /// [`universal_inbox::context::context_provider`]), the project is created in the provider
     /// first and the context is bound to it: a provider failure stores nothing, and a failure to
-    /// insert the context deletes the project again. When the sync has already mirrored the new
-    /// project, that context is returned instead of a second one. If the caller's commit fails
-    /// afterwards, the project stays in the provider and the next sync mirrors it.
+    /// insert the context deletes the project again. With `ticktick_folder`, a TickTick folder is
+    /// created the same way, at the root of TickTick as the context provider only. When the sync
+    /// has already mirrored the new project, that context is returned instead of a second one. If
+    /// the caller's commit fails afterwards, the project stays in the provider and the next sync
+    /// mirrors it.
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -74,6 +78,7 @@ impl TaskService {
         user_id: UserId,
         name: &str,
         parent_id: Option<ContextId>,
+        ticktick_folder: bool,
     ) -> Result<Context, UniversalInboxError> {
         let name = context_name(name)?;
         let parent = match parent_id {
@@ -102,34 +107,41 @@ impl TaskService {
                 .await?
                 .connected_context_provider(),
         };
-        let upstream = match plan_context_creation(
-            parent.as_ref(),
-            parent_of_parent.as_ref(),
-            context_provider,
-        )
-        .map_err(ownership_error)?
-        {
-            ContextCreation::Local => {
-                self.assert_can_activate_context(executor, user_id).await?;
-                None
-            }
-            ContextCreation::Upstream {
-                provider,
-                parent_source_id,
-            } => Some(
-                self.create_upstream_project(
-                    executor,
-                    user_id,
+        let upstream = if ticktick_folder {
+            plan_ticktick_folder_creation(parent.as_ref(), context_provider)
+                .map_err(ownership_error)?;
+            Some(
+                self.create_ticktick_folder(executor, user_id, &name)
+                    .await
+                    .map_err(|err| upstream_write_failed(&name, UpstreamProvider::TickTick, err))?,
+            )
+        } else {
+            match plan_context_creation(
+                parent.as_ref(),
+                parent_of_parent.as_ref(),
+                context_provider,
+            )
+            .map_err(ownership_error)?
+            {
+                ContextCreation::Local => {
+                    self.assert_can_activate_context(executor, user_id).await?;
+                    None
+                }
+                ContextCreation::Upstream {
                     provider,
-                    &name,
-                    parent_source_id.as_ref(),
-                )
-                .await
-                .map_err(|err| UniversalInboxError::UpstreamWriteFailed {
-                    message: upstream_creation_failed_message(&name, provider, err.failure),
-                    source: Box::new(err.source),
-                })?,
-            ),
+                    parent_source_id,
+                } => Some(
+                    self.create_upstream_project(
+                        executor,
+                        user_id,
+                        provider,
+                        &name,
+                        parent_source_id.as_ref(),
+                    )
+                    .await
+                    .map_err(|err| upstream_write_failed(&name, provider, err))?,
+                ),
+            }
         };
 
         let binding = upstream
@@ -620,13 +632,39 @@ impl TaskService {
         })
     }
 
-    /// Undo [`TaskService::create_upstream_project`]. Best effort: a failure is logged, the next
-    /// sync then mirrors the project.
+    async fn create_ticktick_folder(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        name: &str,
+    ) -> Result<UpstreamProject, UpstreamCreationError> {
+        let access_token = self
+            .ticktick_service
+            .find_access_token(executor, user_id)
+            .await?;
+        let source_id = self
+            .ticktick_service
+            .create_folder(&access_token, name)
+            .await?;
+        Ok(UpstreamProject {
+            provider: UpstreamProvider::TickTick,
+            source_id,
+            access_token,
+        })
+    }
+
+    /// Undo [`TaskService::create_upstream_project`] or [`TaskService::create_ticktick_folder`].
+    /// Best effort: a failure is logged, the next sync then mirrors the project.
     async fn delete_upstream_project(&self, user_id: UserId, upstream: &UpstreamProject) {
         let deleted = match upstream.provider {
             UpstreamProvider::Todoist => {
                 self.todoist_service
                     .delete_project(&upstream.access_token, &upstream.source_id)
+                    .await
+            }
+            UpstreamProvider::TickTick if is_ticktick_folder_source_id(&upstream.source_id.0) => {
+                self.ticktick_service
+                    .delete_folder(&upstream.access_token, &upstream.source_id)
                     .await
             }
             UpstreamProvider::TickTick => {
@@ -679,6 +717,17 @@ fn context_name(name: &str) -> Result<String, UniversalInboxError> {
         });
     }
     Ok(name.to_string())
+}
+
+fn upstream_write_failed(
+    name: &str,
+    provider: UpstreamProvider,
+    err: UpstreamCreationError,
+) -> UniversalInboxError {
+    UniversalInboxError::UpstreamWriteFailed {
+        message: upstream_creation_failed_message(name, provider, err.failure),
+        source: Box::new(err.source),
+    }
 }
 
 /// The message of `err` is shown to the user as is. A parent cycle is a request that can never

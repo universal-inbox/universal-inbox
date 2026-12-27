@@ -256,6 +256,11 @@ pub(crate) struct CreateContextArgs {
     name: String,
     #[schemars(description = "The parent context. Omit it to create the context at the root.")]
     parent_id: Option<ContextId>,
+    #[schemars(
+        description = "Create a TickTick folder, which holds TickTick lists but no task. Only at the root (no parent_id), and only when TickTick is the user's context provider."
+    )]
+    #[serde(default)]
+    ticktick_folder: bool,
 }
 
 #[derive(Deserialize, Serialize, JsonSchema)]
@@ -717,7 +722,13 @@ pub async fn execute_tool(
             let service = services.task_service.read().await;
             let mut transaction = service.begin().await.map_err(ToolCallError::execution)?;
             let context = service
-                .create_context(&mut transaction, user_id, &args.name, args.parent_id)
+                .create_context(
+                    &mut transaction,
+                    user_id,
+                    &args.name,
+                    args.parent_id,
+                    args.ticktick_folder,
+                )
                 .await
                 .map_err(ToolCallError::execution)?;
             transaction

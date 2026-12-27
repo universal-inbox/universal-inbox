@@ -3,7 +3,7 @@ use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 use wiremock::{
     Mock, ResponseTemplate,
-    matchers::{body_partial_json, method, path},
+    matchers::{body_json, body_partial_json, header, method, path},
 };
 
 use universal_inbox::{
@@ -40,6 +40,7 @@ use crate::{
         },
     },
     steps::{
+        context_ownership::post_context,
         linear_tasks_sync::the_issue,
         todoist_project_contexts::{context_named, table_rows},
     },
@@ -403,6 +404,89 @@ async fn ticktick_is_never_asked_to_create_a_list(world: &mut ApiWorld) {
         .expect(0)
         .mount(&app.ticktick_mock_server)
         .await;
+}
+
+#[given(expr = "TickTick creates the folder {string} as {string}, once")]
+async fn ticktick_creates_a_folder(world: &mut ApiWorld, name: String, new_id: String) {
+    let app = world.app.get().await;
+    Mock::given(method("POST"))
+        .and(path("/project/group"))
+        .and(header("authorization", "Bearer ticktick_test_access_token"))
+        .and(body_json(json!({ "name": name })))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(TickTickProjectGroup { id: new_id, name }),
+        )
+        .expect(1)
+        .mount(&app.ticktick_mock_server)
+        .await;
+}
+
+#[given(expr = "TickTick answers the creation of a folder with the status {int}, once")]
+async fn ticktick_answers_the_folder_creation(world: &mut ApiWorld, status: u16) {
+    let app = world.app.get().await;
+    Mock::given(method("POST"))
+        .and(path("/project/group"))
+        .respond_with(ResponseTemplate::new(status))
+        .expect(1)
+        .mount(&app.ticktick_mock_server)
+        .await;
+}
+
+#[given("TickTick is never asked to create a folder")]
+async fn ticktick_is_never_asked_to_create_a_folder(world: &mut ApiWorld) {
+    let app = world.app.get().await;
+    Mock::given(method("POST"))
+        .and(path("/project/group"))
+        .respond_with(ResponseTemplate::new(500))
+        .expect(0)
+        .mount(&app.ticktick_mock_server)
+        .await;
+}
+
+#[when(expr = "I create the TickTick folder {string}")]
+async fn i_create_a_ticktick_folder(world: &mut ApiWorld, name: String) {
+    post_context(world, json!({ "name": name, "ticktick_folder": true })).await;
+}
+
+#[when(expr = "I create the TickTick folder {string} under my context {string}")]
+async fn i_create_a_ticktick_folder_under(world: &mut ApiWorld, name: String, parent: String) {
+    let parent = context_named(world, &parent).await;
+    post_context(
+        world,
+        json!({ "name": name, "parent_id": parent.id, "ticktick_folder": true }),
+    )
+    .await;
+}
+
+#[then(
+    expr = "the context I created is named {string}, at the root, stored, and bound to the TickTick folder {string}"
+)]
+async fn the_created_context_is_a_root_folder(
+    world: &mut ApiWorld,
+    name: String,
+    folder_id: String,
+) {
+    let created = world.todoist_contexts.created.clone().unwrap();
+    let binding = created.binding.clone().unwrap();
+    assert_eq!(
+        (
+            created.name.as_str(),
+            created.parent_id,
+            binding.provider,
+            binding.source_id.0.as_str(),
+            binding.mirrored
+        ),
+        (
+            name.as_str(),
+            None,
+            IntegrationProviderKind::TickTick,
+            format!("group:{folder_id}").as_str(),
+            true
+        )
+    );
+    let stored = context_named(world, &name).await;
+    assert_eq!(stored.id, created.id);
+    assert_eq!(stored.binding, created.binding);
 }
 
 #[given("TickTick is never asked to create a task")]

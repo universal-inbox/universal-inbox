@@ -54,6 +54,11 @@ Feature: Contexts through MCP
       Then the MCP tool failed with the message "Couldn’t create ‘Sprint’ in Todoist, so nothing was created here. Please try again."
       And I have no context named "Sprint"
 
+    Scenario: A TickTick folder is refused while Todoist is the context provider
+      When I create through MCP the TickTick folder "Trips"
+      Then the MCP tool failed with the message "Folders are TickTick folders, and TickTick isn’t your context provider. Create a context instead."
+      And I have no context named "Trips"
+
   Rule: A link is attached to a context or to a task
 
     Scenario Outline: A link is added to a <kind>
