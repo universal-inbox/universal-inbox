@@ -21,7 +21,8 @@ runs:
         name: devenv
     - name: Install devenv
       shell: bash
-      run: nix profile add nixpkgs#devenv
+      # v2.4.0 is the version devenv.yaml requires; its build is on devenv.cachix.org, configured above
+      run: nix profile add github:cachix/devenv/v2.4.0
     - name: Build the devenv shell
       shell: bash
       run: devenv shell --no-tui -- true
