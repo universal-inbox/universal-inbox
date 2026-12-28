@@ -41,7 +41,7 @@ use crate::{
     world::ApiWorld,
 };
 
-const INBOX_PROJECT_ID: &str = "tt_proj_1111";
+const INBOX_PROJECT_ID: &str = "inbox1111";
 
 const MIRRORING_ITEM_ID: &str = "tt_task_9999";
 
@@ -176,15 +176,21 @@ async fn mount_tasks(world: &mut ApiWorld) {
     let app = world.app.get().await;
     let server = &app.ticktick_mock_server;
     mock_ticktick_list_projects_service(server, &ticktick_projects_response()).await;
-    mock_ticktick_inbox_data_service(server, &[]).await;
-    for project_id in [INBOX_PROJECT_ID, TICKTICK_PROJECT_2_ID] {
-        let of_project: Vec<TickTickItem> = items
+    let items_of = |project_id: &str| -> Vec<TickTickItem> {
+        items
             .iter()
             .filter(|item| item.project_id == project_id)
             .cloned()
-            .collect();
-        mock_ticktick_list_tasks_service(server, project_id, &of_project).await;
-    }
+            .collect()
+    };
+    // TickTick serves its inbox at a dedicated endpoint, not in the project list
+    mock_ticktick_inbox_data_service(server, &items_of(INBOX_PROJECT_ID)).await;
+    mock_ticktick_list_tasks_service(
+        server,
+        TICKTICK_PROJECT_2_ID,
+        &items_of(TICKTICK_PROJECT_2_ID),
+    )
+    .await;
 }
 
 #[when("I sync my TickTick tasks")]

@@ -87,3 +87,12 @@ Feature: Changing TickTick tasks
       Then the app answers 403
       And my GitHub notification, read again, is exactly as it was, with no task
       And the notification of that other user, read by that other user, is exactly as it was
+
+  Rule: A task moves between TickTick projects that are told by their id
+
+    Scenario: A move between two projects that share a name reaches TickTick
+      Given TickTick lists two projects named "Errands", "tt_proj_from" and "tt_proj_to"
+      And I have a TickTick task in the project "tt_proj_from"
+      And TickTick moves that task to the project "tt_proj_to", once
+      When I move that TickTick task to the project "tt_proj_to"
+      Then the patched TickTick task is still in the project named "Errands"

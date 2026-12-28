@@ -80,6 +80,7 @@ mod slack_webhook_wiring;
 mod span;
 mod status;
 mod sync_scheduling;
+mod task_contexts;
 mod task_manager_choice;
 mod tasks;
 mod third_party;

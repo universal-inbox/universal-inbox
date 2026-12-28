@@ -33,7 +33,7 @@ Feature: Changing Todoist tasks
 
     Scenario: Planning a task moves it to a new project and updates its due date and priority
       Given that task is still in the project "Inbox", due "2016-09-01", with the lowest priority
-      And Todoist creates the project "Project1" with the id "3333"
+      And the Todoist project "Project1" with the id "3333" is mirrored as a context, and Todoist is never asked to create a project
       And Todoist moves that task to the new project, and updates it with the due date "2022-01-01" and the priority P2
       When I move that task to the project "Project1", with the due date "2022-01-01" and the priority P2, and keep it active
       Then the patched task is in the project "Project1", due "2022-01-01", with the priority P2
