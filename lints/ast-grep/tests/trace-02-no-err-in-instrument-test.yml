@@ -39,6 +39,24 @@ valid:
   - |
     #[instrument(skip_all, parent = spans::err)]
     fn report() {}
+  - |
+    #[other::instrument(err)]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[other::tracing::instrument(err)]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[cfg_attr(feature = "trace", other::instrument(err))]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[cfg_attr(feature = "trace", other::tracing::instrument(err))]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[cfg_attr(feature = "trace", tracing::instrument(skip_all, parent = instrument(err)))]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[cfg_attr(feature = "trace", tracing::instrument(skip_all, parent = helper(err)))]
+    fn fetch() -> Result<(), Error> {}
 invalid:
   - |
     #[tracing::instrument(level = "debug", skip_all, err)]
@@ -98,4 +116,22 @@ invalid:
     fn fetch() -> Result<(), Error> {}
   - |
     #[tracing_attributes::instrument(skip_all, err)]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[instrument(name = r"fetch" err)]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[tracing /* why */ ::instrument(skip_all, err)]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[instrument /* why */ (skip_all, err)]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[cfg_attr(feature = "trace", instrument /* why */ (skip_all, err))]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[cfg_attr(feature = "trace", ::tracing::instrument(err))]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[cfg_attr(feature = "trace", cfg_attr(debug_assertions, instrument(err)))]
     fn fetch() -> Result<(), Error> {}

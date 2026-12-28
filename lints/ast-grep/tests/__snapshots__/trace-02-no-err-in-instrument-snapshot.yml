@@ -6,14 +6,22 @@ snapshots:
       style: primary
       start: 35
       end: 38
-    - source: "#[ tracing :: instrument(skip_all, err)]"
-      style: secondary
-      start: 0
-      end: 40
     - source: "tracing :: instrument(skip_all, err)"
       style: secondary
       start: 3
       end: 39
+    - source: instrument
+      style: secondary
+      start: 14
+      end: 24
+    - source: tracing
+      style: secondary
+      start: 3
+      end: 10
+    - source: "tracing :: instrument"
+      style: secondary
+      start: 3
+      end: 24
     - source: (skip_all, err)
       style: secondary
       start: 24
@@ -28,14 +36,26 @@ snapshots:
       style: primary
       start: 34
       end: 37
-    - source: "#[::tracing::instrument(skip_all, err)]"
-      style: secondary
-      start: 0
-      end: 39
     - source: "::tracing::instrument(skip_all, err)"
       style: secondary
       start: 2
       end: 38
+    - source: instrument
+      style: secondary
+      start: 13
+      end: 23
+    - source: tracing
+      style: secondary
+      start: 4
+      end: 11
+    - source: "::tracing"
+      style: secondary
+      start: 2
+      end: 11
+    - source: "::tracing::instrument"
+      style: secondary
+      start: 2
+      end: 23
     - source: (skip_all, err)
       style: secondary
       start: 23
@@ -44,6 +64,120 @@ snapshots:
       style: secondary
       start: 32
       end: 33
+  "#[cfg_attr(feature = \"trace\", ::tracing::instrument(err))]\nfn fetch() -> Result<(), Error> {}\n":
+    labels:
+    - source: err
+      style: primary
+      start: 52
+      end: 55
+    - source: "#[cfg_attr(feature = \"trace\", ::tracing::instrument(err))]"
+      style: secondary
+      start: 0
+      end: 58
+    - source: cfg_attr
+      style: secondary
+      start: 2
+      end: 10
+    - source: (feature = "trace", ::tracing::instrument(err))
+      style: secondary
+      start: 10
+      end: 57
+    - source: ","
+      style: secondary
+      start: 28
+      end: 29
+    - source: "::"
+      style: secondary
+      start: 30
+      end: 32
+    - source: tracing
+      style: secondary
+      start: 32
+      end: 39
+    - source: "::"
+      style: secondary
+      start: 39
+      end: 41
+    - source: instrument
+      style: secondary
+      start: 41
+      end: 51
+    - source: (err)
+      style: secondary
+      start: 51
+      end: 56
+    - source: (
+      style: secondary
+      start: 51
+      end: 52
+  "#[cfg_attr(feature = \"trace\", cfg_attr(debug_assertions, instrument(err)))]\nfn fetch() -> Result<(), Error> {}\n":
+    labels:
+    - source: err
+      style: primary
+      start: 68
+      end: 71
+    - source: "#[cfg_attr(feature = \"trace\", cfg_attr(debug_assertions, instrument(err)))]"
+      style: secondary
+      start: 0
+      end: 75
+    - source: cfg_attr
+      style: secondary
+      start: 30
+      end: 38
+    - source: (debug_assertions, instrument(err))
+      style: secondary
+      start: 38
+      end: 73
+    - source: ","
+      style: secondary
+      start: 55
+      end: 56
+    - source: instrument
+      style: secondary
+      start: 57
+      end: 67
+    - source: (err)
+      style: secondary
+      start: 67
+      end: 72
+    - source: (
+      style: secondary
+      start: 67
+      end: 68
+  "#[cfg_attr(feature = \"trace\", instrument /* why */ (skip_all, err))]\nfn fetch() -> Result<(), Error> {}\n":
+    labels:
+    - source: err
+      style: primary
+      start: 62
+      end: 65
+    - source: "#[cfg_attr(feature = \"trace\", instrument /* why */ (skip_all, err))]"
+      style: secondary
+      start: 0
+      end: 68
+    - source: cfg_attr
+      style: secondary
+      start: 2
+      end: 10
+    - source: (feature = "trace", instrument /* why */ (skip_all, err))
+      style: secondary
+      start: 10
+      end: 67
+    - source: ","
+      style: secondary
+      start: 28
+      end: 29
+    - source: instrument
+      style: secondary
+      start: 30
+      end: 40
+    - source: (skip_all, err)
+      style: secondary
+      start: 51
+      end: 66
+    - source: ","
+      style: secondary
+      start: 60
+      end: 61
   "#[cfg_attr(feature = \"trace\", tracing::instrument(skip_all, err))]\nfn fetch() -> Result<(), Error> {}\n":
     labels:
     - source: err
@@ -54,6 +188,26 @@ snapshots:
       style: secondary
       start: 0
       end: 66
+    - source: cfg_attr
+      style: secondary
+      start: 2
+      end: 10
+    - source: (feature = "trace", tracing::instrument(skip_all, err))
+      style: secondary
+      start: 10
+      end: 65
+    - source: ","
+      style: secondary
+      start: 28
+      end: 29
+    - source: tracing
+      style: secondary
+      start: 30
+      end: 37
+    - source: "::"
+      style: secondary
+      start: 37
+      end: 39
     - source: instrument
       style: secondary
       start: 39
@@ -66,20 +220,34 @@ snapshots:
       style: secondary
       start: 58
       end: 59
+  "#[instrument /* why */ (skip_all, err)]\nfn fetch() -> Result<(), Error> {}\n":
+    labels:
+    - source: err
+      style: primary
+      start: 34
+      end: 37
+    - source: instrument /* why */ (skip_all, err)
+      style: secondary
+      start: 2
+      end: 38
+    - source: instrument
+      style: secondary
+      start: 2
+      end: 12
+    - source: (skip_all, err)
+      style: secondary
+      start: 23
+      end: 38
+    - source: ","
+      style: secondary
+      start: 32
+      end: 33
   "#[instrument(\n    skip_all, // no arguments\n    err,\n)]\nfn fetch() -> Result<(), Error> {}\n":
     labels:
     - source: err
       style: primary
       start: 48
       end: 51
-    - source: |-
-        #[instrument(
-            skip_all, // no arguments
-            err,
-        )]
-      style: secondary
-      start: 0
-      end: 55
     - source: |-
         instrument(
             skip_all, // no arguments
@@ -88,6 +256,10 @@ snapshots:
       style: secondary
       start: 2
       end: 54
+    - source: instrument
+      style: secondary
+      start: 2
+      end: 12
     - source: |-
         (
             skip_all, // no arguments
@@ -106,14 +278,14 @@ snapshots:
       style: primary
       start: 13
       end: 16
-    - source: "#[instrument(err)]"
-      style: secondary
-      start: 0
-      end: 18
     - source: instrument(err)
       style: secondary
       start: 2
       end: 17
+    - source: instrument
+      style: secondary
+      start: 2
+      end: 12
     - source: (err)
       style: secondary
       start: 12
@@ -128,14 +300,14 @@ snapshots:
       style: primary
       start: 13
       end: 16
-    - source: "#[instrument(err, skip_all)]"
-      style: secondary
-      start: 0
-      end: 28
     - source: instrument(err, skip_all)
       style: secondary
       start: 2
       end: 27
+    - source: instrument
+      style: secondary
+      start: 2
+      end: 12
     - source: (err, skip_all)
       style: secondary
       start: 12
@@ -150,14 +322,14 @@ snapshots:
       style: primary
       start: 29
       end: 32
-    - source: "#[instrument(level = \"debug\" err)]"
-      style: secondary
-      start: 0
-      end: 34
     - source: instrument(level = "debug" err)
       style: secondary
       start: 2
       end: 33
+    - source: instrument
+      style: secondary
+      start: 2
+      end: 12
     - source: (level = "debug" err)
       style: secondary
       start: 12
@@ -166,20 +338,42 @@ snapshots:
       style: secondary
       start: 21
       end: 28
+  "#[instrument(name = r\"fetch\" err)]\nfn fetch() -> Result<(), Error> {}\n":
+    labels:
+    - source: err
+      style: primary
+      start: 29
+      end: 32
+    - source: instrument(name = r"fetch" err)
+      style: secondary
+      start: 2
+      end: 33
+    - source: instrument
+      style: secondary
+      start: 2
+      end: 12
+    - source: (name = r"fetch" err)
+      style: secondary
+      start: 12
+      end: 33
+    - source: r"fetch"
+      style: secondary
+      start: 20
+      end: 28
   "#[instrument(skip_all err)]\nfn fetch() -> Result<(), Error> {}\n":
     labels:
     - source: err
       style: primary
       start: 22
       end: 25
-    - source: "#[instrument(skip_all err)]"
-      style: secondary
-      start: 0
-      end: 27
     - source: instrument(skip_all err)
       style: secondary
       start: 2
       end: 26
+    - source: instrument
+      style: secondary
+      start: 2
+      end: 12
     - source: (skip_all err)
       style: secondary
       start: 12
@@ -194,14 +388,14 @@ snapshots:
       style: primary
       start: 23
       end: 26
-    - source: "#[instrument(skip_all, err(Debug))]"
-      style: secondary
-      start: 0
-      end: 35
     - source: instrument(skip_all, err(Debug))
       style: secondary
       start: 2
       end: 34
+    - source: instrument
+      style: secondary
+      start: 2
+      end: 12
     - source: (skip_all, err(Debug))
       style: secondary
       start: 12
@@ -216,14 +410,14 @@ snapshots:
       style: primary
       start: 23
       end: 26
-    - source: "#[instrument(skip_all, err(level = \"warn\"))]"
-      style: secondary
-      start: 0
-      end: 44
     - source: instrument(skip_all, err(level = "warn"))
       style: secondary
       start: 2
       end: 43
+    - source: instrument
+      style: secondary
+      start: 2
+      end: 12
     - source: (skip_all, err(level = "warn"))
       style: secondary
       start: 12
@@ -238,14 +432,14 @@ snapshots:
       style: primary
       start: 60
       end: 63
-    - source: "#[instrument(skip_all, fields({ attr::USER_ID } = %user_id) err)]"
-      style: secondary
-      start: 0
-      end: 65
     - source: instrument(skip_all, fields({ attr::USER_ID } = %user_id) err)
       style: secondary
       start: 2
       end: 64
+    - source: instrument
+      style: secondary
+      start: 2
+      end: 12
     - source: (skip_all, fields({ attr::USER_ID } = %user_id) err)
       style: secondary
       start: 12
@@ -260,14 +454,14 @@ snapshots:
       style: primary
       start: 38
       end: 41
-    - source: "#[instrument(skip_all, ret, /* why */ err)]"
-      style: secondary
-      start: 0
-      end: 43
     - source: instrument(skip_all, ret, /* why */ err)
       style: secondary
       start: 2
       end: 42
+    - source: instrument
+      style: secondary
+      start: 2
+      end: 12
     - source: (skip_all, ret, /* why */ err)
       style: secondary
       start: 12
@@ -282,14 +476,14 @@ snapshots:
       style: primary
       start: 23
       end: 26
-    - source: "#[instrument[skip_all, err]]"
-      style: secondary
-      start: 0
-      end: 28
     - source: instrument[skip_all, err]
       style: secondary
       start: 2
       end: 27
+    - source: instrument
+      style: secondary
+      start: 2
+      end: 12
     - source: "[skip_all, err]"
       style: secondary
       start: 12
@@ -304,14 +498,14 @@ snapshots:
       style: primary
       start: 13
       end: 16
-    - source: "#[instrument{err}]"
-      style: secondary
-      start: 0
-      end: 18
     - source: instrument{err}
       style: secondary
       start: 2
       end: 17
+    - source: instrument
+      style: secondary
+      start: 2
+      end: 12
     - source: "{err}"
       style: secondary
       start: 12
@@ -320,22 +514,42 @@ snapshots:
       style: secondary
       start: 12
       end: 13
+  "#[tracing /* why */ ::instrument(skip_all, err)]\nfn fetch() -> Result<(), Error> {}\n":
+    labels:
+    - source: err
+      style: primary
+      start: 43
+      end: 46
+    - source: tracing /* why */ ::instrument(skip_all, err)
+      style: secondary
+      start: 2
+      end: 47
+    - source: instrument
+      style: secondary
+      start: 22
+      end: 32
+    - source: tracing
+      style: secondary
+      start: 2
+      end: 9
+    - source: tracing /* why */ ::instrument
+      style: secondary
+      start: 2
+      end: 32
+    - source: (skip_all, err)
+      style: secondary
+      start: 32
+      end: 47
+    - source: ","
+      style: secondary
+      start: 41
+      end: 42
   "#[tracing::instrument(\n    level = \"debug\",\n    skip_all,\n    fields({ attr::USER_ID } = %user_id),\n    err\n)]\nasync fn fetch(user_id: UserId) -> Result<(), Error> {}\n":
     labels:
     - source: err
       style: primary
       start: 104
       end: 107
-    - source: |-
-        #[tracing::instrument(
-            level = "debug",
-            skip_all,
-            fields({ attr::USER_ID } = %user_id),
-            err
-        )]
-      style: secondary
-      start: 0
-      end: 110
     - source: |-
         tracing::instrument(
             level = "debug",
@@ -346,6 +560,18 @@ snapshots:
       style: secondary
       start: 2
       end: 109
+    - source: instrument
+      style: secondary
+      start: 11
+      end: 21
+    - source: tracing
+      style: secondary
+      start: 2
+      end: 9
+    - source: tracing::instrument
+      style: secondary
+      start: 2
+      end: 21
     - source: |-
         (
             level = "debug",
@@ -366,14 +592,22 @@ snapshots:
       style: primary
       start: 49
       end: 52
-    - source: "#[tracing::instrument(level = \"debug\", skip_all, err)]"
-      style: secondary
-      start: 0
-      end: 54
     - source: tracing::instrument(level = "debug", skip_all, err)
       style: secondary
       start: 2
       end: 53
+    - source: instrument
+      style: secondary
+      start: 11
+      end: 21
+    - source: tracing
+      style: secondary
+      start: 2
+      end: 9
+    - source: tracing::instrument
+      style: secondary
+      start: 2
+      end: 21
     - source: (level = "debug", skip_all, err)
       style: secondary
       start: 21
@@ -388,14 +622,22 @@ snapshots:
       style: primary
       start: 43
       end: 46
-    - source: "#[tracing_attributes::instrument(skip_all, err)]"
-      style: secondary
-      start: 0
-      end: 48
     - source: tracing_attributes::instrument(skip_all, err)
       style: secondary
       start: 2
       end: 47
+    - source: instrument
+      style: secondary
+      start: 22
+      end: 32
+    - source: tracing_attributes
+      style: secondary
+      start: 2
+      end: 20
+    - source: tracing_attributes::instrument
+      style: secondary
+      start: 2
+      end: 32
     - source: (skip_all, err)
       style: secondary
       start: 32

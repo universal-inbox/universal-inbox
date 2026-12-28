@@ -6,35 +6,81 @@ note: |
   With err, every span on the path logs the same failure again. The boundary span
   records it once: declare { attr::ERROR_TYPE } = tracing::field::Empty and end
   with record_span_error(). A DEBUG span returns the error without recording it.
+utils:
+  not-comment:
+    not:
+      any:
+        - kind: line_comment
+        - kind: block_comment
+  tracing-crate:
+    kind: identifier
+    regex: '^tracing(_attributes)?$'
+  instrument-path:
+    any:
+      - kind: identifier
+        regex: '^instrument$'
+      - kind: scoped_identifier
+        all:
+          - has: { field: name, regex: '^instrument$' }
+          - has:
+              field: path
+              any:
+                - matches: tracing-crate
+                - kind: scoped_identifier
+                  all:
+                    - has: { field: name, matches: tracing-crate }
+                    - not: { has: { field: path, regex: '.' } }
+  # Inside cfg_attr the path is loose tokens, and it starts right after a comma.
+  instrument-token-in-cfg-attr:
+    kind: identifier
+    regex: '^instrument$'
+    follows:
+      stopBy: { matches: not-comment }
+      any:
+        - regex: '^,$'
+        - regex: '^::$'
+          follows:
+            stopBy: { matches: not-comment }
+            matches: tracing-crate
+            follows:
+              stopBy: { matches: not-comment }
+              any:
+                - regex: '^,$'
+                - regex: '^::$'
+                  follows:
+                    stopBy: { matches: not-comment }
+                    regex: '^,$'
 rule:
   kind: identifier
   regex: '^err$'
   # The macro does not need commas: err also starts an argument right after a
   # complete one (skip_all, "name", fields(...)). After `=`, `&`, `.` or `::` it is a value.
   follows:
-    stopBy:
-      not:
-        any:
-          - kind: line_comment
-          - kind: block_comment
+    stopBy: { matches: not-comment }
     any:
       - regex: '^[(\[{,]$'
       - kind: identifier
       - kind: string_literal
+      - kind: raw_string_literal
       - kind: integer_literal
       - kind: token_tree
   inside:
     kind: token_tree
     any:
-      - inside:
+      - follows:
+          stopBy: { matches: not-comment }
+          matches: instrument-path
+        inside:
           kind: attribute
+      - follows:
+          stopBy: { matches: not-comment }
+          matches: instrument-token-in-cfg-attr
+        inside:
+          kind: token_tree
+          follows:
+            stopBy: { matches: not-comment }
+            kind: identifier
+            regex: '^cfg_attr$'
           inside:
             kind: attribute_item
-            regex: '^#\[\s*(::\s*)?(tracing(_attributes)?\s*::\s*)?instrument\b'
-      - follows:
-          kind: identifier
-          regex: '^instrument$'
-        inside:
-          kind: attribute_item
-          regex: '^#\[\s*cfg_attr\b'
-          stopBy: end
+            stopBy: end
