@@ -1,0 +1,68 @@
+id: arch-17-sqlx-executor-outside-repository
+language: rust
+severity: error
+message: SQL strings run through sqlx::Executor belong in a repository module
+note: |
+  sqlx::Executor and sqlx::PgExecutor run a plain string as SQL, and
+  sqlx::AssertSqlSafe marks a built string as SQL. They are only used in
+  api/src/repository/** and api/src/billing/repository.rs.
+  Add a repository function and call it instead.
+  Importing the sqlx::postgres or sqlx::prelude module hides these names:
+  import the items you need from it, or write their full path.
+files:
+  - api/src/**
+  - crates/**
+  - integrations/**
+ignores:
+  - api/src/repository/**
+  - api/src/billing/repository.rs
+utils:
+  sqlx-path:
+    regex: '^(::)?sqlx\b'
+  sql-name:
+    regex: '^(Executor|PgExecutor|AssertSqlSafe)$'
+  in-sqlx-list:
+    inside:
+      kind: scoped_use_list
+      stopBy: end
+      has:
+        field: path
+        matches: sqlx-path
+rule:
+  any:
+    - any:
+        - kind: scoped_identifier
+        - kind: scoped_type_identifier
+      all:
+        - has:
+            field: path
+            matches: sqlx-path
+        - has:
+            field: name
+            matches: sql-name
+    - kind: identifier
+      matches: sql-name
+      all:
+        - matches: in-sqlx-list
+    - kind: scoped_identifier
+      regex: '^(::)?sqlx::(postgres|prelude)$'
+      inside:
+        any:
+          - kind: use_declaration
+          - kind: use_list
+    - kind: identifier
+      regex: '^(postgres|prelude)$'
+      inside:
+        kind: use_list
+      all:
+        - matches: in-sqlx-list
+    - kind: self
+      inside:
+        kind: use_list
+        inside:
+          kind: scoped_use_list
+          has:
+            field: path
+            regex: '\b(postgres|prelude)$'
+      all:
+        - matches: in-sqlx-list

@@ -23,6 +23,7 @@ use universal_inbox::{
 use crate::{
     ExecutionContext,
     integrations::oauth2::ClientSecret,
+    repository::configure_session,
     universal_inbox::UniversalInboxError,
     utils::crypto::{DataKeyring, KeyId, LEGACY_KEY_ID},
 };
@@ -1367,20 +1368,11 @@ impl DatabaseSettings {
             .max_connections(self.max_connections)
             .acquire_timeout(Duration::from_secs(self.acquire_timeout_in_seconds))
             .after_connect(move |conn, _meta| {
-                Box::pin(async move {
-                    use sqlx::Executor;
-                    conn.execute("SET default_transaction_isolation TO 'read committed'")
-                        .await?;
-                    conn.execute(sqlx::AssertSqlSafe(format!(
-                        "SET lock_timeout TO '{lock_timeout_in_milliseconds}ms'"
-                    )))
-                    .await?;
-                    conn.execute(sqlx::AssertSqlSafe(format!(
-                        "SET statement_timeout TO '{statement_timeout_in_milliseconds}ms'"
-                    )))
-                    .await?;
-                    Ok(())
-                })
+                Box::pin(configure_session(
+                    conn,
+                    lock_timeout_in_milliseconds,
+                    statement_timeout_in_milliseconds,
+                ))
             })
             .connect_with(options)
             .await
