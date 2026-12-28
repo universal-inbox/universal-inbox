@@ -1,0 +1,147 @@
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:53:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+   = note: requested on the command line with `-D ui-lints::pii-in-tracing`
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:60:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:68:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:74:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:80:17
+   |
+LL |     info!("{}", message);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:86:19
+   |
+LL |     info!("{:?}", addresses);
+   |                   ^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:102:19
+   |
+LL |     info!("{:?}", ids);
+   |                   ^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:107:19
+   |
+LL |     info!("{:?}", ids);
+   |                   ^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:122:17
+   |
+LL |     info!("{}", message);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:126:18
+   |
+LL |     info!("{}", *phone.expose());
+   |                  ^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:131:17
+   |
+LL |     info!("{}", message);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:144:19
+   |
+LL |     info!("{:?}", registry.0);
+   |                   ^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:149:19
+   |
+LL |     info!("{:?}", found);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:154:19
+   |
+LL |     info!("{:?}", same);
+   |                   ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:159:17
+   |
+LL |     info!("{}", message);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:168:17
+   |
+LL |     info!("{}", copy);
+   |                 ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:176:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:194:17
+   |
+LL |     info!("{}", message);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: aborting due to 18 previous errors
+

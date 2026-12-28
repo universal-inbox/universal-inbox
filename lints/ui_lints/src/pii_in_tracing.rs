@@ -8,11 +8,13 @@ extern crate rustc_span;
 use std::ops::ControlFlow;
 
 use clippy_utils::{
-    diagnostics::span_lint_and_help, macros::macro_backtrace, visitors::for_each_expr,
+    diagnostics::span_lint_and_help, get_parent_expr, macros::macro_backtrace,
+    visitors::for_each_expr,
 };
 use rustc_data_structures::fx::{FxHashSet, FxIndexSet};
 use rustc_hir::{
-    Body, Expr, ExprKind, HirId, LetExpr, LetStmt, Node, Pat, QPath, def::Res, def_id::DefId,
+    Body, BorrowKind, Expr, ExprKind, HirId, LetExpr, LetStmt, Mutability, Node, Pat, PatKind,
+    QPath, UnOp, def::Res, def_id::DefId,
 };
 use rustc_lint::{LateContext, LateLintPass};
 use rustc_middle::ty;
@@ -53,6 +55,10 @@ const LOGGING_MACROS: [&str; 12] = [
 ];
 const INSTRUMENT: &str = "instrument";
 const SPAN_SINK_METHODS: [&str; 2] = ["record", "set_attribute"];
+/// Standard library `&mut self` methods that only compare their arguments with what the receiver
+/// holds. Any other method is taken to store them.
+const LOOKUP_METHODS: [&str; 4] = ["get_mut", "remove", "remove_entry", "take"];
+const LENGTH_METHODS: [&str; 2] = ["is_empty", "len"];
 
 impl<'tcx> LateLintPass<'tcx> for PiiInTracing {
     fn check_body(&mut self, cx: &LateContext<'tcx>, body: &Body<'tcx>) {
@@ -98,9 +104,16 @@ fn tainted_locals<'tcx>(cx: &LateContext<'tcx>, body: &Body<'tcx>) -> FxIndexSet
                             init: Some(init),
                             ..
                         }) = stmt.kind
-                            && carries_pii(cx, init, &tainted)
                         {
-                            bind(cx, pat, &mut tainted);
+                            if carries_pii(cx, init, &tainted) {
+                                bind(cx, pat, &mut tainted);
+                            }
+                            if let PatKind::Binding(_, alias, ..) = pat.kind
+                                && tainted.contains(&alias)
+                                && let Some(target) = mutably_borrowed_local(init)
+                            {
+                                tainted.insert(target);
+                            }
                         }
                     }
                 }
@@ -115,7 +128,7 @@ fn tainted_locals<'tcx>(cx: &LateContext<'tcx>, body: &Body<'tcx>) -> FxIndexSet
                 ExprKind::Assign(lhs, rhs, _) | ExprKind::AssignOp(_, lhs, rhs)
                     if carries_pii(cx, rhs, &tainted) =>
                 {
-                    if let Some(local) = local_of(lhs)
+                    if let Some(local) = written_local(lhs)
                         && can_hold_text(cx, local)
                     {
                         tainted.insert(local);
@@ -123,9 +136,9 @@ fn tainted_locals<'tcx>(cx: &LateContext<'tcx>, body: &Body<'tcx>) -> FxIndexSet
                 }
                 ExprKind::MethodCall(_, receiver, args, _)
                     if args.iter().any(|arg| carries_pii(cx, arg, &tainted))
-                        && mutates_receiver(cx, expr) =>
+                        && stores_arguments(cx, expr) =>
                 {
-                    if let Some(local) = local_of(receiver)
+                    if let Some(local) = written_local(receiver)
                         && can_hold_text(cx, local)
                     {
                         tainted.insert(local);
@@ -142,8 +155,8 @@ fn tainted_locals<'tcx>(cx: &LateContext<'tcx>, body: &Body<'tcx>) -> FxIndexSet
 }
 
 /// `address.push_str(..)`, `list.push(..)`: a method taking `&mut self` writes its arguments into
-/// its receiver.
-fn mutates_receiver(cx: &LateContext<'_>, call: &Expr<'_>) -> bool {
+/// its receiver, unless it only looks them up.
+fn stores_arguments(cx: &LateContext<'_>, call: &Expr<'_>) -> bool {
     cx.typeck_results()
         .type_dependent_def_id(call.hir_id)
         .is_some_and(|def_id| {
@@ -151,8 +164,16 @@ fn mutates_receiver(cx: &LateContext<'_>, call: &Expr<'_>) -> bool {
             matches!(
                 sig.inputs().first().map(|self_ty| self_ty.kind()),
                 Some(ty::Ref(_, _, ty::Mutability::Mut))
-            )
+            ) && !is_std_lookup(cx, def_id)
         })
+}
+
+fn is_std_lookup(cx: &LateContext<'_>, def_id: DefId) -> bool {
+    LOOKUP_METHODS.contains(&cx.tcx.item_name(def_id).as_str()) && is_std(cx, def_id)
+}
+
+fn is_std(cx: &LateContext<'_>, def_id: DefId) -> bool {
+    ["core", "alloc", "std"].contains(&cx.tcx.crate_name(def_id.krate).as_str())
 }
 
 fn bind(cx: &LateContext<'_>, pat: &Pat<'_>, tainted: &mut FxIndexSet<HirId>) {
@@ -180,13 +201,60 @@ fn carries_pii<'tcx>(
     tainted: &FxIndexSet<HirId>,
 ) -> bool {
     for_each_expr(cx.tcx, expr, |e| {
-        if is_pii_read(cx, e) || local_of(e).is_some_and(|local| tainted.contains(&local)) {
+        if (is_pii_read(cx, e) || local_of(e).is_some_and(|local| tainted.contains(&local)))
+            && !measured_within(cx, e, expr)
+        {
             ControlFlow::Break(())
         } else {
             ControlFlow::Continue(())
         }
     })
     .is_some()
+}
+
+/// `email.expose().len().to_string()`: only the length of `expr` leaves `outer`. Any other number or
+/// `bool` can still carry the value: `parse::<u64>()`, or the `==` of a `find`.
+fn measured_within(cx: &LateContext<'_>, expr: &Expr<'_>, outer: &Expr<'_>) -> bool {
+    let mut child = expr;
+    while child.hir_id != outer.hir_id {
+        let Some(parent) = get_parent_expr(cx, child) else {
+            return false;
+        };
+        if is_length_of(cx, parent, child) {
+            return true;
+        }
+        child = parent;
+    }
+    false
+}
+
+fn is_length_of(cx: &LateContext<'_>, call: &Expr<'_>, measured: &Expr<'_>) -> bool {
+    matches!(
+        call.kind,
+        ExprKind::MethodCall(method, receiver, ..)
+            if receiver.hir_id == measured.hir_id
+                && LENGTH_METHODS.contains(&method.ident.as_str())
+    ) && cx
+        .typeck_results()
+        .type_dependent_def_id(call.hir_id)
+        .is_some_and(|def_id| is_std(cx, def_id))
+}
+
+/// `address`, `*alias`, `(&mut address)`: the local that a write through `place` changes.
+fn written_local(place: &Expr<'_>) -> Option<HirId> {
+    match place.kind {
+        ExprKind::Unary(UnOp::Deref, inner)
+        | ExprKind::AddrOf(BorrowKind::Ref, Mutability::Mut, inner) => written_local(inner),
+        _ => local_of(place),
+    }
+}
+
+/// `address` in `let alias = &mut address`.
+fn mutably_borrowed_local(init: &Expr<'_>) -> Option<HirId> {
+    match init.kind {
+        ExprKind::AddrOf(BorrowKind::Ref, Mutability::Mut, place) => written_local(place),
+        _ => None,
+    }
 }
 
 fn local_of(expr: &Expr<'_>) -> Option<HirId> {
@@ -252,17 +320,19 @@ fn reaches_tracing(cx: &LateContext<'_>, expr: &Expr<'_>) -> bool {
     false
 }
 
-/// `address.len()`, `address == other`, `!flag`: a source-written operation on `child` that yields
-/// a number, a `bool`, a `char` or `()`. Code generated around `child` (by `#[instrument]`) is not
-/// one.
+/// `address.len()`, `address == other`: a source-written operation on `child`, which holds text,
+/// that yields a number, a `bool`, a `char` or `()`. A `Pii<u64>` stays personal data through
+/// `*phone.expose()`. Code generated around `child` (by `#[instrument]`) is not such an operation.
 fn reduces_to_scalar(cx: &LateContext<'_>, parent: &Expr<'_>, child: HirId) -> bool {
-    let operates_on_child = match parent.kind {
-        ExprKind::MethodCall(_, receiver, ..) => receiver.hir_id == child,
-        ExprKind::Binary(..) | ExprKind::Unary(..) => true,
-        _ => false,
+    let operand = match parent.kind {
+        ExprKind::MethodCall(_, receiver, ..) => Some(receiver),
+        ExprKind::Binary(_, left, right) => Some(if left.hir_id == child { left } else { right }),
+        ExprKind::Unary(_, operand) => Some(operand),
+        _ => None,
     };
-    operates_on_child
-        && written_in_source(parent.span)
+    operand.is_some_and(|operand| {
+        operand.hir_id == child && holds_text(cx.typeck_results().expr_ty(operand))
+    }) && written_in_source(parent.span)
         && !holds_text(cx.typeck_results().expr_ty(parent))
 }
 

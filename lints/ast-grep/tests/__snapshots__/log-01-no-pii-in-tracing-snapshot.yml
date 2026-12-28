@@ -10,24 +10,36 @@ snapshots:
       style: primary
       start: 0
       end: 69
-    - source: |-
-        instrument(
-            skip_all,
-            fields(name = %user.name.expose())
-        )
+    - source: ()
       style: secondary
-      start: 2
-      end: 68
+      start: 63
+      end: 65
+    - source: '.'
+      style: secondary
+      start: 56
+      end: 57
+    - source: expose
+      style: secondary
+      start: 57
+      end: 63
   "#[tracing::instrument(skip_all, fields(email = %user.email.expose()))]\nfn sync(user: &User) {}\n":
     labels:
     - source: "#[tracing::instrument(skip_all, fields(email = %user.email.expose()))]"
       style: primary
       start: 0
       end: 70
-    - source: tracing::instrument(skip_all, fields(email = %user.email.expose()))
+    - source: ()
       style: secondary
-      start: 2
-      end: 69
+      start: 65
+      end: 67
+    - source: '.'
+      style: secondary
+      start: 58
+      end: 59
+    - source: expose
+      style: secondary
+      start: 59
+      end: 65
   "fn sync(user: &User) {\n    info!(\"Synced {}\", Pii::expose(&user.email));\n}\n":
     labels:
     - source: info!("Synced {}", Pii::expose(&user.email))
@@ -38,6 +50,22 @@ snapshots:
       style: secondary
       start: 27
       end: 31
+    - source: (&user.email)
+      style: secondary
+      start: 57
+      end: 70
+    - source: Pii
+      style: secondary
+      start: 46
+      end: 49
+    - source: "::"
+      style: secondary
+      start: 49
+      end: 51
+    - source: expose
+      style: secondary
+      start: 51
+      end: 57
   "fn sync(user: &User) {\n    info!(\"Synced {}\", user.email.expose());\n}\n":
     labels:
     - source: info!("Synced {}", user.email.expose())
@@ -48,6 +76,131 @@ snapshots:
       style: secondary
       start: 27
       end: 31
+    - source: ()
+      style: secondary
+      start: 63
+      end: 65
+    - source: '.'
+      style: secondary
+      start: 56
+      end: 57
+    - source: expose
+      style: secondary
+      start: 57
+      end: 63
+  "fn sync(user: &User) {\n    info!(\"{} {}\", user.email.expose().len(), user.email.expose());\n}\n":
+    labels:
+    - source: info!("{} {}", user.email.expose().len(), user.email.expose())
+      style: primary
+      start: 27
+      end: 89
+    - source: info
+      style: secondary
+      start: 27
+      end: 31
+    - source: ()
+      style: secondary
+      start: 86
+      end: 88
+    - source: '.'
+      style: secondary
+      start: 79
+      end: 80
+    - source: expose
+      style: secondary
+      start: 80
+      end: 86
+  "fn sync(user: &User) {\n    info!(\"{}\", format!(\"{}\", user.email.expose()));\n}\n":
+    labels:
+    - source: info!("{}", format!("{}", user.email.expose()))
+      style: primary
+      start: 27
+      end: 74
+    - source: info
+      style: secondary
+      start: 27
+      end: 31
+    - source: ()
+      style: secondary
+      start: 70
+      end: 72
+    - source: '.'
+      style: secondary
+      start: 63
+      end: 64
+    - source: expose
+      style: secondary
+      start: 64
+      end: 70
+  "fn sync(user: &User) {\n    info!(\"{}\", user.email.expose().lenient());\n}\n":
+    labels:
+    - source: info!("{}", user.email.expose().lenient())
+      style: primary
+      start: 27
+      end: 69
+    - source: info
+      style: secondary
+      start: 27
+      end: 31
+    - source: ()
+      style: secondary
+      start: 56
+      end: 58
+    - source: '.'
+      style: secondary
+      start: 49
+      end: 50
+    - source: expose
+      style: secondary
+      start: 50
+      end: 56
+  "fn sync(user: &User) {\n    info!(\"{}\", user.email.expose().to_lowercase());\n}\n":
+    labels:
+    - source: info!("{}", user.email.expose().to_lowercase())
+      style: primary
+      start: 27
+      end: 74
+    - source: info
+      style: secondary
+      start: 27
+      end: 31
+    - source: ()
+      style: secondary
+      start: 56
+      end: 58
+    - source: '.'
+      style: secondary
+      start: 49
+      end: 50
+    - source: expose
+      style: secondary
+      start: 50
+      end: 56
+  "fn sync(user: &User) {\n    info!(email = %user\n        .email\n        .expose());\n}\n":
+    labels:
+    - source: |-
+        info!(email = %user
+                .email
+                .expose())
+      style: primary
+      start: 27
+      end: 80
+    - source: info
+      style: secondary
+      start: 27
+      end: 31
+    - source: ()
+      style: secondary
+      start: 77
+      end: 79
+    - source: '.'
+      style: secondary
+      start: 70
+      end: 71
+    - source: expose
+      style: secondary
+      start: 71
+      end: 77
   "fn sync(user: &User) {\n    let span = info_span!(\"sync\", email = %user.email.expose());\n}\n":
     labels:
     - source: info_span!("sync", email = %user.email.expose())
@@ -58,6 +211,18 @@ snapshots:
       style: secondary
       start: 38
       end: 47
+    - source: ()
+      style: secondary
+      start: 83
+      end: 85
+    - source: '.'
+      style: secondary
+      start: 76
+      end: 77
+    - source: expose
+      style: secondary
+      start: 77
+      end: 83
   "fn sync(user: &User) {\n    tracing::warn!(\n        email = %user.email.expose(),\n        \"Sync failed\"\n    );\n}\n":
     labels:
     - source: |-
@@ -72,6 +237,18 @@ snapshots:
       style: secondary
       start: 27
       end: 40
+    - source: ()
+      style: secondary
+      start: 77
+      end: 79
+    - source: '.'
+      style: secondary
+      start: 70
+      end: 71
+    - source: expose
+      style: secondary
+      start: 71
+      end: 77
   "fn sync(user: User) {\n    log::error!(\"{}\", user.name.into_inner());\n}\n":
     labels:
     - source: log::error!("{}", user.name.into_inner())
@@ -82,3 +259,15 @@ snapshots:
       style: secondary
       start: 26
       end: 36
+    - source: ()
+      style: secondary
+      start: 64
+      end: 66
+    - source: '.'
+      style: secondary
+      start: 53
+      end: 54
+    - source: into_inner
+      style: secondary
+      start: 54
+      end: 64
