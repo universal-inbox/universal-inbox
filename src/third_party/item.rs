@@ -115,7 +115,7 @@ impl ThirdPartyItemData {
 }
 
 pub trait ThirdPartyItemSource: IntegrationProviderSource {
-    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemSourceKind;
+    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind;
 }
 
 impl IntegrationProviderSource for ThirdPartyItem {
@@ -142,30 +142,8 @@ impl IntegrationProviderSource for ThirdPartyItem {
 }
 
 impl ThirdPartyItemSource for ThirdPartyItem {
-    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemSourceKind {
-        match self.data {
-            ThirdPartyItemData::TodoistItem(_) => ThirdPartyItemSourceKind::Todoist,
-            ThirdPartyItemData::TickTickItem(_) => ThirdPartyItemSourceKind::TickTick,
-            ThirdPartyItemData::SlackReaction(_) => ThirdPartyItemSourceKind::SlackReaction,
-            ThirdPartyItemData::SlackThread(_) => ThirdPartyItemSourceKind::SlackThread,
-            ThirdPartyItemData::LinearIssue(_) => ThirdPartyItemSourceKind::LinearIssue,
-            ThirdPartyItemData::LinearNotification(_) => {
-                ThirdPartyItemSourceKind::LinearNotification
-            }
-            ThirdPartyItemData::GithubNotification(_) => {
-                ThirdPartyItemSourceKind::GithubNotification
-            }
-            ThirdPartyItemData::GoogleMailThread(_) => ThirdPartyItemSourceKind::GoogleMailThread,
-            ThirdPartyItemData::GoogleCalendarEvent(_) => {
-                ThirdPartyItemSourceKind::GoogleCalendarEvent
-            }
-            ThirdPartyItemData::GoogleDriveComment(_) => {
-                ThirdPartyItemSourceKind::GoogleDriveComment
-            }
-            ThirdPartyItemData::NotionComment(_) => ThirdPartyItemSourceKind::NotionComment,
-            ThirdPartyItemData::NotionBlock(_) => ThirdPartyItemSourceKind::NotionBlock,
-            ThirdPartyItemData::WebPage(_) => ThirdPartyItemSourceKind::WebPage,
-        }
+    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind {
+        self.kind()
     }
 }
 
@@ -288,38 +266,6 @@ pub enum ThirdPartyItemSyncSourceKind {
     Github,
 }
 
-#[derive(
-    Serialize,
-    Deserialize,
-    Copy,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    ValueEnum,
-    Debug,
-    EnumString,
-    Display,
-    EnumIter,
-    IntoStaticStr,
-)]
-pub enum ThirdPartyItemSourceKind {
-    Todoist,
-    TickTick,
-    SlackReaction,
-    SlackThread,
-    LinearIssue,
-    LinearNotification,
-    GithubNotification,
-    GoogleMailThread,
-    GoogleCalendarEvent,
-    GoogleDriveComment,
-    NotionComment,
-    NotionBlock,
-    WebPage,
-}
-
 impl TryFrom<IntegrationProviderKind> for ThirdPartyItemSyncSourceKind {
     type Error = anyhow::Error;
 
@@ -439,25 +385,6 @@ mod enum_string_forms_tests {
     fn third_party_item_sync_source_kind_keeps_its_string_forms() {
         assert_enum_string_forms::<ThirdPartyItemSyncSourceKind>(&[
             "Todoist", "TickTick", "Linear", "Github",
-        ]);
-    }
-
-    #[test]
-    fn third_party_item_source_kind_keeps_its_string_forms() {
-        assert_enum_string_forms::<ThirdPartyItemSourceKind>(&[
-            "Todoist",
-            "TickTick",
-            "SlackReaction",
-            "SlackThread",
-            "LinearIssue",
-            "LinearNotification",
-            "GithubNotification",
-            "GoogleMailThread",
-            "GoogleCalendarEvent",
-            "GoogleDriveComment",
-            "NotionComment",
-            "NotionBlock",
-            "WebPage",
         ]);
     }
 }

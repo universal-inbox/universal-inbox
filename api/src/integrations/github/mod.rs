@@ -25,7 +25,7 @@ use universal_inbox::{
             GithubDiscussion, GithubNotification, GithubNotificationItem, GithubPullRequest,
             GithubUrl,
         },
-        item::{ThirdPartyItem, ThirdPartyItemFromSource, ThirdPartyItemSourceKind},
+        item::{ThirdPartyItem, ThirdPartyItemFromSource, ThirdPartyItemKind},
     },
     user::UserId,
 };
@@ -817,8 +817,8 @@ impl ThirdPartyItemSourceService<GithubNotification> for GithubService {
         false
     }
 
-    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemSourceKind {
-        ThirdPartyItemSourceKind::GithubNotification
+    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind {
+        ThirdPartyItemKind::GithubNotification
     }
 }
 

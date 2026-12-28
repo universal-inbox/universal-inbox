@@ -38,9 +38,7 @@ use universal_inbox::{
             MentionChange, MentionedBlock, NotionBlock, NotionComment, NotionCommentMessage,
             NotionCommentParent, NotionPage, NotionUser, mention_change, parse_rich_text,
         },
-        item::{
-            ThirdPartyItem, ThirdPartyItemFromSource, ThirdPartyItemKind, ThirdPartyItemSourceKind,
-        },
+        item::{ThirdPartyItem, ThirdPartyItemFromSource, ThirdPartyItemKind},
     },
     user::UserId,
 };
@@ -1343,8 +1341,8 @@ impl ThirdPartyItemSourceService<NotionComment> for NotionService {
         true
     }
 
-    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemSourceKind {
-        ThirdPartyItemSourceKind::NotionComment
+    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind {
+        ThirdPartyItemKind::NotionComment
     }
 }
 

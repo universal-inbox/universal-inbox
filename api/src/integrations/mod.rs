@@ -8,7 +8,7 @@ use universal_inbox::{
         CreateOrUpdateTaskRequest, ProjectSummary, TaskCreation, TaskCreationConfig,
         service::TaskPatch,
     },
-    third_party::item::{ThirdPartyItem, ThirdPartyItemSourceKind},
+    third_party::item::{ThirdPartyItem, ThirdPartyItemKind},
     user::UserId,
 };
 
@@ -48,7 +48,7 @@ pub mod third_party {
 
         fn is_sync_incremental(&self) -> bool;
 
-        fn get_third_party_item_source_kind(&self) -> ThirdPartyItemSourceKind;
+        fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind;
     }
 }
 

@@ -7,7 +7,7 @@ use universal_inbox::{
     notification::{Notification, NotificationSource, NotificationSourceKind, NotificationStatus},
     third_party::{
         integrations::api::WebPage,
-        item::{ThirdPartyItem, ThirdPartyItemSourceKind},
+        item::{ThirdPartyItem, ThirdPartyItemKind},
     },
     user::UserId,
 };
@@ -50,8 +50,8 @@ impl ThirdPartyItemSourceService<WebPage> for APIService {
         false
     }
 
-    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemSourceKind {
-        ThirdPartyItemSourceKind::WebPage
+    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind {
+        ThirdPartyItemKind::WebPage
     }
 }
 

@@ -43,7 +43,7 @@ use universal_inbox::{
             GOOGLE_MAIL_INBOX_LABEL, GOOGLE_MAIL_UNREAD_LABEL, GoogleMailLabel, GoogleMailMessage,
             GoogleMailMessageBody, GoogleMailThread, MessageSelection,
         },
-        item::{ThirdPartyItem, ThirdPartyItemFromSource, ThirdPartyItemSourceKind},
+        item::{ThirdPartyItem, ThirdPartyItemFromSource, ThirdPartyItemKind},
     },
     user::UserId,
     utils::base64::decode_base64,
@@ -825,8 +825,8 @@ impl ThirdPartyItemSourceService<GoogleMailThread> for GoogleMailService {
         false
     }
 
-    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemSourceKind {
-        ThirdPartyItemSourceKind::GoogleMailThread
+    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind {
+        ThirdPartyItemKind::GoogleMailThread
     }
 }
 

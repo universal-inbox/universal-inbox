@@ -41,7 +41,7 @@ use universal_inbox::{
         integrations::ticktick::{
             TickTickItem, TickTickItemPriority, TickTickTag, TickTickTaskStatus,
         },
-        item::{ThirdPartyItem, ThirdPartyItemFromSource, ThirdPartyItemSourceKind},
+        item::{ThirdPartyItem, ThirdPartyItemFromSource, ThirdPartyItemKind},
     },
     user::UserId,
     utils::default_value::DefaultValue,
@@ -656,8 +656,8 @@ impl ThirdPartyItemSourceService<TickTickItem> for TickTickService {
         false
     }
 
-    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemSourceKind {
-        ThirdPartyItemSourceKind::TickTick
+    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind {
+        ThirdPartyItemKind::TickTickItem
     }
 }
 

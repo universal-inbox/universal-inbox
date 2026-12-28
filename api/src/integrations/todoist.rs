@@ -42,10 +42,7 @@ use universal_inbox::{
     },
     third_party::{
         integrations::todoist::{TodoistColor, TodoistItem, TodoistItemDue, TodoistItemPriority},
-        item::{
-            ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemFromSource, ThirdPartyItemKind,
-            ThirdPartyItemSourceKind,
-        },
+        item::{ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemFromSource, ThirdPartyItemKind},
     },
     user::UserId,
     utils::default_value::DefaultValue,
@@ -966,8 +963,8 @@ impl ThirdPartyItemSourceService<TodoistItem> for TodoistService {
         true
     }
 
-    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemSourceKind {
-        ThirdPartyItemSourceKind::Todoist
+    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind {
+        ThirdPartyItemKind::TodoistItem
     }
 }
 

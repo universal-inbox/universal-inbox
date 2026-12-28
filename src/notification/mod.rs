@@ -14,7 +14,7 @@ use crate::{
     HasHtmlUrl,
     integration_connection::provider::{IntegrationProviderKind, IntegrationProviderSource},
     task::{Task, TaskId, TaskSummaryWithStatus},
-    third_party::item::{ThirdPartyItem, ThirdPartyItemSourceKind},
+    third_party::item::{ThirdPartyItem, ThirdPartyItemKind},
     user::UserId,
 };
 
@@ -304,26 +304,22 @@ pub enum NotificationSourceKind {
     API,
 }
 
-impl TryFrom<ThirdPartyItemSourceKind> for NotificationSourceKind {
+impl TryFrom<ThirdPartyItemKind> for NotificationSourceKind {
     type Error = anyhow::Error;
 
-    fn try_from(source_kind: ThirdPartyItemSourceKind) -> Result<Self, Self::Error> {
+    fn try_from(source_kind: ThirdPartyItemKind) -> Result<Self, Self::Error> {
         match source_kind {
-            ThirdPartyItemSourceKind::Todoist => Ok(Self::Todoist),
-            ThirdPartyItemSourceKind::TickTick => Ok(Self::TickTick),
-            ThirdPartyItemSourceKind::GithubNotification => Ok(Self::Github),
-            ThirdPartyItemSourceKind::LinearNotification => Ok(Self::Linear),
-            ThirdPartyItemSourceKind::GoogleMailThread => Ok(Self::GoogleMail),
-            ThirdPartyItemSourceKind::GoogleDriveComment => Ok(Self::GoogleDrive),
-            ThirdPartyItemSourceKind::NotionComment | ThirdPartyItemSourceKind::NotionBlock => {
-                Ok(Self::Notion)
-            }
-            ThirdPartyItemSourceKind::SlackReaction | ThirdPartyItemSourceKind::SlackThread => {
-                Ok(Self::Slack)
-            }
-            ThirdPartyItemSourceKind::WebPage => Ok(Self::API),
+            ThirdPartyItemKind::TodoistItem => Ok(Self::Todoist),
+            ThirdPartyItemKind::TickTickItem => Ok(Self::TickTick),
+            ThirdPartyItemKind::GithubNotification => Ok(Self::Github),
+            ThirdPartyItemKind::LinearNotification => Ok(Self::Linear),
+            ThirdPartyItemKind::GoogleMailThread => Ok(Self::GoogleMail),
+            ThirdPartyItemKind::GoogleDriveComment => Ok(Self::GoogleDrive),
+            ThirdPartyItemKind::NotionComment | ThirdPartyItemKind::NotionBlock => Ok(Self::Notion),
+            ThirdPartyItemKind::SlackReaction | ThirdPartyItemKind::SlackThread => Ok(Self::Slack),
+            ThirdPartyItemKind::WebPage => Ok(Self::API),
             _ => Err(anyhow!(
-                "ThirdPartyItemSourceKind {source_kind} is not a valid NotificationSourceKind"
+                "ThirdPartyItemKind {source_kind} is not a valid NotificationSourceKind"
             )),
         }
     }

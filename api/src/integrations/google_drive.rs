@@ -36,7 +36,7 @@ use universal_inbox::{
         integrations::google_drive::{
             GoogleDriveComment, GoogleDriveCommentAuthor, GoogleDriveCommentReply,
         },
-        item::{ThirdPartyItem, ThirdPartyItemFromSource, ThirdPartyItemSourceKind},
+        item::{ThirdPartyItem, ThirdPartyItemFromSource, ThirdPartyItemKind},
     },
     user::UserId,
 };
@@ -555,8 +555,8 @@ impl ThirdPartyItemSourceService<GoogleDriveComment> for GoogleDriveService {
         true
     }
 
-    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemSourceKind {
-        ThirdPartyItemSourceKind::GoogleDriveComment
+    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind {
+        ThirdPartyItemKind::GoogleDriveComment
     }
 }
 

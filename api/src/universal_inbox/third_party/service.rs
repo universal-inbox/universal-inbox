@@ -17,7 +17,6 @@ use universal_inbox::{
         item::{
             ThirdPartyItem, ThirdPartyItemCreationResult, ThirdPartyItemData,
             ThirdPartyItemFromSource, ThirdPartyItemKind, ThirdPartyItemSource,
-            ThirdPartyItemSourceKind,
         },
     },
     user::UserId,
@@ -160,7 +159,7 @@ impl ThirdPartyItemService {
             .await?;
         let third_party_item = upserted_third_party_item.value();
         let task_creation = match third_party_item.get_third_party_item_source_kind() {
-            ThirdPartyItemSourceKind::Todoist => {
+            ThirdPartyItemKind::TodoistItem => {
                 self.task_service
                     .upgrade()
                     .context("Unable to access task_service from third_party_service")?
@@ -174,7 +173,7 @@ impl ThirdPartyItemService {
                     )
                     .await?
             }
-            ThirdPartyItemSourceKind::TickTick => {
+            ThirdPartyItemKind::TickTickItem => {
                 self.task_service
                     .upgrade()
                     .context("Unable to access task_service from third_party_service")?
@@ -188,7 +187,7 @@ impl ThirdPartyItemService {
                     )
                     .await?
             }
-            ThirdPartyItemSourceKind::SlackReaction => {
+            ThirdPartyItemKind::SlackReaction => {
                 self.task_service
                     .upgrade()
                     .context("Unable to access task_service from third_party_service")?
@@ -202,7 +201,7 @@ impl ThirdPartyItemService {
                     )
                     .await?
             }
-            ThirdPartyItemSourceKind::LinearIssue => {
+            ThirdPartyItemKind::LinearIssue => {
                 self.task_service
                     .upgrade()
                     .context("Unable to access task_service from third_party_service")?
@@ -274,7 +273,7 @@ impl ThirdPartyItemService {
         let third_party_item = upserted_third_party_item.value();
 
         let notification = match third_party_item.get_third_party_item_source_kind() {
-            ThirdPartyItemSourceKind::WebPage => {
+            ThirdPartyItemKind::WebPage => {
                 self.notification_service
                     .upgrade()
                     .context("Unable to access notification_service from third_party_service")?

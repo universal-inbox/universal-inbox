@@ -25,7 +25,7 @@ use crate::{
     task::integrations::todoist::{DEFAULT_TODOIST_HTML_URL, TODOIST_INBOX_PROJECT},
     third_party::integrations::ticktick::{DEFAULT_TICKTICK_HTML_URL, TICKTICK_INBOX_PROJECT},
     third_party::item::{
-        ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemSource, ThirdPartyItemSourceKind,
+        ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemKind, ThirdPartyItemSource,
     },
     user::UserId,
     utils::default_value::DefaultValue,
@@ -184,8 +184,8 @@ impl Task {
             TaskSourceKind::TickTick => self.project == TICKTICK_INBOX_PROJECT,
             _ => match &self.sink_item {
                 Some(sink_item) => match sink_item.get_third_party_item_source_kind() {
-                    ThirdPartyItemSourceKind::Todoist => self.project == TODOIST_INBOX_PROJECT,
-                    ThirdPartyItemSourceKind::TickTick => self.project == TICKTICK_INBOX_PROJECT,
+                    ThirdPartyItemKind::TodoistItem => self.project == TODOIST_INBOX_PROJECT,
+                    ThirdPartyItemKind::TickTickItem => self.project == TICKTICK_INBOX_PROJECT,
                     _ => false,
                 },
                 _ => false,
@@ -616,17 +616,17 @@ pub enum TaskSourceKind {
     Linear,
 }
 
-impl TryFrom<ThirdPartyItemSourceKind> for TaskSourceKind {
+impl TryFrom<ThirdPartyItemKind> for TaskSourceKind {
     type Error = anyhow::Error;
 
-    fn try_from(source_kind: ThirdPartyItemSourceKind) -> Result<Self, Self::Error> {
+    fn try_from(source_kind: ThirdPartyItemKind) -> Result<Self, Self::Error> {
         match source_kind {
-            ThirdPartyItemSourceKind::Todoist => Ok(Self::Todoist),
-            ThirdPartyItemSourceKind::TickTick => Ok(Self::TickTick),
-            ThirdPartyItemSourceKind::LinearIssue => Ok(Self::Linear),
-            ThirdPartyItemSourceKind::SlackReaction => Ok(Self::Slack),
+            ThirdPartyItemKind::TodoistItem => Ok(Self::Todoist),
+            ThirdPartyItemKind::TickTickItem => Ok(Self::TickTick),
+            ThirdPartyItemKind::LinearIssue => Ok(Self::Linear),
+            ThirdPartyItemKind::SlackReaction => Ok(Self::Slack),
             _ => Err(anyhow!(
-                "ThirdPartyItemSourceKind {source_kind} is not a valid TaskSourceKind"
+                "ThirdPartyItemKind {source_kind} is not a valid TaskSourceKind"
             )),
         }
     }
