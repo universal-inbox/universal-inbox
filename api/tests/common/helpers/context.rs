@@ -294,3 +294,40 @@ pub async fn context_names(app: &TestedApp, user_id: UserId) -> HashMap<Uuid, St
         .map(|(context, _)| (context.id.0, context.name))
         .collect()
 }
+
+pub async fn commit_a_context_without_note(
+    app: &TestedApp,
+    user_id: UserId,
+) -> Result<(), sqlx::Error> {
+    let mut transaction = app.repository.begin().await.unwrap();
+    set_audit_actor(
+        &mut transaction,
+        &AuditActor::User {
+            via: AuditUserChannel::Web,
+        },
+    )
+    .await;
+    sqlx::query(
+        "INSERT INTO context (id, user_id, name, note_id, created_at, updated_at) VALUES ($1, $2, 'Orphan', $3, now(), now())",
+    )
+    .bind(Uuid::new_v4())
+    .bind(user_id.0)
+    .bind(Uuid::new_v4())
+    .execute(&mut *transaction)
+    .await
+    .unwrap();
+    transaction.commit().await
+}
+
+pub async fn note_audit_params(app: &TestedApp, context_id: ContextId) -> Vec<serde_json::Value> {
+    sqlx::query(
+        "SELECT params::TEXT AS params FROM audit_event WHERE related_entity_id = $1 AND action = 'Updated' AND params->>'resource' = 'Note'",
+    )
+    .bind(context_id.0)
+    .fetch_all(&*app.repository.pool)
+    .await
+    .unwrap()
+    .iter()
+    .map(|row| serde_json::from_str(&row.get::<String, _>("params")).unwrap())
+    .collect()
+}
