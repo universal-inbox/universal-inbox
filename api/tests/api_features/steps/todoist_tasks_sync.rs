@@ -28,6 +28,7 @@ use universal_inbox_api::{
 use crate::{
     common::settings,
     helpers::{
+        context::context_names,
         integration_connection::{
             create_and_mock_integration_connection, todoist_oauth_credential,
         },
@@ -373,8 +374,9 @@ fn the_sync_is_accepted_in_the_background(world: &mut ApiWorld) {
 }
 
 #[then("every Todoist item became a task")]
-fn every_item_became_a_task(world: &mut ApiWorld) {
+async fn every_item_became_a_task(world: &mut ApiWorld) {
     let user_id = world.user().id;
+    let context_names = context_names(world.app.get().await, user_id).await;
     let items = world
         .todoist_tasks
         .reported
@@ -384,7 +386,12 @@ fn every_item_became_a_task(world: &mut ApiWorld) {
         .clone()
         .unwrap();
     assert_eq!(world.todoist_tasks.results.len(), items.len());
-    assert_sync_items(&world.todoist_tasks.results, &items, user_id);
+    assert_sync_items(
+        &world.todoist_tasks.results,
+        &items,
+        user_id,
+        &context_names,
+    );
 }
 
 #[then("the sync created no task")]
@@ -439,7 +446,7 @@ async fn the_known_task_was_updated(world: &mut ApiWorld) {
             .map(|label| label.name.clone())
             .collect::<Vec<_>>()
     );
-    assert_eq!(task.project, project.name);
+    assert_eq!(task.context.as_ref().unwrap().name, project.name);
     assert_eq!(task.created_at, second.added_at);
     assert_eq!(
         task.source_item.data,
@@ -582,10 +589,17 @@ async fn no_notification_was_created(world: &mut ApiWorld) {
 }
 
 #[then("that task is a deleted task with no content, attached to no project")]
-fn the_task_is_an_empty_deleted_task(world: &mut ApiWorld) {
+async fn the_task_is_an_empty_deleted_task(world: &mut ApiWorld) {
     assert_eq!(world.todoist_tasks.results.len(), 1);
+    let user_id = world.user().id;
+    let context_names = context_names(world.app.get().await, user_id).await;
     let creation = &world.todoist_tasks.results[0];
-    assert!(creation.notifications.is_empty());
+    assert!(
+        creation
+            .notifications
+            .iter()
+            .all(|notification| notification.status == NotificationStatus::Deleted)
+    );
     let task = &creation.task;
     assert_eq!(task.body, "".to_string());
     assert!(task.completed_at.is_none());
@@ -593,7 +607,7 @@ fn the_task_is_an_empty_deleted_task(world: &mut ApiWorld) {
     assert!(!task.is_recurring);
     assert!(task.parent_id.is_none());
     assert_eq!(task.priority, TaskPriority::P4);
-    assert_eq!(task.project, "No project".to_string());
+    assert_eq!(context_names[&task.context_id.0], "Inbox");
     assert_eq!(task.source_item.source_id, "id1".to_string());
     assert_eq!(task.status, TaskStatus::Deleted);
     assert!(task.tags.is_empty());

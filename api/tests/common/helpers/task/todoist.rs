@@ -371,6 +371,7 @@ pub fn assert_sync_items(
     task_creations: &[TaskCreationResult],
     sync_todoist_items: &[TodoistItem],
     expected_user_id: UserId,
+    context_names: &HashMap<Uuid, String>,
 ) {
     for task_creation in task_creations.iter() {
         let task = &task_creation.task;
@@ -401,7 +402,7 @@ pub fn assert_sync_items(
                         .parse::<Url>()
                         .unwrap()
                 );
-                assert_eq!(task.project, "Inbox".to_string());
+                assert_eq!(context_names[&task.context_id.0], "Inbox");
                 assert_eq!(
                     task.source_item.data,
                     ThirdPartyItemData::TodoistItem(Box::new(sync_todoist_items[0].clone()))
@@ -433,7 +434,7 @@ pub fn assert_sync_items(
                         .parse::<Url>()
                         .unwrap()
                 );
-                assert_eq!(task.project, "Project2".to_string());
+                assert_eq!(context_names[&task.context_id.0], "Project2");
                 assert_eq!(
                     task.source_item.data,
                     ThirdPartyItemData::TodoistItem(Box::new(sync_todoist_items[1].clone()))

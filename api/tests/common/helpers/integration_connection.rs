@@ -462,6 +462,19 @@ pub async fn mark_connection_as_failing(
     .expect("Failed to mark the connection as failing");
 }
 
+pub async fn elapse_tasks_sync_backoff(
+    app: &TestedApp,
+    integration_connection_id: IntegrationConnectionId,
+) {
+    sqlx::query(
+        "UPDATE integration_connection SET last_tasks_sync_failed_at = last_tasks_sync_failed_at - interval '1 day' WHERE id = $1",
+    )
+    .bind(integration_connection_id.0)
+    .execute(&*app.repository.pool)
+    .await
+    .unwrap();
+}
+
 pub async fn set_connection_updated_at(
     app: &TestedApp,
     integration_connection_id: IntegrationConnectionId,
