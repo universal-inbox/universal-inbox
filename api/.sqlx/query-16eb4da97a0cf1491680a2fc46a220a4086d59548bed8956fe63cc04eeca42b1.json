@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n                SELECT\n                  (\n                    SELECT id\n                    FROM context\n                    WHERE user_id = $1\n                      AND binding_provider = $2::integration_provider_kind\n                      AND binding_source_id = $3\n                      AND binding_mirrored\n                  ) as context_id,\n                  (\n                    SELECT context_provider_kind\n                    FROM user_preferences\n                    WHERE user_id = $1\n                  ) as setting\n            ",
+  "query": "\n                SELECT\n                  (\n                    SELECT id\n                    FROM context\n                    WHERE user_id = $1\n                      AND binding_provider = $2::integration_provider_kind\n                      AND binding_source_id = $3\n                      AND (binding_mirrored OR binding_released)\n                  ) as context_id,\n                  (\n                    SELECT context_provider_kind\n                    FROM user_preferences\n                    WHERE user_id = $1\n                  ) as setting\n            ",
   "describe": {
     "columns": [
       {
@@ -46,5 +46,5 @@
       null
     ]
   },
-  "hash": "1f29de3193c8851ca02ff5c5621a090d6b781f66ee504094d2a2b6a96a4de1a9"
+  "hash": "16eb4da97a0cf1491680a2fc46a220a4086d59548bed8956fe63cc04eeca42b1"
 }
