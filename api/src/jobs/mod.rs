@@ -295,7 +295,7 @@ async fn run_universal_inbox_job(
             current_span.record(attr::ERROR_TYPE, err.error_type());
             error!(
                 { attr::JOB_ID } = task_id.to_string(),
-                error = &err as &dyn std::error::Error,
+                { attr::ERROR } = &err as &dyn std::error::Error,
                 { attr::ERROR_CHAIN } = %ErrorChain(&err),
                 "Failed to execute job"
             );

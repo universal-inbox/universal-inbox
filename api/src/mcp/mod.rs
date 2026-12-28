@@ -289,7 +289,7 @@ where
             .map(|v| v.to_string());
         if let Some(version) = unsupported_version {
             warn!(
-                version,
+                { attr::MCP_PROTOCOL_VERSION } = version,
                 { attr::MCP_SUPPORTED_PROTOCOL_VERSIONS } = ?SUPPORTED_PROTOCOL_VERSIONS,
                 "MCP auth rejected: unsupported protocol version"
             );
@@ -308,7 +308,7 @@ where
         let authenticated = match auth_result {
             None => {
                 warn!(
-                    has_authorization_header,
+                    { attr::HTTP_REQUEST_HAS_AUTHORIZATION } = has_authorization_header,
                     { attr::HTTP_REQUEST_METHOD } = %req.method(),
                     { attr::URL_PATH } = %req.path(),
                     "MCP auth rejected: no Authenticated<Claims> in request extensions \
@@ -359,8 +359,8 @@ where
             if aud != expected_aud {
                 warn!(
                     { attr::USER_ID } = %authenticated.claims.sub,
-                    aud,
-                    expected_aud,
+                    { attr::AUTH_JWT_AUDIENCE } = aud,
+                    { attr::AUTH_JWT_EXPECTED_AUDIENCE } = expected_aud,
                     "MCP auth rejected: audience mismatch"
                 );
                 let response = req
@@ -432,7 +432,10 @@ where
                             .map_into_right_body());
                     }
                     Err(err) => {
-                        error!(?err, "MCP request rejected: failed to read session owner");
+                        error!(
+                            { attr::ERROR } = ?err,
+                            "MCP request rejected: failed to read session owner"
+                        );
                         return Ok(req
                             .into_response(HttpResponse::InternalServerError().finish())
                             .map_into_right_body());
@@ -453,7 +456,11 @@ where
                     .map(str::to_string)
                 && let Err(err) = session_owners.record_owner(&new_session_id, uid).await
             {
-                error!(?err, { attr::USER_ID } = %uid, "Failed to record MCP session owner");
+                error!(
+                    { attr::ERROR } = ?err,
+                    { attr::USER_ID } = %uid,
+                    "Failed to record MCP session owner"
+                );
                 return Ok(response
                     .into_response(HttpResponse::InternalServerError().finish())
                     .map_into_right_body());
@@ -823,7 +830,7 @@ fn tool_execution_error_message(err: &anyhow::Error) -> String {
         Some(error) if error.status_code().is_server_error() => {
             let correlation_id = routes::correlation_id();
             tracing::error!(
-                error = ?error,
+                { attr::ERROR } = ?error,
                 { attr::CORRELATION_ID } = correlation_id.as_deref(),
                 "MCP tool call failed with a server error"
             );

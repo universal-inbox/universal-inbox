@@ -1,0 +1,118 @@
+id: trace-06-macro-keys-from-attr
+valid:
+  - |
+    fn f() { info!("Processing {} job", name); }
+  - |
+    fn f() { info!("Processing {name} job", name = job.name()); }
+  - |
+    fn f() { info!(r#"Processing "{}""#, name); }
+  - |
+    fn f() { info!({ attr::USER_ID } = %user_id, "Found {}", count); }
+  - |
+    fn f() { warn!({ attr::ERROR } = err.as_error(), { attr::ERROR_CHAIN } = %ErrorChain(err)); }
+  - |
+    fn f() {
+        tracing::error!(
+            target: "universal_inbox_api",
+            { { attr::ERROR } = &error as &dyn std::error::Error, { attr::JOB_ID } = 1 },
+            "Job failed: {}", error
+        );
+    }
+  - |
+    fn f() { event!(parent: span, Level::ERROR, { { attr::JOB_DONE_IN } = 1 }, "{:?}", error); }
+  - |
+    fn f() { event!(name: "n", target: "t", Level::INFO, "message"); }
+  - |
+    fn f() {
+        warn!(
+            // the caller
+            { attr::USER_ID } = %user_id, // never the email
+            /* the count */ { /* of items */ attr::SYNC_ITEMS_COUNT } = 1,
+            "message"
+        );
+    }
+  - |
+    fn f() { info!({ attr::SYNC_ITEMS_COUNT } = ids.iter().fold(0, |count, id| count + id.len()), "message"); }
+  - |
+    fn f() { let span = info_span!("request"); }
+  - |
+    fn f() { span!(tracing::Level::INFO, "request", { attr::USER_ID } = %user_id); }
+  - |
+    fn f() {
+        tracing::info_span!(
+            parent: None,
+            "process",
+            { attr::OTEL_KIND } = "consumer",
+            { attr::SYNC_ITEMS_COUNT } = count::<A, Vec<B>, C>(first, second),
+            { attr::ERROR_TYPE } = Empty,
+        );
+    }
+  - |
+    fn f() { root_span!(request); }
+  - |
+    fn f() { root_span!(request, { attr::USER_ID } = %user_id); }
+  - |
+    fn f() { tracing_actix_web::root_span!(level = tracing::Level::INFO, request, { attr::ERROR_TYPE } = Empty,); }
+  - |
+    fn f() { println!("{}", user_id = 1); }
+invalid:
+  - |
+    fn f() { warn!(?error, "message"); }
+  - |
+    fn f() { warn!(%user_id, "message"); }
+  - |
+    fn f() { warn!(user_id, "message"); }
+  - |
+    fn f() { warn!(user_id); }
+  - |
+    fn f() { warn!(user_id = %user_id, "message"); }
+  - |
+    fn f() { warn!(user.id = %user_id, "message"); }
+  - |
+    fn f() { warn!("user.id" = %user_id, "message"); }
+  - |
+    fn f() { warn!({ "user.id" } = %user_id, "message"); }
+  - |
+    fn f() { warn!({ keys::USER_ID } = %user_id, "message"); }
+  - |
+    fn f() { warn!({ attr::JOB_NAME } = "sync", error = 1, "message"); }
+  - |
+    fn f() { warn!({ attr::USER_ID } = %user_id, count, "message"); }
+  - |
+    fn f() { warn!(user_id, "{}", a > b); }
+  - |
+    fn f() { warn!(?error, "{}", a | b); }
+  - |
+    fn f() { warn!(%user_id, "{}", count::<A>()); }
+  - |
+    fn f() { warn! { user_id = 1, "message" } }
+  - |
+    fn f() { tracing::error!(target: "universal_inbox_api", error = 1, "message"); }
+  - |
+    fn f() { error!(target: "universal_inbox_api", { { attr::USER_ID } = 1, count = 2 }, "message"); }
+  - |
+    fn f() { error!(target: "universal_inbox_api", { user_id }, "message"); }
+  - |
+    fn f() { event!(parent: span, Level::ERROR, done_in = 1, "{:?}", error); }
+  - |
+    fn f() { tracing::info_span!("request", user_id = %user_id); }
+  - |
+    fn f() { debug_span!("request", { attr::SYNC_ITEMS_COUNT } = count::<A, B>(), user_id); }
+  - |
+    fn f() { span!(Level::INFO, "request", { attr::USER_ID } = 1, ?error); }
+  - |
+    fn f() { tokio::select! { _ = done => { info!(user_id = 1, "message"); } } }
+  - |
+    fn f() { assert!(tracing::info_span!("request", user_id = 1).is_none()); }
+  - |
+    fn f() { root_span!(request, user_id); }
+  - |
+    fn f() { root_span!(level = Level::INFO, request, user_id); }
+  - |
+    fn f() { root_span!(level = Level::INFO, request, { attr::ERROR_TYPE } = Empty, user_id = 1); }
+  - |
+    fn f() { info!({ user_id = 1 }, "message"); }
+  - |
+    fn f() { info!(name: "n", user_id = 1, "message"); }
+  - |
+    fn f() { warn!("user.id" /* the caller */ = 1, count = 2, "message"); }

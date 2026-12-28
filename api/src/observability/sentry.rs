@@ -243,7 +243,7 @@ mod tests {
             let error = std::io::Error::other("disk full");
             tracing::error!(
                 target: "universal_inbox_api",
-                error = &error as &dyn std::error::Error,
+                { { attr::ERROR } = &error as &dyn std::error::Error },
                 "sync failed"
             );
             tracing::error!(target: "universal_inbox_api", "Database unavailable");
@@ -307,8 +307,10 @@ mod tests {
             let error = SyncError(std::io::Error::other("disk full"));
             tracing::error!(
                 target: "universal_inbox_api",
-                error = &error as &dyn std::error::Error,
-                { attr::ERROR_CHAIN } = %ErrorChain(&error),
+                {
+                    { attr::ERROR } = &error as &dyn std::error::Error,
+                    { attr::ERROR_CHAIN } = %ErrorChain(&error),
+                },
                 "Job failed"
             );
         });

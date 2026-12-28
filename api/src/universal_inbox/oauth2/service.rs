@@ -435,7 +435,7 @@ impl OAuth2Service {
                     tracing::warn!(
                         { attr::USER_ID } = %existing.user_id,
                         { attr::OAUTH_CLIENT_ID } = %existing.client_id,
-                        revoked_count,
+                        { attr::OAUTH_REVOKED_TOKENS_COUNT } = revoked_count,
                         "Refresh token reuse detected — revoked entire token family"
                     );
                 }

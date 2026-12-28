@@ -92,12 +92,12 @@ impl<T, E: SpanError> RecordSpanError for Result<T, E> {
             Span::current().record(attr::ERROR_TYPE, err.error_type());
             if err.is_client_error() {
                 tracing::warn!(
-                    error = err.as_error(),
+                    { attr::ERROR } = err.as_error(),
                     { attr::ERROR_CHAIN } = %ErrorChain(err.as_error())
                 );
             } else {
                 tracing::error!(
-                    error = err.as_error(),
+                    { attr::ERROR } = err.as_error(),
                     { attr::ERROR_CHAIN } = %ErrorChain(err.as_error())
                 );
             }
