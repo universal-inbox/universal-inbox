@@ -3,7 +3,7 @@
 //! services don't need to know it exists — they just write the trigger.
 
 use dioxus::prelude::*;
-use universal_inbox::billing::FREE_PLAN_INTEGRATION_LIMIT_CODE;
+use universal_inbox::billing::{FREE_PLAN_CONTEXT_LIMIT_CODE, FREE_PLAN_INTEGRATION_LIMIT_CODE};
 
 use crate::components::ui::button::{Button, ButtonVariant};
 use crate::services::billing_service::{
@@ -88,9 +88,32 @@ fn copy_for(trigger: &UpgradeTrigger) -> (String, String) {
         .clone()
         .unwrap_or_else(|| "Upgrade to Paid to remove free-plan limits and continue.".to_string());
     match trigger.code.as_str() {
-        FREE_PLAN_INTEGRATION_LIMIT_CODE => {
+        FREE_PLAN_INTEGRATION_LIMIT_CODE | FREE_PLAN_CONTEXT_LIMIT_CODE => {
             ("Free plan limit reached".to_string(), default_description)
         }
         _ => ("Upgrade required".to_string(), default_description),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use wasm_bindgen_test::*;
+
+    #[wasm_bindgen_test]
+    fn test_copy_for_the_context_limit() {
+        let trigger = UpgradeTrigger {
+            code: FREE_PLAN_CONTEXT_LIMIT_CODE.to_string(),
+            message: Some("Free plan allows at most 2 active contexts.".to_string()),
+        };
+
+        assert_eq!(
+            copy_for(&trigger),
+            (
+                "Free plan limit reached".to_string(),
+                "Free plan allows at most 2 active contexts.".to_string()
+            )
+        );
     }
 }
