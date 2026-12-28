@@ -17,7 +17,40 @@ valid:
   - |
     #[tracing::instrument(skip_all, fields(user.id = %user.id))]
     fn sync(user: &User) {}
+  - |
+    fn sync(user: &User) {
+        info!("Synced {}", user.email.expose().len());
+    }
+  - |
+    fn sync(user: &User) {
+        info!("Synced {}", Pii::expose(&user.email).is_empty());
+    }
+  - |
+    #[tracing::instrument(skip_all, fields(n = user.email.expose().len()))]
+    fn sync(user: &User) {}
 invalid:
+  - |
+    fn sync(user: &User) {
+        info!("{} {}", user.email.expose().len(), user.email.expose());
+    }
+  - |
+    fn sync(user: &User) {
+        info!("{}", user.email.expose().to_lowercase());
+    }
+  - |
+    fn sync(user: &User) {
+        info!("{}", format!("{}", user.email.expose()));
+    }
+  - |
+    fn sync(user: &User) {
+        info!("{}", user.email.expose().lenient());
+    }
+  - |
+    fn sync(user: &User) {
+        info!(email = %user
+            .email
+            .expose());
+    }
   - |
     fn sync(user: &User) {
         info!("Synced {}", user.email.expose());

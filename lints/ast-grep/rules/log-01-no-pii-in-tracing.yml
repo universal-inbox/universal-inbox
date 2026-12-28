@@ -5,20 +5,49 @@ message: "Pii::expose()/into_inner() inside tracing leaks personal data to telem
 note: |
   Log an id or a redacted value instead. This rule sees only what is written inside the
   macro or the #[instrument] attribute; the dylint lint ui_lints::pii_in_tracing (just
-  check-dylint) also follows the value through local variables.
+  check-dylint) also follows the value through local variables. A length (.len(), .is_empty())
+  taken directly from the read is allowed.
 files:
   - src/**
   - api/**
   - web/**
+utils:
+  length-of-pii:
+    precedes:
+      kind: token_tree
+      precedes:
+        regex: '^\.$'
+        precedes:
+          kind: identifier
+          regex: '^(len|is_empty)$'
+  pii-read:
+    kind: identifier
+    regex: '^(expose|into_inner)$'
+    any:
+      - follows:
+          regex: '^\.$'
+        precedes:
+          regex: '^\(\)$'
+      - follows:
+          regex: '^::$'
+          follows:
+            regex: '^Pii$'
+        precedes:
+          kind: token_tree
+    not:
+      matches: length-of-pii
 rule:
   any:
     - kind: macro_invocation
-      regex: '\.(expose|into_inner)\(\)|Pii::(expose|into_inner)\('
-      has:
-        field: macro
-        regex: '(^|::)(trace|debug|info|warn|error|event|span|(trace|debug|info|warn|error)_span)$'
+      all:
+        - has:
+            field: macro
+            regex: '(^|::)(trace|debug|info|warn|error|event|span|(trace|debug|info|warn|error)_span)$'
+        - has:
+            stopBy: end
+            matches: pii-read
     - kind: attribute_item
       regex: '^#\[(tracing::)?instrument\('
       has:
-        kind: attribute
-        regex: '\.(expose|into_inner)\(\)|Pii::(expose|into_inner)\('
+        stopBy: end
+        matches: pii-read
