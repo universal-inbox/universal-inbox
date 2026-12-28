@@ -41,10 +41,10 @@ Feature: Contexts are written under their ownership
       And the context I created is the context "Launch" that I already had
       And my contexts are exactly as I remembered them
 
-    Scenario: At the root, or under a context of mine, nothing is sent to Todoist
+    Scenario: Under a context of mine, nothing is sent to Todoist
       Given Todoist is never asked to create a project or an item
-      When I create the context "Home"
-      And I create the context "Garden" under my context "Home"
+      And I own the context "Home", under no context
+      When I create the context "Garden" under my context "Home"
       Then my contexts are, each with an empty note:
         | name    | project | mirrored | parent | status   |
         | Work    | W       | yes      |        | Active   |
@@ -132,5 +132,5 @@ Feature: Contexts are written under their ownership
     Scenario: Without billing, the contexts Universal Inbox owns are not limited
       Given I own the context "Home", under no context
       And I own the context "Garden", under no context
-      When I create the context "Office"
+      When I create the context "Office" under my context "Home"
       Then the app answers 201

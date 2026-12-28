@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, str::FromStr};
 
 use anyhow::{Context as _, anyhow};
 use async_trait::async_trait;
@@ -11,8 +11,8 @@ use universal_inbox::{
     context::{
         AttachableKind, Attachment, AttachmentEnrichment, AttachmentId, AttachmentKind,
         AttachmentLink, Context, ContextBinding, ContextCounts, ContextError, ContextId,
-        ContextStatus, ContextStatusChange, MirroredProject, NOTE_BACKEND_LOCAL, Note, NoteBackend,
-        NoteBackendBinding, NoteId,
+        ContextProviderInputs, ContextStatus, ContextStatusChange, MirroredProject,
+        NOTE_BACKEND_LOCAL, Note, NoteBackend, NoteBackendBinding, NoteId, UpstreamProvider,
     },
     integration_connection::provider::IntegrationProviderKind,
     task::ProjectId,
@@ -69,6 +69,22 @@ pub trait ContextRepository {
         user_id: UserId,
         provider: IntegrationProviderKind,
     ) -> Result<Option<ContextId>, UniversalInboxError>;
+    /// What decides the context provider of the user, in one read
+    async fn get_context_provider_inputs(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<ContextProviderInputs, UniversalInboxError>;
+    /// Stop mirroring the contexts mirrored from any task manager but `kept`, their inbox aside:
+    /// Universal Inbox owns their name and parent from then on, and they keep their status, note,
+    /// attachments, tasks and the project they are bound to, where a new task for them goes.
+    /// Returns the contexts no longer mirrored.
+    async fn stop_mirroring_contexts(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        kept: IntegrationProviderKind,
+    ) -> Result<Vec<Context>, UniversalInboxError>;
     /// Set the parent of a mirrored, non-`Tombstoned` context. Writes only when the parent
     /// differs; returns whether it wrote.
     async fn set_mirrored_context_parent(
@@ -85,6 +101,15 @@ pub trait ContextRepository {
         provider: IntegrationProviderKind,
         source_id: &ProjectId,
     ) -> Result<Option<ContextId>, UniversalInboxError>;
+    /// The context mirroring the project `source_id` of `provider`, with the context provider the
+    /// user chose, in one read: what binds each task of a sync
+    async fn get_mirrored_context_id_and_context_provider_setting(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        provider: IntegrationProviderKind,
+        source_id: &ProjectId,
+    ) -> Result<(Option<ContextId>, Option<IntegrationProviderKind>), UniversalInboxError>;
     async fn list_contexts_for_user(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -96,6 +121,15 @@ pub trait ContextRepository {
         &self,
         executor: &mut Transaction<'_, Postgres>,
         user_id: UserId,
+    ) -> Result<(), UniversalInboxError>;
+    /// Serialize the context syncs of `provider` for `user_id` until the transaction ends, so that
+    /// a sync never writes a tree it read before another sync of the same provider wrote it. Taken
+    /// before [`Self::lock_context_tree`], never after it.
+    async fn lock_context_sync(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        provider: IntegrationProviderKind,
     ) -> Result<(), UniversalInboxError>;
     /// Rename and move a context Universal Inbox owns. A mirrored context is never written:
     /// `Conflict`.
@@ -408,6 +442,55 @@ impl ContextRepository for Repository {
         skip_all,
         fields({ attr::USER_ID } = user_id.to_string())
     )]
+    async fn get_mirrored_context_id_and_context_provider_setting(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        provider: IntegrationProviderKind,
+        source_id: &ProjectId,
+    ) -> Result<(Option<ContextId>, Option<IntegrationProviderKind>), UniversalInboxError> {
+        let row = sqlx::query!(
+            r#"
+                SELECT
+                  (
+                    SELECT id
+                    FROM context
+                    WHERE user_id = $1
+                      AND binding_provider = $2::integration_provider_kind
+                      AND binding_source_id = $3
+                      AND binding_mirrored
+                  ) as context_id,
+                  (
+                    SELECT context_provider_kind
+                    FROM user_preferences
+                    WHERE user_id = $1
+                  ) as setting
+            "#,
+            user_id.0,
+            provider.to_string() as _,
+            source_id.0
+        )
+        .fetch_one(&mut **executor)
+        .await
+        .context("Failed to fetch context id by binding and context provider from storage")?;
+
+        let setting = row
+            .setting
+            .map(|kind| IntegrationProviderKind::from_str(&kind))
+            .transpose()
+            .map_err(|err| {
+                UniversalInboxError::Unexpected(anyhow!(
+                    "Failed to parse the stored context provider: {err}"
+                ))
+            })?;
+        Ok((row.context_id.map(ContextId), setting))
+    }
+
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::USER_ID } = user_id.to_string())
+    )]
     async fn get_inbox_context_id(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -430,6 +513,115 @@ impl ContextRepository for Repository {
         .context("Failed to fetch the inbox context id from storage")?;
 
         Ok(id.map(ContextId))
+    }
+
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::USER_ID } = user_id.to_string())
+    )]
+    async fn get_context_provider_inputs(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+    ) -> Result<ContextProviderInputs, UniversalInboxError> {
+        let row = sqlx::query!(
+            r#"
+                SELECT
+                  (
+                    SELECT context_provider_kind
+                    FROM user_preferences
+                    WHERE user_id = $1
+                  ) as setting,
+                  ARRAY(
+                    SELECT DISTINCT provider_kind::TEXT
+                    FROM integration_connection
+                    WHERE user_id = $1
+                      AND provider_kind IN ('Todoist', 'TickTick')
+                      AND status <> 'Created'
+                  ) as "connected!",
+                  ARRAY(
+                    SELECT DISTINCT provider_kind::TEXT
+                    FROM integration_connection
+                    WHERE user_id = $1
+                      AND provider_kind IN ('Todoist', 'TickTick')
+                      AND status = 'Paused'
+                  ) as "paused!",
+                  ARRAY(
+                    SELECT DISTINCT binding_provider::TEXT
+                    FROM context
+                    WHERE user_id = $1
+                      AND binding_mirrored
+                      AND NOT is_inbox
+                  ) as "mirrored!"
+            "#,
+            user_id.0
+        )
+        .fetch_one(&mut **executor)
+        .await
+        .context("Failed to fetch what decides the context provider from storage")?;
+
+        let providers = |kinds: Vec<String>| -> Vec<UpstreamProvider> {
+            kinds
+                .iter()
+                .filter_map(|kind| IntegrationProviderKind::from_str(kind).ok())
+                .filter_map(UpstreamProvider::of)
+                .collect()
+        };
+        Ok(ContextProviderInputs {
+            setting: providers(row.setting.into_iter().collect())
+                .first()
+                .copied(),
+            connected: providers(row.connected),
+            paused: providers(row.paused),
+            mirrored: providers(row.mirrored),
+        })
+    }
+
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::USER_ID } = user_id.to_string())
+    )]
+    async fn stop_mirroring_contexts(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        kept: IntegrationProviderKind,
+    ) -> Result<Vec<Context>, UniversalInboxError> {
+        sqlx::query_as!(
+            ContextRow,
+            r#"
+                UPDATE context
+                SET binding_mirrored = FALSE, updated_at = $3
+                WHERE user_id = $1
+                  AND binding_mirrored
+                  AND binding_provider <> $2::integration_provider_kind
+                  AND NOT is_inbox
+                RETURNING
+                  id,
+                  user_id,
+                  parent_id,
+                  name,
+                  binding_provider::TEXT as "binding_provider?",
+                  binding_source_id,
+                  binding_mirrored,
+                  status::TEXT as "status!",
+                  is_inbox,
+                  note_id,
+                  created_at,
+                  updated_at
+            "#,
+            user_id.0,
+            kept.to_string() as _,
+            Utc::now().naive_utc(),
+        )
+        .fetch_all(&mut **executor)
+        .await
+        .context("Failed to stop mirroring contexts in storage")?
+        .into_iter()
+        .map(Context::try_from)
+        .collect()
     }
 
     #[tracing::instrument(
@@ -653,6 +845,32 @@ impl ContextRepository for Repository {
             .await
             .map_err(|err| {
                 let message = format!("Failed to lock the context tree of user {user_id}: {err}");
+                UniversalInboxError::DatabaseError {
+                    source: err,
+                    message,
+                }
+            })?;
+        Ok(())
+    }
+
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::USER_ID } = user_id.to_string())
+    )]
+    async fn lock_context_sync(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
+        provider: IntegrationProviderKind,
+    ) -> Result<(), UniversalInboxError> {
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0::bigint))")
+            .bind(format!("context-sync:{provider}:{user_id}"))
+            .execute(&mut **executor)
+            .await
+            .map_err(|err| {
+                let message =
+                    format!("Failed to lock the {provider} context sync of user {user_id}: {err}");
                 UniversalInboxError::DatabaseError {
                     source: err,
                     message,

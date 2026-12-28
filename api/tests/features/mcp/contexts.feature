@@ -39,9 +39,7 @@ Feature: Contexts through MCP
 
   Rule: A context is created where its parent lets it
 
-    Scenario: A local context is created at the root and under a local context
-      When I create through MCP the context "Garden"
-      Then the MCP answer is the context "Garden", under no context and bound to no project
+    Scenario: A local context is created under a local context
       When I create through MCP the context "Pantry" under my context "Kitchen"
       Then the MCP answer is the context "Pantry", under "Kitchen" and bound to no project
 

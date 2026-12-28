@@ -48,7 +48,7 @@ async fn read_task(world: &mut ApiWorld, task_id: TaskId) -> Task {
     *get_resource::<Task>(&client, &app.api_address, "tasks", task_id.into()).await
 }
 
-async fn task_of_the_item(world: &mut ApiWorld, source_id: &str) -> Task {
+pub(super) async fn task_of_the_item(world: &mut ApiWorld, source_id: &str) -> Task {
     let task_id = world
         .todoist_tasks
         .results
