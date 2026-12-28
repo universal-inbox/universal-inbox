@@ -4,10 +4,14 @@ use pretty_assertions::assert_eq;
 use universal_inbox::{
     task::{Task, TaskId},
     third_party::integrations::todoist::TodoistItem,
+    user::UserId,
 };
 
 use crate::{
-    helpers::{rest::get_resource, task::todoist::sync_todoist_items_response},
+    helpers::{
+        rest::get_resource,
+        task::{set_task_parent, todoist::sync_todoist_items_response},
+    },
     steps::{
         todoist_project_contexts::{ProjectsAnswer, SyncRun, sync_with_items, table_rows},
         todoist_tasks_sync::INBOX_PROJECT_ID,
@@ -65,6 +69,31 @@ fn known_task(world: &ApiWorld, source_id: &str) -> TaskId {
         .known
         .get(source_id)
         .unwrap_or_else(|| panic!("No task was synced from the Todoist item {source_id:?}"))
+}
+
+async fn write_the_parent(world: &mut ApiWorld, user_id: UserId, child: &str, parent: &str) {
+    let task_id = known_task(world, child);
+    let parent_id = known_task(world, parent);
+    let app = world.app.get().await;
+    set_task_parent(app, user_id, task_id, Some(parent_id)).await;
+}
+
+#[when(expr = "the task of {string} is put under the task of {string} on my behalf")]
+async fn the_parent_is_written_for_me(world: &mut ApiWorld, child: String, parent: String) {
+    let user_id = world.user().id;
+    write_the_parent(world, user_id, &child, &parent).await;
+}
+
+#[when(
+    expr = "the task of {string} is put under the task of {string} on behalf of that other user"
+)]
+async fn the_parent_is_written_for_the_other_user(
+    world: &mut ApiWorld,
+    child: String,
+    parent: String,
+) {
+    let user_id = world.other_session.as_ref().expect("No other user").user.id;
+    write_the_parent(world, user_id, &child, &parent).await;
 }
 
 fn expected_parent(world: &ApiWorld, row: &[String]) -> Option<TaskId> {

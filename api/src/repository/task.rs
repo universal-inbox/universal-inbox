@@ -127,10 +127,12 @@ pub trait TaskRepository {
         context_id: ContextId,
         status: TaskStatus,
     ) -> Result<Vec<TaskId>, UniversalInboxError>;
-    /// Set the parent of the task `task_id`. `false`: it already had that parent.
+    /// Set the parent of the user's task `task_id`. `false`: it already had that parent, or it is
+    /// not a task of `user_id`.
     async fn set_task_parent(
         &self,
         executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
         task_id: TaskId,
         parent_id: Option<TaskId>,
     ) -> Result<bool, UniversalInboxError>;
@@ -1321,21 +1323,26 @@ impl TaskRepository for Repository {
     #[tracing::instrument(
         level = "debug",
         skip_all,
-        fields({ attr::TASK_ID } = task_id.to_string())
+        fields(
+            { attr::USER_ID } = user_id.to_string(),
+            { attr::TASK_ID } = task_id.to_string()
+        )
     )]
     async fn set_task_parent(
         &self,
         executor: &mut Transaction<'_, Postgres>,
+        user_id: UserId,
         task_id: TaskId,
         parent_id: Option<TaskId>,
     ) -> Result<bool, UniversalInboxError> {
         Ok(sqlx::query!(
             r#"
                 UPDATE task SET parent_id = $1
-                WHERE id = $2 AND parent_id IS DISTINCT FROM $1
+                WHERE id = $2 AND user_id = $3 AND parent_id IS DISTINCT FROM $1
             "#,
             parent_id.map(|id| id.0),
-            task_id.0
+            task_id.0,
+            user_id.0
         )
         .execute(&mut **executor)
         .await

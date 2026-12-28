@@ -90,7 +90,7 @@ pub type ThirdPartyItemId = TypedId<Uuid, ThirdPartyItem>;
 #[serde(tag = "type", content = "content")]
 #[strum_discriminants(
     name(ThirdPartyItemKind),
-    derive(EnumString, Display, EnumIter, IntoStaticStr)
+    derive(Hash, EnumString, Display, EnumIter, IntoStaticStr)
 )]
 pub enum ThirdPartyItemData {
     TodoistItem(Box<TodoistItem>),
