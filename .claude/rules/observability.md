@@ -26,7 +26,8 @@ The API traces with `tracing` + OpenTelemetry. The source of truth is the module
   `attributes` module, not a local variable holding one. The ast-grep rule
   `trace-06-macro-keys-from-attr` wants each key of the span and event macros written
   `{ attr::NAME }`, never as a shorthand (`?error`, `%user_id`).
-  Fields passed to a wrapper macro of ours, such as `log_slack_event!`, are checked in review only.
+  Fields passed to a wrapper macro of ours, such as `log_slack_event!`, and the keys of a macro
+  imported under another name are checked in review only.
 - After `target:` or `parent:`, an event macro reads a leading `{ .. }` as its field list, so the
   keys go inside one: `error!(target: "t", { { attr::ERROR } = err }, "...")`.
 - Never put PII in span fields (e.g. `provider_user_id`, the email for Google).
