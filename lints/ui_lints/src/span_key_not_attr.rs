@@ -7,6 +7,7 @@ use clippy_utils::diagnostics::span_lint_and_help;
 use rustc_hir::{
     Expr, ExprKind,
     def::{DefKind, Res},
+    def_id::DefId,
 };
 use rustc_lint::{LateContext, LateLintPass};
 use rustc_middle::ty;
@@ -77,9 +78,15 @@ fn span_key<'tcx>(cx: &LateContext<'tcx>, expr: &'tcx Expr<'tcx>) -> Option<&'tc
     let is_span_method = SPAN_KEY_METHODS.contains(&cx.tcx.opt_item_name(callee)?.as_str())
         && matches!(
             cx.typeck_results().expr_ty_adjusted(receiver).peel_refs().kind(),
-            ty::Adt(adt, _) if cx.tcx.item_name(adt.did()).as_str() == "Span"
+            ty::Adt(adt, _) if is_tracing_span(cx, adt.did())
         );
     is_span_method.then_some(key)
+}
+
+fn is_tracing_span(cx: &LateContext<'_>, adt: DefId) -> bool {
+    let path = cx.get_def_path(adt);
+    path.last().is_some_and(|name| name.as_str() == "Span")
+        && path.iter().any(|name| name.as_str() == "tracing")
 }
 
 fn is_registry_constant(cx: &LateContext<'_>, key: &Expr<'_>) -> bool {

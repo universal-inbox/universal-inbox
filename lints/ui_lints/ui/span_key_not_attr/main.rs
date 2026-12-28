@@ -44,6 +44,14 @@ use tracing::{OpenTelemetrySpanExt, Span};
 
 const LOCAL_KEY: &str = "user.id";
 
+mod layout {
+    pub struct Span;
+
+    impl Span {
+        pub fn record(&self, _source: &str, _value: usize) {}
+    }
+}
+
 struct Histogram;
 
 impl Histogram {
@@ -112,7 +120,8 @@ fn renamed_constant(span: &Span) {
     span.record(RENAMED, 1);
 }
 
-fn not_a_span(histogram: &Histogram, element: &Element) {
+fn not_a_span(histogram: &Histogram, element: &Element, span: &layout::Span) {
+    span.record("source", 1);
     histogram.record("1", &["user.id"]);
     element.set_attribute("href", "/");
 }

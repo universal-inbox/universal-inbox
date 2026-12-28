@@ -19,11 +19,19 @@ rule:
     regex: '^fields$'
   inside:
     kind: token_tree
-    inside:
-      kind: attribute
-      inside:
-        kind: attribute_item
-        regex: '^#\[(tracing::)?instrument\b'
+    any:
+      - inside:
+          kind: attribute
+          inside:
+            kind: attribute_item
+            regex: '^#\[\s*(::\s*)?(tracing\s*::\s*)?instrument\b'
+      - follows:
+          kind: identifier
+          regex: '^instrument$'
+        inside:
+          kind: attribute_item
+          regex: '^#\[\s*cfg_attr\b'
+          stopBy: end
   has:
     follows:
       stopBy:
@@ -34,8 +42,13 @@ rule:
       regex: '^[(,]$'
     not:
       any:
-        - regex: '^[,)]$'
+        - regex: '^([,)|]|>+)$'
         - kind: line_comment
         - kind: block_comment
         - kind: token_tree
-          regex: '^\{\s*attr::[A-Z0-9_]+\s*\}$'
+          regex: '^\{(\s|//[^\n]*|/\*([^*]|\*+[^*/])*\*+/)*attr::[A-Z0-9_]+(\s|//[^\n]*|/\*([^*]|\*+[^*/])*\*+/)*\}$'
+        # The rest of a generic argument list or of closure parameters: a `>` or `|` comes before any `=`
+        - precedes:
+            stopBy:
+              regex: '^=$'
+            regex: '^(>+|\|)$'

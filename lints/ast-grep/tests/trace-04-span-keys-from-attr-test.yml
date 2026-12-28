@@ -29,6 +29,21 @@ valid:
     )]
     fn fetch(user_id: UserId) {}
   - |
+    #[instrument(skip_all, fields({ attr::SYNC_ITEMS_COUNT } = size_of::<Result<u8, u16>>()))]
+    fn fetch() {}
+  - |
+    #[instrument(skip_all, fields({ attr::SYNC_ITEMS_COUNT } = count::<A, Vec<B>, C,>(), { attr::USER_ID } = 1))]
+    fn fetch() {}
+  - |
+    #[instrument(skip_all, fields({ attr::SYNC_ITEMS_COUNT } = ids.iter().fold(0, |count, id| count + id.len())))]
+    fn fetch(ids: Vec<String>) {}
+  - |
+    #[instrument(skip_all, fields({ /* the * caller */ attr::USER_ID } = %user_id))]
+    fn fetch(user_id: UserId) {}
+  - |
+    #[cfg_attr(feature = "trace", tracing::instrument(skip_all, fields({ attr::USER_ID } = %user_id)))]
+    fn fetch(user_id: UserId) {}
+  - |
     #[instrument(skip_all, fields())]
     fn fetch() {}
   - |
@@ -62,6 +77,21 @@ invalid:
         )
     )]
     fn fetch(user_id: UserId) {}
+  - |
+    #[cfg_attr(feature = "trace", tracing::instrument(skip_all, fields(user_id = %user_id)))]
+    fn fetch(user_id: UserId) {}
+  - |
+    #[ tracing :: instrument(skip_all, fields(user_id = %user_id))]
+    fn fetch(user_id: UserId) {}
+  - |
+    #[::tracing::instrument(skip_all, fields(user_id = %user_id))]
+    fn fetch(user_id: UserId) {}
+  - |
+    #[instrument(skip_all, fields({ attr::SYNC_ITEMS_COUNT } = count::<A, B>(), is_large = count > 1))]
+    fn fetch(count: u32) {}
+  - |
+    #[instrument(skip_all, fields({ attr::SYNC_ITEMS_COUNT } = 1, count, { attr::USER_ID } = a > b))]
+    fn fetch(count: u32) {}
   - |
     #[instrument(skip_all, fields({ keys::USER_ID } = %user_id))]
     fn fetch(user_id: UserId) {}
