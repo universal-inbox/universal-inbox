@@ -1,57 +1,19 @@
-use std::collections::HashMap;
-
 use cucumber::{then, when};
 use pretty_assertions::assert_eq;
 use reqwest::Client;
-use uuid::Uuid;
 
-use universal_inbox::{SuccessResponse, user::UserId};
+use universal_inbox::SuccessResponse;
 
 use crate::{
     helpers::{
-        TestedApp,
-        user::{delete_current_user_response, get_current_user, get_current_user_response},
+        integration_connection::count_oauth_credentials,
+        user::{
+            delete_current_user_response, get_current_user, get_current_user_response,
+            rows_owned_by,
+        },
     },
     world::{ApiWorld, Response},
 };
-
-async fn user_foreign_keys(app: &TestedApp) -> Vec<(String, String)> {
-    sqlx::query_as::<_, (String, String)>(
-        r#"
-            SELECT c.conrelid::regclass::text, a.attname::text
-            FROM pg_constraint c
-            JOIN pg_attribute a
-              ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
-            WHERE c.contype = 'f' AND c.confrelid = '"user"'::regclass
-        "#,
-    )
-    .fetch_all(&*app.repository.pool)
-    .await
-    .unwrap()
-}
-
-async fn count_rows(app: &TestedApp, table: &str, column: &str, id: Uuid) -> i64 {
-    sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
-        "SELECT count(*) FROM {table} WHERE {column} = $1"
-    )))
-    .bind(id)
-    .fetch_one(&*app.repository.pool)
-    .await
-    .unwrap()
-}
-
-async fn rows_owned_by(app: &TestedApp, user_id: UserId) -> HashMap<String, i64> {
-    let mut counts = HashMap::new();
-    for (table, column) in user_foreign_keys(app).await {
-        let count = count_rows(app, &table, &column, user_id.0).await;
-        counts.insert(format!("{table}.{column}"), count);
-    }
-    counts.insert(
-        "user.id".to_string(),
-        count_rows(app, "\"user\"", "id", user_id.0).await,
-    );
-    counts
-}
 
 #[then(
     "my account owns data in the tables of audit events, API tokens, integration connections, notifications, Slack bridge actions and third-party items"
@@ -112,11 +74,7 @@ async fn no_data_of_my_account_is_left(world: &mut ApiWorld) {
         owned.values().all(|count| *count == 0),
         "some user data survived the account deletion: {owned:?}"
     );
-    let oauth_credentials: i64 = sqlx::query_scalar("SELECT count(*) FROM oauth_credential")
-        .fetch_one(&*app.repository.pool)
-        .await
-        .unwrap();
-    assert_eq!(oauth_credentials, 0);
+    assert_eq!(count_oauth_credentials(app).await, 0);
 }
 
 #[then("my session no longer works")]

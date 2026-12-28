@@ -52,14 +52,9 @@ fn stored_item(world: &ApiWorld) -> &StoredItem {
 
 #[then("the stored item data does not contain the secret marker")]
 async fn the_stored_item_data_does_not_contain_the_marker(world: &mut ApiWorld) {
-    let id = stored_item(world).item.id.0;
+    let id = stored_item(world).item.id;
     let app = world.app.get().await;
-    let data_enc: Vec<u8> =
-        sqlx::query_scalar("SELECT data_enc FROM third_party_item WHERE id = $1")
-            .bind(id)
-            .fetch_one(&*app.repository.pool)
-            .await
-            .unwrap();
+    let data_enc = stored_third_party_item_data(app, id).await;
     assert!(!contains(&data_enc, SECRET_MARKER));
 }
 
@@ -118,16 +113,11 @@ fn expected_task_body(world: &ApiWorld) -> &String {
 
 #[then("the stored task body is encrypted and absent from the search vector")]
 async fn the_stored_task_body_is_encrypted(world: &mut ApiWorld) {
-    let task_id = stored_item(world).task.as_ref().unwrap().id.0;
+    let task_id = stored_item(world).task.as_ref().unwrap().id;
     let app = world.app.get().await;
-    let row =
-        sqlx::query("SELECT body_enc, title_project_tags_tsv::TEXT AS tsv FROM task WHERE id = $1")
-            .bind(task_id)
-            .fetch_one(&*app.repository.pool)
-            .await
-            .unwrap();
-    assert!(!contains(&row.get::<Vec<u8>, _>("body_enc"), SECRET_MARKER));
-    assert!(!row.get::<String, _>("tsv").contains("marker"));
+    let (body_enc, tsv) = stored_task_body_and_search_vector(app, task_id).await;
+    assert!(!contains(&body_enc, SECRET_MARKER));
+    assert!(!tsv.contains("marker"));
 }
 
 #[then("reading the task back gives the same body")]
@@ -185,13 +175,7 @@ fn the_stored_credential_reports_the_response(world: &mut ApiWorld) {
 async fn the_raw_token_response_is_stored_encrypted(world: &mut ApiWorld) {
     let connection_id = todoist_connection_id(world);
     let app = world.app.get().await;
-    let encrypted: Vec<u8> = sqlx::query_scalar(
-        "SELECT raw_token_response_enc FROM oauth_credential WHERE integration_connection_id = $1",
-    )
-    .bind(connection_id)
-    .fetch_one(&*app.repository.pool)
-    .await
-    .unwrap();
+    let encrypted = stored_raw_token_response(app, connection_id).await;
     assert!(!contains(&encrypted, SECRET_MARKER));
 }
 

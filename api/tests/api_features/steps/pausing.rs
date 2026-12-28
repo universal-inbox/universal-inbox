@@ -1,16 +1,12 @@
 use chrono::{DateTime, TimeDelta, Utc};
 use cucumber::{given, then, when};
 use pretty_assertions::assert_eq;
-use uuid::Uuid;
 
-use universal_inbox::{
-    integration_connection::{
-        IntegrationConnectionPausedReason, IntegrationConnectionStatus,
-        config::IntegrationConnectionConfig,
-        integrations::{linear::LinearConfig, slack::SlackConfig},
-        provider::IntegrationProviderKind,
-    },
-    user::UserId,
+use universal_inbox::integration_connection::{
+    IntegrationConnectionPausedReason, IntegrationConnectionStatus,
+    config::IntegrationConnectionConfig,
+    integrations::{linear::LinearConfig, slack::SlackConfig},
+    provider::IntegrationProviderKind,
 };
 use universal_inbox_api::{
     commands::integration_connection::pause_without_email,
@@ -31,11 +27,14 @@ use wiremock::{
 use crate::{
     common::settings,
     helpers::{
-        TestedApp,
         integration_connection::{
-            create_and_mock_integration_connection, linear_oauth_credential, slack_oauth_credential,
+            count_pending_grant_revocations, create_and_mock_integration_connection,
+            linear_oauth_credential, mark_connection_as_failing, set_connection_updated_at,
+            set_inactivity_warning_sent_at, slack_oauth_credential,
         },
-        user::get_current_user,
+        user::{
+            fetch_last_active_at, get_current_user, mark_as_testing_account, set_last_active_at,
+        },
     },
     steps::{integration_connections::stored_connection, provider::ProviderName, span::Span},
     world::ApiWorld,
@@ -127,15 +126,6 @@ async fn i_have_a_linear_connection(world: &mut ApiWorld) {
         .keep(IntegrationProviderKind::Linear, connection);
 }
 
-async fn set_last_active_at(app: &TestedApp, user_id: UserId, last_active_at: DateTime<Utc>) {
-    sqlx::query(r#"UPDATE "user" SET last_active_at = $2 WHERE id = $1"#)
-        .bind(user_id.0)
-        .bind(last_active_at.naive_utc())
-        .execute(&*app.repository.pool)
-        .await
-        .expect("Failed to set the user last activity");
-}
-
 #[given(expr = "I was last active {duration} ago")]
 #[when(expr = "I was last active {duration} ago")]
 async fn i_was_last_active(world: &mut ApiWorld, ago: Span) {
@@ -154,23 +144,12 @@ async fn set_failing_since(
 ) {
     let id = world.connections.owned(provider.0).id;
     let failing_since = Utc::now() - failing_for.0;
-    let by_syncs = matches!(source, FailureSource::Syncs);
+    let first_notifications_sync_failed_at = match source {
+        FailureSource::Syncs => Some(failing_since),
+        FailureSource::TokenRefresh => None,
+    };
     let app = world.app.get().await;
-    sqlx::query(
-        r#"
-            UPDATE integration_connection
-            SET status = 'Failing',
-                first_notifications_sync_failed_at = CASE WHEN $3 THEN $2 ELSE NULL END,
-                updated_at = $2
-            WHERE id = $1
-        "#,
-    )
-    .bind(id.0)
-    .bind(failing_since.naive_utc())
-    .bind(by_syncs)
-    .execute(&*app.repository.pool)
-    .await
-    .expect("Failed to mark the connection as failing");
+    mark_connection_as_failing(app, id, failing_since, first_notifications_sync_failed_at).await;
 }
 
 #[given(expr = "my {provider} connection has been failing for {duration}, through its syncs")]
@@ -198,12 +177,7 @@ async fn my_connection_was_last_updated(world: &mut ApiWorld, provider: Provider
     let id = world.connections.owned(provider.0).id;
     let updated_at = Utc::now() - ago.0;
     let app = world.app.get().await;
-    sqlx::query("UPDATE integration_connection SET updated_at = $2 WHERE id = $1")
-        .bind(id.0)
-        .bind(updated_at.naive_utc())
-        .execute(&*app.repository.pool)
-        .await
-        .unwrap();
+    set_connection_updated_at(app, id, updated_at).await;
 }
 
 #[given(expr = "the warning I received is {duration} old")]
@@ -212,25 +186,14 @@ async fn the_warning_was_sent(world: &mut ApiWorld, ago: Span) {
     let user_id = world.user().id;
     let sent_at = Utc::now() - ago.0;
     let app = world.app.get().await;
-    sqlx::query(
-        "UPDATE integration_connection SET inactivity_warning_sent_at = $2 WHERE user_id = $1",
-    )
-    .bind(user_id.0)
-    .bind(sent_at.naive_utc())
-    .execute(&*app.repository.pool)
-    .await
-    .expect("Failed to set the inactivity warning time");
+    set_inactivity_warning_sent_at(app, user_id, sent_at).await;
 }
 
 #[given("my account is a testing account")]
 async fn my_account_is_a_testing_account(world: &mut ApiWorld) {
     let user_id = world.user().id;
     let app = world.app.get().await;
-    sqlx::query(r#"UPDATE "user" SET is_testing = true WHERE id = $1"#)
-        .bind(user_id.0)
-        .execute(&*app.repository.pool)
-        .await
-        .unwrap();
+    mark_as_testing_account(app, user_id).await;
 }
 
 #[given("Slack answers that revoking is rate limited")]
@@ -531,14 +494,7 @@ async fn my_connection_holds_no_credential(world: &mut ApiWorld, provider: Provi
 async fn a_revocation_is_waiting(world: &mut ApiWorld, provider: ProviderName) {
     let id = world.connections.owned(provider.0).id;
     let app = world.app.get().await;
-    let pending: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM oauth_grant_revocation WHERE integration_connection_id = $1 AND status = 'Pending'",
-    )
-    .bind(id.0)
-    .fetch_one(&*app.repository.pool)
-    .await
-    .unwrap();
-    assert_eq!(pending, 1);
+    assert_eq!(count_pending_grant_revocations(app, id).await, 1);
 }
 
 #[then("it is no longer paused")]
@@ -632,16 +588,9 @@ async fn my_last_pause_email_says(world: &mut ApiWorld, providers: String, reaso
 }
 
 async fn last_active_at(world: &mut ApiWorld) -> DateTime<Utc> {
-    let user_id: Uuid = world.user().id.0;
+    let user_id = world.user().id;
     let app = world.app.get().await;
-    sqlx::query_scalar::<_, chrono::NaiveDateTime>(
-        r#"SELECT last_active_at FROM "user" WHERE id = $1"#,
-    )
-    .bind(user_id)
-    .fetch_one(&*app.repository.pool)
-    .await
-    .map(|last_active_at| last_active_at.and_utc())
-    .expect("Failed to fetch the user last activity")
+    fetch_last_active_at(app, user_id).await
 }
 
 #[then("my last activity is recorded as just now")]

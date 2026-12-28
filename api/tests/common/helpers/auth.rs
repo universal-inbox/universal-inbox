@@ -11,7 +11,10 @@ use wiremock::matchers::{method, path};
 use wiremock::{Mock, ResponseTemplate};
 
 use universal_inbox::{
-    auth::{SessionAuthValidationParameters, auth_token::TruncatedAuthenticationToken},
+    auth::{
+        SessionAuthValidationParameters,
+        auth_token::{AuthenticationTokenId, TruncatedAuthenticationToken},
+    },
     user::{User, UserAuthKind, UserId},
 };
 
@@ -235,6 +238,45 @@ pub async fn get_user_auth(app: &TestedApp, user_id: UserId, kind: UserAuthKind)
         .unwrap();
     transaction.commit().await.unwrap();
     user_auth
+}
+
+pub async fn fetch_authentication_token_as_text(
+    transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    id: AuthenticationTokenId,
+) -> String {
+    sqlx::query_scalar(
+        "SELECT row_to_json(authentication_token)::text FROM authentication_token WHERE id = $1",
+    )
+    .bind(id.0)
+    .fetch_one(&mut **transaction)
+    .await
+    .unwrap()
+}
+
+pub async fn expire_authentication_token(
+    transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    id: AuthenticationTokenId,
+) {
+    sqlx::query(
+        "UPDATE authentication_token SET expire_at = now() - interval '1 day' WHERE id = $1",
+    )
+    .bind(id.0)
+    .execute(&mut **transaction)
+    .await
+    .unwrap();
+}
+
+pub async fn backdate_password_reset_sent_at(
+    transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    user_id: UserId,
+) {
+    sqlx::query(
+        "UPDATE user_auth SET password_reset_sent_at = password_reset_sent_at - interval '2 hours' WHERE user_id = $1",
+    )
+    .bind(user_id.0)
+    .execute(&mut **transaction)
+    .await
+    .unwrap();
 }
 
 pub async fn get_all_user_auths(app: &TestedApp, user_id: UserId) -> Vec<UserAuth> {

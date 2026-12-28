@@ -19,7 +19,7 @@ use universal_inbox::{
 
 use crate::{
     helpers::{
-        TestedApp,
+        TestedApp, backdate_creation_audit_events,
         notification::create_task_from_notification,
         task::{
             sync_tasks,
@@ -610,11 +610,7 @@ fn the_second_groups_page_holds_the_snoozes(world: &mut ApiWorld, count: usize) 
 async fn the_creation_events_are_expired(world: &mut ApiWorld) {
     let expired_at = Utc::now() - TimeDelta::days(8);
     let app = world.app.get().await;
-    sqlx::query("UPDATE audit_event SET created_at = $1 WHERE action = 'Created'")
-        .bind(expired_at)
-        .execute(&*app.repository.pool)
-        .await
-        .unwrap();
+    backdate_creation_audit_events(app, expired_at).await;
 }
 
 #[when("the expired audit events are purged")]

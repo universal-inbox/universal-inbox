@@ -66,10 +66,10 @@ align is tracked in `universal-inbox-y9bs`.
 - Mutate before reporting. Break the code the scenario covers, see the scenario go red on the
   assertion meant for it, restore, and check `git diff -- src` is empty. SQL in `sqlx::query!`
   cannot be mutated offline: say so instead of claiming a kill.
-- New step code: no boolean flags (enums or two functions); new steps never hold raw SQL (use
-  a helper under `api/tests/common/helpers/`, and helpers prefer the repository); no comments
-  except a forced value or a known quirk. Older steps still hold raw SQL and two boolean flags,
-  listed in `universal-inbox-y9bs`.
+- New step code: no boolean flags (enums or two functions); no comments except a forced value or
+  a known quirk. Older steps still hold two boolean flags, listed in `universal-inbox-y9bs`.
+- Steps hold no raw SQL: put it in a helper under `api/tests/common/helpers/`, and helpers prefer
+  the repository. TEST-03 (`just check-sg`) checks `api/tests/api_features/steps/**` only.
 
 ## Plain Rust tests
 
