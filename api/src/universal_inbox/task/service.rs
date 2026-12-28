@@ -26,8 +26,8 @@ use universal_inbox::{
     third_party::{
         integrations::slack::SlackReaction,
         item::{
-            ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemFromSource, ThirdPartyItemSource,
-            ThirdPartyItemSourceKind,
+            ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemFromSource, ThirdPartyItemKind,
+            ThirdPartyItemSource,
         },
     },
     user::UserId,
@@ -1510,7 +1510,7 @@ impl TaskService {
         }
 
         match third_party_item.get_third_party_item_source_kind() {
-            ThirdPartyItemSourceKind::Todoist => {
+            ThirdPartyItemKind::TodoistItem => {
                 self.apply_updated_task_side_effect(
                     executor,
                     self.todoist_service.clone(),
@@ -1520,7 +1520,7 @@ impl TaskService {
                 )
                 .await
             }
-            ThirdPartyItemSourceKind::TickTick => {
+            ThirdPartyItemKind::TickTickItem => {
                 self.apply_updated_task_side_effect(
                     executor,
                     self.ticktick_service.clone(),
@@ -1530,7 +1530,7 @@ impl TaskService {
                 )
                 .await
             }
-            ThirdPartyItemSourceKind::LinearIssue => {
+            ThirdPartyItemKind::LinearIssue => {
                 self.apply_updated_task_side_effect(
                     executor,
                     self.linear_service.clone(),
@@ -1540,7 +1540,7 @@ impl TaskService {
                 )
                 .await
             }
-            ThirdPartyItemSourceKind::SlackReaction => {
+            ThirdPartyItemKind::SlackReaction => {
                 self.apply_updated_task_side_effect::<SlackReaction, SlackService>(
                     executor,
                     self.slack_service.clone(),

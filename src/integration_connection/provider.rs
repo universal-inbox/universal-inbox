@@ -22,7 +22,7 @@ use crate::{
         },
     },
     task::{DueDate, TaskCreationConfig, TaskPriority},
-    third_party::item::{ThirdPartyItem, ThirdPartyItemSource, ThirdPartyItemSourceKind},
+    third_party::item::{ThirdPartyItem, ThirdPartyItemKind, ThirdPartyItemSource},
 };
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
@@ -453,7 +453,7 @@ impl IntegrationProvider {
         ) = match self {
             IntegrationProvider::Slack { config, .. } => {
                 match third_party_item.get_third_party_item_source_kind() {
-                    ThirdPartyItemSourceKind::SlackReaction => {
+                    ThirdPartyItemKind::SlackReaction => {
                         let SlackConfig {
                             reaction_config:
                                 SlackReactionConfig {

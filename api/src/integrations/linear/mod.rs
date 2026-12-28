@@ -40,9 +40,7 @@ use universal_inbox::{
     },
     third_party::{
         integrations::linear::{LinearIssue, LinearNotification},
-        item::{
-            ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemFromSource, ThirdPartyItemSourceKind,
-        },
+        item::{ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemFromSource, ThirdPartyItemKind},
     },
     user::UserId,
     utils::default_value::DefaultValue,
@@ -528,8 +526,8 @@ impl ThirdPartyItemSourceService<LinearNotification> for LinearService {
         false
     }
 
-    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemSourceKind {
-        ThirdPartyItemSourceKind::LinearNotification
+    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind {
+        ThirdPartyItemKind::LinearNotification
     }
 }
 
@@ -762,8 +760,8 @@ impl ThirdPartyItemSourceService<LinearIssue> for LinearService {
     fn is_sync_incremental(&self) -> bool {
         false
     }
-    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemSourceKind {
-        ThirdPartyItemSourceKind::LinearIssue
+    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind {
+        ThirdPartyItemKind::LinearIssue
     }
 }
 

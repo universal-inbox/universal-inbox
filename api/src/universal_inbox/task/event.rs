@@ -8,7 +8,7 @@ use universal_inbox::{
     task::Task,
     third_party::{
         integrations::slack::SlackReaction,
-        item::{ThirdPartyItemSource, ThirdPartyItemSourceKind},
+        item::{ThirdPartyItemKind, ThirdPartyItemSource},
     },
     user::UserId,
 };
@@ -61,7 +61,7 @@ impl TaskEventService<SlackPushEventCallback> for TaskService {
         };
 
         match (*third_party_item).get_third_party_item_source_kind() {
-            ThirdPartyItemSourceKind::SlackReaction => Ok(self
+            ThirdPartyItemKind::SlackReaction => Ok(self
                 .create_task_from_third_party_item::<SlackReaction, SlackService>(
                     executor,
                     *third_party_item,

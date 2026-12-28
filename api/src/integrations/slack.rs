@@ -42,10 +42,7 @@ use universal_inbox::{
             SlackMessageDetails, SlackMessageSenderDetails, SlackReaction, SlackReactionItem,
             SlackReactionState, SlackThread, slack_ts_to_utc,
         },
-        item::{
-            ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemFromSource, ThirdPartyItemKind,
-            ThirdPartyItemSourceKind,
-        },
+        item::{ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemFromSource, ThirdPartyItemKind},
     },
     user::UserId,
     utils::{
@@ -1786,8 +1783,8 @@ impl ThirdPartyItemSourceService<SlackThread> for SlackService {
         true
     }
 
-    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemSourceKind {
-        ThirdPartyItemSourceKind::SlackThread
+    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind {
+        ThirdPartyItemKind::SlackThread
     }
 }
 
