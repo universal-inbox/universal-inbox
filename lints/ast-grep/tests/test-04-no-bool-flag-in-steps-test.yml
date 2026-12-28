@@ -1,0 +1,54 @@
+id: test-04-no-bool-flag-in-steps
+valid:
+  - |
+    #[when("the Stripe events are pruned")]
+    async fn the_events_are_pruned(world: &mut ApiWorld) { prune(world, PruneMode::Apply).await; }
+  - |
+    async fn prune(world: &mut ApiWorld, mode: PruneMode) {}
+  - |
+    async fn is_dead(storage: &JobStorage, id: &str) -> bool { true }
+  - |
+    async fn requests_to(world: &mut ApiWorld, is_wanted: impl Fn(&str) -> bool) -> usize { 0 }
+  - |
+    fn persisted() -> usize { [true].iter().filter(|kept: &&bool| **kept).count() }
+  - |
+    fn negate() { let negate = |on: bool| !on; }
+  - |
+    struct Cookie { secure: bool }
+invalid:
+  - |
+    async fn prune(world: &mut ApiWorld, dry_run: bool) {}
+  - |
+    fn mail_config(label_name: &str, sync_notifications_enabled: bool) -> Config { config() }
+  - |
+    #[given("the sync is on")]
+    #[when("the sync is on")]
+    async fn the_sync_is_on(world: &mut ApiWorld, on: bool) {}
+  - |
+    #[when(
+        expr = "the sync is {word}"
+    )]
+    async fn the_sync_is(
+        world: &mut ApiWorld,
+        on: bool,
+    ) {}
+  - |
+    fn sync(on: &bool) {}
+  - |
+    fn sync(on: &mut bool) {}
+  - |
+    fn sync(on: Option<bool>) {}
+  - |
+    fn sync(on: &Option<bool>) {}
+  - |
+    fn sync(on: Option<&bool>) {}
+  - |
+    fn sync<'a>(on: &'a bool) {}
+  - |
+    fn sync<'a>(on: Option<&'a mut bool>) {}
+  - |
+    fn sync(mut on: bool) {}
+  - |
+    impl Cron { fn sync(&self, on: bool) {} }
+  - |
+    trait Sync { fn sync(&self, on: bool); }

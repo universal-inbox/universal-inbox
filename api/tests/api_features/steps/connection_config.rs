@@ -48,9 +48,16 @@ fn label(name: &str) -> GoogleMailLabel {
     }
 }
 
-fn mail_config(label_name: &str, sync_notifications_enabled: bool) -> IntegrationConnectionConfig {
+fn mail_config(label_name: &str) -> IntegrationConnectionConfig {
     IntegrationConnectionConfig::GoogleMail(GoogleMailConfig {
-        sync_notifications_enabled,
+        sync_notifications_enabled: true,
+        synced_label: label(label_name),
+    })
+}
+
+fn mail_config_without_notifications(label_name: &str) -> IntegrationConnectionConfig {
+    IntegrationConnectionConfig::GoogleMail(GoogleMailConfig {
+        sync_notifications_enabled: false,
         synced_label: label(label_name),
     })
 }
@@ -65,7 +72,7 @@ async fn have_google_mail_connection(
     let connection = create_integration_connection(
         app,
         user_id,
-        mail_config(label_name, true),
+        mail_config(label_name),
         IntegrationConnectionStatus::Validated,
         context,
         None,
@@ -164,7 +171,7 @@ async fn put_config(
 async fn i_change_the_label(world: &mut ApiWorld, label_name: String) {
     let id = world.connections.mail.as_ref().unwrap().id;
     let client = world.client();
-    let response = put_config(world, client, id, &mail_config(&label_name, true)).await;
+    let response = put_config(world, client, id, &mail_config(&label_name)).await;
     world.connections.saved_config =
         Some(response.json().await.expect("Failed to parse JSON result"));
 }
@@ -177,7 +184,7 @@ async fn that_other_user_saves_a_configuration(world: &mut ApiWorld) {
     let unknown_id = uuid::Uuid::new_v4();
     world.connections.unknown_id = Some(unknown_id);
     let client = world.other_session.as_ref().unwrap().client.clone();
-    let config = mail_config("Label 2", false);
+    let config = mail_config_without_notifications("Label 2");
     let foreign = put_config(world, client.clone(), id, &config).await;
     world.http.record(Response::read(foreign).await);
     let missing = put_config(world, client, unknown_id, &config).await;
@@ -218,7 +225,7 @@ async fn i_change_the_reaction(world: &mut ApiWorld) {
 fn the_saved_configuration_synchronises(world: &mut ApiWorld, label_name: String) {
     assert_eq!(
         world.connections.saved_config,
-        Some(Box::new(mail_config(&label_name, true)))
+        Some(Box::new(mail_config(&label_name)))
     );
 }
 
