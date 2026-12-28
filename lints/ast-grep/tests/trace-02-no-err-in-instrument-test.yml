@@ -1,0 +1,101 @@
+id: trace-02-no-err-in-instrument
+valid:
+  - |
+    #[tracing::instrument(level = "debug", skip_all)]
+    async fn fetch() -> Result<(), Error> {}
+  - |
+    #[instrument(skip_all, fields({ attr::ERROR_TYPE } = tracing::field::Empty))]
+    async fn fetch() -> Result<(), Error> {}
+  - |
+    #[instrument(skip_all, ret)]
+    fn fetch() -> u32 {}
+  - |
+    #[instrument(skip(err))]
+    fn report(err: Error) {}
+  - |
+    #[instrument(skip_all, fields({ attr::ERROR_TYPE } = kind(a, err)))]
+    fn report(a: u32, err: Error) {}
+  - |
+    #[instrument(skip_all, parent = err)]
+    fn report(err: Span) {}
+  - |
+    #[instrument(skip_all, name = "err")]
+    fn fetch() {}
+  - |
+    #[instrument(skip_all /* no err */)]
+    fn fetch() {}
+  - |
+    #[cfg_attr(feature = "trace", tracing::instrument(skip_all))]
+    fn fetch() {}
+  - |
+    #[derivative(err)]
+    fn fetch() {}
+  - |
+    #[instrument(skip_all, parent = &err)]
+    fn report(err: Span) {}
+  - |
+    #[instrument(skip_all, parent = self.err)]
+    fn report(&self) {}
+  - |
+    #[instrument(skip_all, parent = spans::err)]
+    fn report() {}
+invalid:
+  - |
+    #[tracing::instrument(level = "debug", skip_all, err)]
+    async fn fetch() -> Result<(), Error> {}
+  - |
+    #[instrument(err)]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[instrument(err, skip_all)]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[tracing::instrument(
+        level = "debug",
+        skip_all,
+        fields({ attr::USER_ID } = %user_id),
+        err
+    )]
+    async fn fetch(user_id: UserId) -> Result<(), Error> {}
+  - |
+    #[instrument(skip_all, err(Debug))]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[instrument(skip_all, err(level = "warn"))]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[instrument(skip_all, ret, /* why */ err)]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[instrument(
+        skip_all, // no arguments
+        err,
+    )]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[::tracing::instrument(skip_all, err)]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[ tracing :: instrument(skip_all, err)]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[cfg_attr(feature = "trace", tracing::instrument(skip_all, err))]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[instrument(skip_all err)]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[instrument(level = "debug" err)]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[instrument(skip_all, fields({ attr::USER_ID } = %user_id) err)]
+    fn fetch(user_id: UserId) -> Result<(), Error> {}
+  - |
+    #[instrument[skip_all, err]]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[instrument{err}]
+    fn fetch() -> Result<(), Error> {}
+  - |
+    #[tracing_attributes::instrument(skip_all, err)]
+    fn fetch() -> Result<(), Error> {}
