@@ -169,8 +169,11 @@ fn stores_arguments(cx: &LateContext<'_>, call: &Expr<'_>) -> bool {
 }
 
 fn is_std_lookup(cx: &LateContext<'_>, def_id: DefId) -> bool {
-    LOOKUP_METHODS.contains(&cx.tcx.item_name(def_id).as_str())
-        && ["core", "alloc", "std"].contains(&cx.tcx.crate_name(def_id.krate).as_str())
+    LOOKUP_METHODS.contains(&cx.tcx.item_name(def_id).as_str()) && is_std(cx, def_id)
+}
+
+fn is_std(cx: &LateContext<'_>, def_id: DefId) -> bool {
+    ["core", "alloc", "std"].contains(&cx.tcx.crate_name(def_id.krate).as_str())
 }
 
 fn bind(cx: &LateContext<'_>, pat: &Pat<'_>, tainted: &mut FxIndexSet<HirId>) {
@@ -231,7 +234,10 @@ fn is_length_of(cx: &LateContext<'_>, call: &Expr<'_>, measured: &Expr<'_>) -> b
         ExprKind::MethodCall(method, receiver, ..)
             if receiver.hir_id == measured.hir_id
                 && LENGTH_METHODS.contains(&method.ident.as_str())
-    ) && !holds_text(cx.typeck_results().expr_ty(call))
+    ) && cx
+        .typeck_results()
+        .type_dependent_def_id(call.hir_id)
+        .is_some_and(|def_id| is_std(cx, def_id))
 }
 
 /// `address`, `*alias`, `(&mut address)`: the local that a write through `place` changes.

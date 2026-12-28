@@ -135,5 +135,13 @@ LL |     info!("{:?}", names);
    |
    = help: log an id or a redacted value instead
 
-error: aborting due to 17 previous errors
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/precision.rs:194:17
+   |
+LL |     info!("{}", message);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: aborting due to 18 previous errors
 

@@ -181,4 +181,17 @@ fn emptiness_in_message(email: &Pii<String>) {
     info!("{}", message);
 }
 
+struct Phone(u64);
+
+impl Phone {
+    fn len(&self) -> u64 {
+        self.0
+    }
+}
+
+fn project_method_named_len(phone: &Pii<Phone>) {
+    let message = phone.expose().len().to_string();
+    info!("{}", message);
+}
+
 fn main() {}
