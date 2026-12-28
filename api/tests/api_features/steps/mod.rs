@@ -38,6 +38,7 @@ mod linear_notification_changes;
 mod linear_tasks_from_todoist;
 mod linear_tasks_sync;
 mod mcp_client;
+mod mcp_contexts;
 mod mcp_oauth_access;
 mod mcp_oauth_audit;
 mod mcp_oauth_flow;
