@@ -1,0 +1,76 @@
+id: arch-17-sqlx-executor-outside-repository
+valid:
+  - |
+    use sqlx::{Postgres, Transaction};
+    async fn sync(service: &TaskService, executor: &mut Transaction<'_, Postgres>) {
+        service.sync_tasks(executor).await.unwrap();
+    }
+  - |
+    use lettre::{AsyncSmtpTransport, Tokio1Executor};
+  - |
+    use crate::jobs::Executor;
+  - |
+    fn options() -> sqlx::postgres::PgPoolOptions { sqlx::postgres::PgPoolOptions::new() }
+  - |
+    use sqlx::postgres::PgSslMode;
+  - |
+    use sqlx::postgres::{PgRow, PgSslMode};
+  - |
+    use sqlx::{Row, postgres::PgRow};
+  - |
+    use sqlx::{Row, postgres::{PgRow, PgSslMode}};
+  - |
+    use sqlx::{self, Row};
+  - |
+    use chrono::prelude;
+  - |
+    use testcontainers_modules::{postgres, redis};
+  - |
+    use testcontainers_modules::postgres::{self, Postgres};
+invalid:
+  - |
+    use sqlx::Executor;
+    async fn wipe(pool: &PgPool) { pool.execute("DELETE FROM task").await.unwrap(); }
+  - |
+    use sqlx::{Executor, Row};
+  - |
+    use sqlx::prelude::Executor;
+  - |
+    use sqlx::prelude::{Executor, Row};
+  - |
+    use sqlx::{prelude::Executor, Row};
+  - |
+    use sqlx::PgExecutor;
+  - |
+    use sqlx::postgres::{PgExecutor, PgRow};
+  - |
+    use sqlx::AssertSqlSafe;
+  - |
+    async fn set(conn: &mut PgConnection, sql: String) { conn.execute(sqlx::AssertSqlSafe(sql)).await.unwrap(); }
+  - |
+    async fn wipe(executor: impl sqlx::Executor<'_>) { executor.execute("DELETE FROM task").await.unwrap(); }
+  - |
+    async fn wipe(executor: impl sqlx::PgExecutor<'_>) { executor.execute("DELETE FROM task").await.unwrap(); }
+  - |
+    async fn wipe(pool: &PgPool) { sqlx::Executor::execute(pool, "DELETE FROM task").await.unwrap(); }
+  - |
+    async fn wipe(pool: &PgPool) { ::sqlx::Executor::execute(pool, "DELETE FROM task").await.unwrap(); }
+  - |
+    async fn wipe(pool: &PgPool) { <&PgPool as sqlx::Executor>::execute(pool, "DELETE FROM task").await.unwrap(); }
+  - |
+    use sqlx::postgres;
+    async fn wipe(executor: impl postgres::PgExecutor<'_>) { executor.execute("DELETE FROM task").await.unwrap(); }
+  - |
+    use ::sqlx::postgres;
+  - |
+    use sqlx::{postgres, Row};
+  - |
+    use sqlx::postgres::{self, PgRow};
+  - |
+    use sqlx::{postgres::{self, PgRow}, Row};
+  - |
+    use sqlx::prelude;
+  - |
+    use sqlx::{prelude, Row};
+  - |
+    use sqlx::prelude::{self, Row};

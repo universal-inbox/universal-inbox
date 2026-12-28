@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use sqlx::{FromRow, PgPool, Postgres, Row, Transaction, pool::PoolConnection, postgres::PgRow};
+use sqlx::{
+    AssertSqlSafe, Executor, FromRow, PgConnection, PgPool, Postgres, Row, Transaction,
+    pool::PoolConnection, postgres::PgRow,
+};
 use tracing::error;
 use uuid::Uuid;
 
@@ -93,6 +96,24 @@ impl Repository {
 
         Ok(transaction)
     }
+}
+
+pub async fn configure_session(
+    conn: &mut PgConnection,
+    lock_timeout_in_milliseconds: u64,
+    statement_timeout_in_milliseconds: u64,
+) -> Result<(), sqlx::Error> {
+    conn.execute("SET default_transaction_isolation TO 'read committed'")
+        .await?;
+    conn.execute(AssertSqlSafe(format!(
+        "SET lock_timeout TO '{lock_timeout_in_milliseconds}ms'"
+    )))
+    .await?;
+    conn.execute(AssertSqlSafe(format!(
+        "SET statement_timeout TO '{statement_timeout_in_milliseconds}ms'"
+    )))
+    .await?;
+    Ok(())
 }
 
 /// A pool acquire timeout is surfaced as the retryable `DatabaseUnavailable` (HTTP 503);
