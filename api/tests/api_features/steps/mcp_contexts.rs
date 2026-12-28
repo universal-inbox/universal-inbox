@@ -175,6 +175,16 @@ async fn i_create_a_root_context(world: &mut ApiWorld, name: String) {
     call_tool_in_a_new_session(world, "create_context", json!({ "name": name })).await;
 }
 
+#[when(expr = "I create through MCP the TickTick folder {string}")]
+async fn i_create_a_ticktick_folder(world: &mut ApiWorld, name: String) {
+    call_tool_in_a_new_session(
+        world,
+        "create_context",
+        json!({ "name": name, "ticktick_folder": true }),
+    )
+    .await;
+}
+
 #[when(expr = "I create through MCP the context {string} under my context {string}")]
 async fn i_create_a_context_under(world: &mut ApiWorld, name: String, parent: String) {
     let parent_id = context_named(world, &parent).await.id;

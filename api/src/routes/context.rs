@@ -162,6 +162,9 @@ pub struct CreateContextRequest {
     /// Absent or `null`: at the root
     #[serde(default)]
     parent_id: Option<ContextId>,
+    /// Create a TickTick folder: at the root of TickTick as the context provider only
+    #[serde(default)]
+    ticktick_folder: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -189,7 +192,13 @@ pub async fn create_context(
         .await
         .context("Failed to create new transaction while creating a context")?;
     let context = service
-        .create_context(&mut transaction, user_id, &request.name, request.parent_id)
+        .create_context(
+            &mut transaction,
+            user_id,
+            &request.name,
+            request.parent_id,
+            request.ticktick_folder,
+        )
         .await?;
     transaction
         .commit()

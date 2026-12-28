@@ -111,7 +111,7 @@ async fn send(world: &mut ApiWorld, request: reqwest::RequestBuilder) {
     world.http.record(Response::read(response).await);
 }
 
-async fn post_context(world: &mut ApiWorld, body: Value) {
+pub(crate) async fn post_context(world: &mut ApiWorld, body: Value) {
     let client = world.client();
     let app = world.app.get().await;
     let request = client

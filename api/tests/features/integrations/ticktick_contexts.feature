@@ -1,8 +1,8 @@
 Feature: Mirroring TickTick as contexts
   TickTick is mirrored like Todoist, one level up: its folders and lists are contexts, its tasks
-  are bound to their list and nested by their parent, and a list is created in a folder. Every
-  TickTick call is mocked: the folder, list creation and nesting endpoints are undocumented
-  upstream.
+  are bound to their list and nested by their parent, a list is created in a folder, and a folder
+  at the root. Every TickTick call is mocked: the folder, list creation and nesting endpoints are
+  undocumented upstream.
 
   Background:
     Given I am signed in
@@ -196,12 +196,58 @@ Feature: Mirroring TickTick as contexts
       Examples:
         | list            | message                                                                                                                                  |
         | Errands         | ‘Errands’ is a TickTick list, and TickTick lists can’t hold other lists. Create the new list under its folder ‘Personal’ instead.         |
-        | Universal Inbox | ‘Universal Inbox’ is a TickTick list, and TickTick lists can’t hold other lists. Create the new list under a TickTick folder, or create it in TickTick and it will show here after the next sync. |
+        | Universal Inbox | ‘Universal Inbox’ is a TickTick list, and TickTick lists can’t hold other lists. Create a TickTick folder at the root first and the new list under it, or create the list in TickTick and it will show here after the next sync. |
 
     Scenario: A blank name never reaches TickTick
       Given TickTick is never asked to create a list
       When I create the context "  " under my context "Personal"
       Then the app answers 400
+
+  Rule: A folder is created at the root, and takes lists
+
+    Background:
+      Given I synced the TickTick folders and lists as contexts
+
+    Scenario: A TickTick folder is created once at the root, bound to it, and a list created under it goes in it
+      Given TickTick creates the folder "Trips" as "f9", once
+      And TickTick creates the list "Lisbon" in the folder "f9" as "l9", once
+      When I create the TickTick folder "Trips"
+      Then the app answers 201
+      And the context I created is named "Trips", at the root, stored, and bound to the TickTick folder "f9"
+      When I create the context "Lisbon" under my context "Trips"
+      Then the app answers 201
+      And the context I created is named "Lisbon", under "Trips", and bound to the TickTick list "l9"
+      When TickTick now has these folders:
+        | id | name     |
+        | f1 | Personal |
+        | f9 | Trips    |
+      And TickTick now has these lists:
+        | id | name            | folder |
+        | l1 | Errands         | f1     |
+        | l2 | Universal Inbox |        |
+        | l9 | Lisbon          | f9     |
+      And I sync the TickTick folders and lists as contexts
+      Then the context "Lisbon" is the one I created
+      And the context I created is named "Lisbon", under "Trips", and bound to the TickTick list "l9"
+
+    Scenario: A failed folder creation is sent once and leaves no context
+      Given TickTick answers the creation of a folder with the status 500, once
+      When I remember my contexts
+      And I create the TickTick folder "Trips"
+      Then the app answers 502, with the message "Couldn’t create ‘Trips’ in TickTick, so nothing was created here. Please try again."
+      And my contexts are exactly as I remembered them
+
+    Scenario Outline: A folder is never created under another context
+      Given TickTick is never asked to create a folder
+      When I remember my contexts
+      And I create the TickTick folder "Trips" under my context "<parent>"
+      Then the app answers 409, with the message "TickTick folders sit at the root only, so a folder can’t be created under ‘<parent>’. Create the folder at the root instead."
+      And my contexts are exactly as I remembered them
+
+      Examples:
+        | parent   |
+        | Personal |
+        | Errands  |
 
   Rule: A task is created in a TickTick list, and nested under a parent
 
