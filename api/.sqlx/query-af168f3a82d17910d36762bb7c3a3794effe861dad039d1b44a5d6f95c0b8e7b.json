@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE attachment\n                SET\n                  kind = $2::attachment_kind,\n                  provider = $3::integration_provider_kind,\n                  enrichment = $4,\n                  updated_at = $5\n                WHERE id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "attachment_kind",
+            "kind": {
+              "Enum": [
+                "Url",
+                "ThirdPartyItem"
+              ]
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "integration_provider_kind",
+            "kind": {
+              "Enum": [
+                "Github",
+                "Todoist",
+                "Linear",
+                "GoogleMail",
+                "Slack",
+                "TickTick",
+                "GoogleCalendar",
+                "API",
+                "GoogleDrive",
+                "Notion"
+              ]
+            }
+          }
+        },
+        "Jsonb",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "af168f3a82d17910d36762bb7c3a3794effe861dad039d1b44a5d6f95c0b8e7b"
+}
