@@ -1,0 +1,163 @@
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:46:17
+   |
+LL |     info!("{}", phone.expose().parse::<u64>().unwrap());
+   |                 ^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+   = note: requested on the command line with `-D ui-lints::pii-in-tracing`
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:51:17
+   |
+LL |     info!("{}", number);
+   |                 ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:56:17
+   |
+LL |     info!("{}", number);
+   |                 ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:61:21
+   |
+LL |         info!("{}", number);
+   |                     ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:68:17
+   |
+LL |     info!("{}", number);
+   |                 ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:75:17
+   |
+LL |     info!("{}", number);
+   |                 ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:80:37
+   |
+LL |         Some(number) => info!("{}", number),
+   |                                     ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:89:17
+   |
+LL |     info!("{}", number);
+   |                 ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:94:31
+   |
+LL |     span.record("user.phone", number);
+   |                               ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:98:18
+   |
+LL |     info!("{}", *phone.expose() == 0);
+   |                  ^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:102:38
+   |
+LL |     span.record("user.phone_known", *phone.expose() == 0);
+   |                                      ^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:106:44
+   |
+LL |     span.record("user.phone_power_of_two", phone.expose().is_power_of_two());
+   |                                            ^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:111:21
+   |
+LL |         info!("{}", letter);
+   |                     ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:118:21
+   |
+LL |         info!("{}", letter);
+   |                     ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:124:17
+   |
+LL |     info!("{}", initial);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:129:17
+   |
+LL |     info!("{}", count);
+   |                 ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:141:17
+   |
+LL |     info!("{}", phone.expose().len());
+   |                 ^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:149:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:158:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/scalars_and_aliases.rs:168:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: aborting due to 20 previous errors
+
