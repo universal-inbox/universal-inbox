@@ -1349,6 +1349,7 @@ fn otel_known_paths(base_path: &str) -> Vec<String> {
         "/tag",
         "/project",
         "/project/group",
+        "/project/group/{group_id}",
         "/project/{project_id}",
         "/project/{project_id}/data",
         "/project/{project_id}/task/{task_id}",
@@ -1381,6 +1382,7 @@ mod endpoint_tests {
     #[case("/open/v1/tag", "/open/v1/tag")]
     #[case("/open/v1/project", "/open/v1/project")]
     #[case("/open/v1/project/group", "/open/v1/project/group")]
+    #[case("/open/v1/project/group/g1", "/open/v1/project/group/{group_id}")]
     #[case("/open/v1/project/p1", "/open/v1/project/{project_id}")]
     #[case("/open/v1/project/inbox/data", "/open/v1/project/{project_id}/data")]
     #[case("/open/v1/project/p1/data", "/open/v1/project/{project_id}/data")]
