@@ -34,3 +34,11 @@ invalid:
     async fn wait() { tokio::select! { _ = sleep(DELAY) => {} } }
   - |
     async fn wait(page: &Page) { page.wait_for_timeout(500.0).await; }
+  - |
+    async fn wait(page: &Page) { Page::wait_for_timeout(page, 500.0).await; }
+  - |
+    async fn wait(page: &Page) { tokio::join!(page.wait_for_timeout(500.0)); }
+  - |
+    async fn wait() { tokio::time::r#sleep(DELAY).await; }
+  - |
+    async fn wait(page: &Page) { page.r#wait_for_timeout(500.0).await; }

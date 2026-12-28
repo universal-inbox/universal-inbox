@@ -14,6 +14,6 @@ files:
 rule:
   any:
     - kind: identifier
-      regex: '^(sleep|sleep_until|sleep_ms|park_timeout)$'
+      regex: '^(r#)?(sleep|sleep_until|sleep_ms|park_timeout|wait_for_timeout)$'
     - kind: field_identifier
-      regex: '^wait_for_timeout$'
+      regex: '^(r#)?wait_for_timeout$'

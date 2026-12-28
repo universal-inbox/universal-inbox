@@ -1,4 +1,4 @@
-use std::str::FromStr;
+use std::{str::FromStr, time::Duration};
 
 use chrono::{DateTime, Utc};
 use cucumber::{Parameter, given, then, when};
@@ -6,6 +6,7 @@ use pretty_assertions::assert_eq;
 use reqwest::Client;
 use secrecy::ExposeSecret;
 use serde_json::json;
+use tokio::time::timeout;
 
 use universal_inbox::{
     integration_connection::{IntegrationConnectionId, provider::IntegrationProviderKind},
@@ -230,7 +231,11 @@ async fn wait_for_the_other_stream_to_announce(
         json!({ "ids": [connection_id.0] })
     );
     let stream = the_other_stream(world);
-    while stream.next_event().await.expect("The stream ended") != expected {}
+    timeout(Duration::from_secs(10), async {
+        while stream.next_event().await.expect("The stream ended") != expected {}
+    })
+    .await
+    .unwrap_or_else(|_| panic!("The other stream did not announce connection {connection_id}"));
 }
 
 #[then("the syncs of the GitHub connection of that other user are announced on their stream")]

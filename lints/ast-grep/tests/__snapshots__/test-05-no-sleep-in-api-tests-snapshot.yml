@@ -18,18 +18,42 @@ snapshots:
       style: primary
       start: 39
       end: 44
+  "async fn wait() { tokio::time::r#sleep(DELAY).await; }\n":
+    labels:
+    - source: r#sleep
+      style: primary
+      start: 31
+      end: 38
   "async fn wait() { tokio::time::sleep(Duration::from_secs(1)).await; }\n":
     labels:
     - source: sleep
       style: primary
       start: 31
       end: 36
+  "async fn wait(page: &Page) { Page::wait_for_timeout(page, 500.0).await; }\n":
+    labels:
+    - source: wait_for_timeout
+      style: primary
+      start: 35
+      end: 51
+  "async fn wait(page: &Page) { page.r#wait_for_timeout(500.0).await; }\n":
+    labels:
+    - source: r#wait_for_timeout
+      style: primary
+      start: 34
+      end: 52
   "async fn wait(page: &Page) { page.wait_for_timeout(500.0).await; }\n":
     labels:
     - source: wait_for_timeout
       style: primary
       start: 34
       end: 50
+  "async fn wait(page: &Page) { tokio::join!(page.wait_for_timeout(500.0)); }\n":
+    labels:
+    - source: wait_for_timeout
+      style: primary
+      start: 47
+      end: 63
   "fn wait() { std::thread::sleep(Duration::from_secs(1)); }\n":
     labels:
     - source: sleep

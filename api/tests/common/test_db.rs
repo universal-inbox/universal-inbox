@@ -34,7 +34,7 @@ const TEMPLATE_LOCK_KEY: i64 = 0x5549_5F54_4D50_4C00;
 const SLOT_LOCK_NAMESPACE: i32 = 0x5549_5F53;
 
 /// How long to retry `CREATE DATABASE ... TEMPLATE`, which can lose a race against autovacuum.
-const CREATE_TIMEOUT: Duration = Duration::from_secs(2);
+const CREATE_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// A leased test database. Dropping it releases the slot.
 pub struct TestDb {
