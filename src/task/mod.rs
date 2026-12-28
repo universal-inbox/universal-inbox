@@ -18,7 +18,7 @@ use uuid::Uuid;
 use validator::Validate;
 
 use crate::{
-    HasHtmlUrl,
+    HasHtmlUrl, IntegrationEnum,
     integration_connection::integrations::task_time_config::TaskTimeConfig,
     integration_connection::provider::{IntegrationProviderKind, IntegrationProviderSource},
     notification::Notification,
@@ -592,6 +592,8 @@ pub enum TaskSyncSourceKind {
     Linear,
 }
 
+impl IntegrationEnum for TaskSyncSourceKind {}
+
 #[derive(
     Serialize,
     Deserialize,
@@ -615,6 +617,8 @@ pub enum TaskSourceKind {
     Slack,
     Linear,
 }
+
+impl IntegrationEnum for TaskSourceKind {}
 
 impl TryFrom<ThirdPartyItemKind> for TaskSourceKind {
     type Error = anyhow::Error;

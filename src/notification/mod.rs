@@ -11,7 +11,7 @@ use url::Url;
 use uuid::Uuid;
 
 use crate::{
-    HasHtmlUrl,
+    HasHtmlUrl, IntegrationEnum,
     integration_connection::provider::{IntegrationProviderKind, IntegrationProviderSource},
     task::{Task, TaskId, TaskSummaryWithStatus},
     third_party::item::{ThirdPartyItem, ThirdPartyItemKind},
@@ -272,6 +272,8 @@ pub enum NotificationSyncSourceKind {
     TickTick,
 }
 
+impl IntegrationEnum for NotificationSyncSourceKind {}
+
 // tag: New notification integration
 // notification sources, either direct or from tasks
 #[derive(
@@ -303,6 +305,8 @@ pub enum NotificationSourceKind {
     Slack,
     API,
 }
+
+impl IntegrationEnum for NotificationSourceKind {}
 
 impl TryFrom<ThirdPartyItemKind> for NotificationSourceKind {
     type Error = anyhow::Error;

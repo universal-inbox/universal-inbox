@@ -9,7 +9,7 @@ use url::Url;
 use uuid::Uuid;
 
 use crate::{
-    HasHtmlUrl,
+    HasHtmlUrl, IntegrationEnum,
     integration_connection::{
         IntegrationConnectionId,
         provider::{IntegrationProviderKind, IntegrationProviderSource},
@@ -107,6 +107,10 @@ pub enum ThirdPartyItemData {
     NotionBlock(Box<NotionBlock>),
     WebPage(Box<WebPage>),
 }
+
+impl IntegrationEnum for ThirdPartyItemData {}
+
+impl IntegrationEnum for ThirdPartyItemKind {}
 
 impl ThirdPartyItemData {
     pub fn kind(&self) -> ThirdPartyItemKind {
@@ -265,6 +269,8 @@ pub enum ThirdPartyItemSyncSourceKind {
     Linear,
     Github,
 }
+
+impl IntegrationEnum for ThirdPartyItemSyncSourceKind {}
 
 impl TryFrom<IntegrationProviderKind> for ThirdPartyItemSyncSourceKind {
     type Error = anyhow::Error;
