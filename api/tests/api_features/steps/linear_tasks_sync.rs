@@ -127,7 +127,7 @@ impl Project {
     }
 }
 
-fn the_issue() -> LinearIssue {
+pub(super) fn the_issue() -> LinearIssue {
     let issues: Vec<LinearIssue> = sync_linear_tasks_response()
         .data
         .unwrap()
