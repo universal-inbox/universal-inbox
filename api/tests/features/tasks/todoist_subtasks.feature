@@ -82,3 +82,18 @@ Feature: Todoist subtasks nest under their parent
     And the Todoist sync returned the tasks nested as follows:
       | task  | parent |
       | child |        |
+
+  Scenario: The parent of a task is only written on behalf of its owner
+    Given another user is signed in
+    When I sync the tasks of my Todoist connection, which reports these items:
+      | id     | parent |
+      | first  |        |
+      | second |        |
+    And the task of "second" is put under the task of "first" on behalf of that other user
+    Then the Todoist tasks are stored nested as follows:
+      | task   | parent |
+      | second |        |
+    When the task of "second" is put under the task of "first" on my behalf
+    Then the Todoist tasks are stored nested as follows:
+      | task   | parent |
+      | second | first  |

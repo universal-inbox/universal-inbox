@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE task SET parent_id = $1\n                WHERE id = $2 AND user_id = $3 AND parent_id IS DISTINCT FROM $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0dfb5a616cb990ef2a3277f8d90e743cb6f63f4853de3c996f0fc9dc0eb7df01"
+}

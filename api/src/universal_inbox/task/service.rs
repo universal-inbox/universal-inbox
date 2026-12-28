@@ -1022,41 +1022,34 @@ impl TaskService {
         user_id: UserId,
         tasks: impl IntoIterator<Item = &'a mut Task>,
     ) -> Result<(), UniversalInboxError> {
-        let mut nested: Vec<(&mut Task, UpstreamNesting)> = tasks
+        let nested: Vec<(&mut Task, UpstreamNesting)> = tasks
             .into_iter()
             .filter_map(|task| UpstreamNesting::of(task).map(|nesting| (task, nesting)))
             .collect();
-        let mut kinds: Vec<ThirdPartyItemKind> = vec![];
+        let mut parent_source_ids: HashMap<ThirdPartyItemKind, Vec<String>> = HashMap::new();
         for (_, nesting) in &nested {
-            if !kinds.contains(&nesting.item_kind) {
-                kinds.push(nesting.item_kind);
+            if let Some(source_id) = &nesting.parent_source_id {
+                parent_source_ids
+                    .entry(nesting.item_kind)
+                    .or_default()
+                    .push(source_id.clone());
             }
         }
-        let mut parents: Vec<(ThirdPartyItemKind, HashMap<String, TaskId>)> = vec![];
-        for kind in kinds {
-            let parent_source_ids: Vec<String> = nested
-                .iter()
-                .filter(|(_, nesting)| nesting.item_kind == kind)
-                .filter_map(|(_, nesting)| nesting.parent_source_id.clone())
-                .collect();
+        let mut parents: HashMap<ThirdPartyItemKind, HashMap<String, TaskId>> = HashMap::new();
+        for (kind, source_ids) in parent_source_ids {
             let found = self
                 .repository
-                .find_task_ids_by_item_source_ids(executor, user_id, kind, &parent_source_ids)
+                .find_task_ids_by_item_source_ids(executor, user_id, kind, &source_ids)
                 .await?;
-            parents.push((kind, found));
+            parents.insert(kind, found);
         }
-        for (task, nesting) in nested.iter_mut() {
-            let parent_source_id = nesting.parent_source_id.take();
-            let parent_id = parent_source_id
+        for (task, nesting) in nested {
+            let parent_id = nesting
+                .parent_source_id
                 .as_ref()
-                .and_then(|source_id| {
-                    parents
-                        .iter()
-                        .find(|(kind, _)| *kind == nesting.item_kind)
-                        .and_then(|(_, found)| found.get(source_id).copied())
-                })
+                .and_then(|source_id| parents.get(&nesting.item_kind)?.get(source_id).copied())
                 .filter(|parent_id| *parent_id != task.id);
-            if let (Some(source_id), None) = (&parent_source_id, parent_id) {
+            if let (Some(source_id), None) = (&nesting.parent_source_id, parent_id) {
                 debug!(
                     { attr::USER_ID } = user_id.to_string(),
                     "Task {} stays at the top level: its parent {source_id} is not synced", task.id
@@ -1064,7 +1057,7 @@ impl TaskService {
             }
             if task.parent_id != parent_id {
                 self.repository
-                    .set_task_parent(executor, task.id, parent_id)
+                    .set_task_parent(executor, user_id, task.id, parent_id)
                     .await?;
                 task.parent_id = parent_id;
             }

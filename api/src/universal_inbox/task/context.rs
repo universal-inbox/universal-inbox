@@ -95,7 +95,11 @@ impl TaskService {
         };
 
         let parent_of_parent = match parent.as_ref().and_then(|parent| parent.parent_id) {
-            Some(id) => self.repository.get_context(executor, id).await?,
+            Some(id) => self
+                .repository
+                .get_context(executor, id)
+                .await?
+                .filter(|context| context.user_id == user_id),
             None => None,
         };
 

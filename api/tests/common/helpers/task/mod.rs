@@ -5,15 +5,42 @@ use tokio_retry::{Retry, strategy::FixedInterval};
 
 use universal_inbox::{
     Page,
+    audit::{AuditActor, AuditUserChannel},
     integration_connection::provider::IntegrationProviderKind,
     task::{
         ProjectSummary, Task, TaskCreationResult, TaskId, TaskSourceKind, TaskStatus, TaskSummary,
     },
+    user::UserId,
 };
+
+use universal_inbox_api::repository::task::TaskRepository;
+
+use crate::helpers::{TestedApp, set_audit_actor};
 
 pub mod linear;
 pub mod ticktick;
 pub mod todoist;
+
+pub async fn set_task_parent(
+    app: &TestedApp,
+    user_id: UserId,
+    task_id: TaskId,
+    parent_id: Option<TaskId>,
+) {
+    let mut transaction = app.repository.begin().await.unwrap();
+    set_audit_actor(
+        &mut transaction,
+        &AuditActor::User {
+            via: AuditUserChannel::Web,
+        },
+    )
+    .await;
+    app.repository
+        .set_task_parent(&mut transaction, user_id, task_id, parent_id)
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+}
 
 pub async fn list_tasks_response(
     client: &Client,
