@@ -79,6 +79,9 @@ pub trait HasHtmlUrl {
     fn get_html_url(&self) -> Url;
 }
 
+/// Marks an enum whose variants stand for integrations, so that the `ui_lints` dylint lints find it.
+pub trait IntegrationEnum {}
+
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq, Hash)]
 pub struct SuccessResponse {
     pub success: bool,
@@ -198,5 +201,36 @@ pub mod test_helpers {
     ) -> T {
         let input_str = fs::read_to_string(fixture_path(fixture_file_name)).unwrap();
         serde_json::from_str::<T>(&input_str).unwrap()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        integration_connection::{
+            config::IntegrationConnectionConfig,
+            provider::{IntegrationConnectionContext, IntegrationProvider},
+        },
+        notification::{NotificationSourceKind, NotificationSyncSourceKind},
+        task::{TaskSourceKind, TaskSyncSourceKind},
+        third_party::item::{ThirdPartyItemData, ThirdPartyItemKind, ThirdPartyItemSyncSourceKind},
+    };
+
+    fn assert_integration_enum<T: IntegrationEnum>() {}
+
+    #[test]
+    fn test_integration_enums_are_marked() {
+        assert_integration_enum::<IntegrationProvider>();
+        assert_integration_enum::<IntegrationProviderKind>();
+        assert_integration_enum::<IntegrationConnectionContext>();
+        assert_integration_enum::<IntegrationConnectionConfig>();
+        assert_integration_enum::<ThirdPartyItemData>();
+        assert_integration_enum::<ThirdPartyItemKind>();
+        assert_integration_enum::<ThirdPartyItemSyncSourceKind>();
+        assert_integration_enum::<NotificationSourceKind>();
+        assert_integration_enum::<NotificationSyncSourceKind>();
+        assert_integration_enum::<TaskSourceKind>();
+        assert_integration_enum::<TaskSyncSourceKind>();
     }
 }

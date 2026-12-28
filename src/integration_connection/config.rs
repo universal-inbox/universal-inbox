@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    IntegrationEnum,
     integration_connection::{
         integrations::{
             github::GithubConfig, google_calendar::GoogleCalendarConfig,
@@ -28,6 +29,8 @@ pub enum IntegrationConnectionConfig {
     TickTick(TickTickConfig),
     API,
 }
+
+impl IntegrationEnum for IntegrationConnectionConfig {}
 
 impl IntegrationConnectionConfig {
     pub fn kind(&self) -> IntegrationProviderKind {

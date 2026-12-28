@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use strum::{Display, EnumIter, EnumString, IntoStaticStr};
 
 use crate::{
+    IntegrationEnum,
     integration_connection::{
         config::IntegrationConnectionConfig,
         integrations::{
@@ -63,6 +64,8 @@ pub enum IntegrationProvider {
     },
     API,
 }
+
+impl IntegrationEnum for IntegrationProvider {}
 
 impl IntegrationProvider {
     pub fn new(
@@ -522,6 +525,8 @@ pub enum IntegrationConnectionContext {
     Notion(NotionContext),
 }
 
+impl IntegrationEnum for IntegrationConnectionContext {}
+
 impl IntegrationConnectionContext {
     /// The provider's workspace (Slack team, Notion workspace) the connection
     /// belongs to. Stored in clear next to the encrypted context so webhook
@@ -570,6 +575,8 @@ pub enum IntegrationProviderKind {
     TickTick,
     API,
 }
+
+impl IntegrationEnum for IntegrationProviderKind {}
 
 impl IntegrationProviderKind {
     pub fn is_task_service(&self) -> bool {
