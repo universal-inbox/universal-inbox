@@ -1,0 +1,23 @@
+id: test-04-no-bool-flag-in-steps
+language: rust
+severity: error
+message: Functions in test step files take no bool flag
+note: |
+  A `true` or `false` at the call site does not say what it switches. Take an
+  enum, or write two functions. The rule covers every function of a step file,
+  helpers included, whose parameter is a bool, an Option<bool> or a reference
+  to one.
+files:
+  - api/tests/api_features/steps/**
+  - api/tests/browser_features/steps/**
+rule:
+  kind: parameter
+  has:
+    field: type
+    regex: '^(&\s*(''\w+\s+)?(mut\s+)?)?(Option<\s*(&\s*(''\w+\s+)?(mut\s+)?)?)?bool\s*>?$'
+  inside:
+    kind: parameters
+    inside:
+      any:
+        - kind: function_item
+        - kind: function_signature_item

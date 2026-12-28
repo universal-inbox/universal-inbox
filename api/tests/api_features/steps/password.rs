@@ -3,7 +3,7 @@ use std::{str::FromStr, time::Duration};
 use chrono::Utc;
 use cucumber::{then, when};
 use pretty_assertions::assert_eq;
-use reqwest::{Client, StatusCode, header::ORIGIN};
+use reqwest::{Client, RequestBuilder, StatusCode, header::ORIGIN};
 use secrecy::SecretBox;
 
 use uuid::Uuid;
@@ -30,20 +30,28 @@ fn password_change(current_password: &str, new_password: &str) -> PasswordChange
     }
 }
 
+fn change_password_request_without_an_origin(
+    client: &Client,
+    app: &TestedApp,
+    current_password: &str,
+    new_password: &str,
+) -> RequestBuilder {
+    client
+        .patch(format!("{}users/me/auth-methods/local", app.api_address))
+        .json(&password_change(current_password, new_password))
+}
+
 async fn change_password(
     client: &Client,
     app: &TestedApp,
     current_password: &str,
     new_password: &str,
-    saying_where_it_comes_from: bool,
 ) -> reqwest::Response {
-    let mut request = client
-        .patch(format!("{}users/me/auth-methods/local", app.api_address))
-        .json(&password_change(current_password, new_password));
-    if saying_where_it_comes_from {
-        request = request.header(ORIGIN, front_origin_header(app));
-    }
-    request.send().await.unwrap()
+    change_password_request_without_an_origin(client, app, current_password, new_password)
+        .header(ORIGIN, front_origin_header(app))
+        .send()
+        .await
+        .unwrap()
 }
 
 /// Session revocation has the one-second precision of the JWT `iat` claim: a session issued in
@@ -63,7 +71,7 @@ async fn i_change_my_password(
 ) {
     let client = world.client();
     let app = world.app.get().await;
-    let response = change_password(&client, app, &current_password, &new_password, true).await;
+    let response = change_password(&client, app, &current_password, &new_password).await;
     world.http.record(Response::read(response).await);
 }
 
@@ -77,7 +85,11 @@ async fn i_change_my_password_without_an_origin(
 ) {
     let client = world.client();
     let app = world.app.get().await;
-    let response = change_password(&client, app, &current_password, &new_password, false).await;
+    let response =
+        change_password_request_without_an_origin(&client, app, &current_password, &new_password)
+            .send()
+            .await
+            .unwrap();
     world.http.record(Response::read(response).await);
 }
 
@@ -89,7 +101,7 @@ async fn a_visitor_changes_the_password(
 ) {
     let client = world.browser.client().clone();
     let app = world.app.get().await;
-    let response = change_password(&client, app, &current_password, &new_password, true).await;
+    let response = change_password(&client, app, &current_password, &new_password).await;
     world.http.record(Response::read(response).await);
 }
 
@@ -105,7 +117,7 @@ async fn i_change_my_password_several_times(
     let client = world.client();
     let app = world.app.get().await;
     for attempt in 1..=attempts {
-        let response = change_password(&client, app, &current_password, &new_password, true).await;
+        let response = change_password(&client, app, &current_password, &new_password).await;
         assert_eq!(
             response.status(),
             StatusCode::BAD_REQUEST,

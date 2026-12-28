@@ -1,0 +1,262 @@
+id: test-04-no-bool-flag-in-steps
+snapshots:
+  "#[given(\"the sync is on\")]\n#[when(\"the sync is on\")]\nasync fn the_sync_is_on(world: &mut ApiWorld, on: bool) {}\n":
+    labels:
+    - source: "on: bool"
+      style: primary
+      start: 99
+      end: 107
+    - source: "async fn the_sync_is_on(world: &mut ApiWorld, on: bool) {}"
+      style: secondary
+      start: 53
+      end: 111
+    - source: "(world: &mut ApiWorld, on: bool)"
+      style: secondary
+      start: 76
+      end: 108
+    - source: bool
+      style: secondary
+      start: 103
+      end: 107
+  "#[when(\n    expr = \"the sync is {word}\"\n)]\nasync fn the_sync_is(\n    world: &mut ApiWorld,\n    on: bool,\n) {}\n":
+    labels:
+    - source: "on: bool"
+      style: primary
+      start: 95
+      end: 103
+    - source: |-
+        async fn the_sync_is(
+            world: &mut ApiWorld,
+            on: bool,
+        ) {}
+      style: secondary
+      start: 43
+      end: 109
+    - source: |-
+        (
+            world: &mut ApiWorld,
+            on: bool,
+        )
+      style: secondary
+      start: 63
+      end: 106
+    - source: bool
+      style: secondary
+      start: 99
+      end: 103
+  "async fn prune(world: &mut ApiWorld, dry_run: bool) {}\n":
+    labels:
+    - source: "dry_run: bool"
+      style: primary
+      start: 37
+      end: 50
+    - source: "async fn prune(world: &mut ApiWorld, dry_run: bool) {}"
+      style: secondary
+      start: 0
+      end: 54
+    - source: "(world: &mut ApiWorld, dry_run: bool)"
+      style: secondary
+      start: 14
+      end: 51
+    - source: bool
+      style: secondary
+      start: 46
+      end: 50
+  "fn mail_config(label_name: &str, sync_notifications_enabled: bool) -> Config { config() }\n":
+    labels:
+    - source: "sync_notifications_enabled: bool"
+      style: primary
+      start: 33
+      end: 65
+    - source: "fn mail_config(label_name: &str, sync_notifications_enabled: bool) -> Config { config() }"
+      style: secondary
+      start: 0
+      end: 89
+    - source: "(label_name: &str, sync_notifications_enabled: bool)"
+      style: secondary
+      start: 14
+      end: 66
+    - source: bool
+      style: secondary
+      start: 61
+      end: 65
+  "fn sync(mut on: bool) {}\n":
+    labels:
+    - source: "mut on: bool"
+      style: primary
+      start: 8
+      end: 20
+    - source: "fn sync(mut on: bool) {}"
+      style: secondary
+      start: 0
+      end: 24
+    - source: "(mut on: bool)"
+      style: secondary
+      start: 7
+      end: 21
+    - source: bool
+      style: secondary
+      start: 16
+      end: 20
+  "fn sync(on: &Option<bool>) {}\n":
+    labels:
+    - source: "on: &Option<bool>"
+      style: primary
+      start: 8
+      end: 25
+    - source: "fn sync(on: &Option<bool>) {}"
+      style: secondary
+      start: 0
+      end: 29
+    - source: "(on: &Option<bool>)"
+      style: secondary
+      start: 7
+      end: 26
+    - source: "&Option<bool>"
+      style: secondary
+      start: 12
+      end: 25
+  "fn sync(on: &bool) {}\n":
+    labels:
+    - source: "on: &bool"
+      style: primary
+      start: 8
+      end: 17
+    - source: "fn sync(on: &bool) {}"
+      style: secondary
+      start: 0
+      end: 21
+    - source: "(on: &bool)"
+      style: secondary
+      start: 7
+      end: 18
+    - source: "&bool"
+      style: secondary
+      start: 12
+      end: 17
+  "fn sync(on: &mut bool) {}\n":
+    labels:
+    - source: "on: &mut bool"
+      style: primary
+      start: 8
+      end: 21
+    - source: "fn sync(on: &mut bool) {}"
+      style: secondary
+      start: 0
+      end: 25
+    - source: "(on: &mut bool)"
+      style: secondary
+      start: 7
+      end: 22
+    - source: "&mut bool"
+      style: secondary
+      start: 12
+      end: 21
+  "fn sync(on: Option<&bool>) {}\n":
+    labels:
+    - source: "on: Option<&bool>"
+      style: primary
+      start: 8
+      end: 25
+    - source: "fn sync(on: Option<&bool>) {}"
+      style: secondary
+      start: 0
+      end: 29
+    - source: "(on: Option<&bool>)"
+      style: secondary
+      start: 7
+      end: 26
+    - source: Option<&bool>
+      style: secondary
+      start: 12
+      end: 25
+  "fn sync(on: Option<bool>) {}\n":
+    labels:
+    - source: "on: Option<bool>"
+      style: primary
+      start: 8
+      end: 24
+    - source: "fn sync(on: Option<bool>) {}"
+      style: secondary
+      start: 0
+      end: 28
+    - source: "(on: Option<bool>)"
+      style: secondary
+      start: 7
+      end: 25
+    - source: Option<bool>
+      style: secondary
+      start: 12
+      end: 24
+  "fn sync<'a>(on: &'a bool) {}\n":
+    labels:
+    - source: "on: &'a bool"
+      style: primary
+      start: 12
+      end: 24
+    - source: "fn sync<'a>(on: &'a bool) {}"
+      style: secondary
+      start: 0
+      end: 28
+    - source: "(on: &'a bool)"
+      style: secondary
+      start: 11
+      end: 25
+    - source: "&'a bool"
+      style: secondary
+      start: 16
+      end: 24
+  "fn sync<'a>(on: Option<&'a mut bool>) {}\n":
+    labels:
+    - source: "on: Option<&'a mut bool>"
+      style: primary
+      start: 12
+      end: 36
+    - source: "fn sync<'a>(on: Option<&'a mut bool>) {}"
+      style: secondary
+      start: 0
+      end: 40
+    - source: "(on: Option<&'a mut bool>)"
+      style: secondary
+      start: 11
+      end: 37
+    - source: Option<&'a mut bool>
+      style: secondary
+      start: 16
+      end: 36
+  "impl Cron { fn sync(&self, on: bool) {} }\n":
+    labels:
+    - source: "on: bool"
+      style: primary
+      start: 27
+      end: 35
+    - source: "fn sync(&self, on: bool) {}"
+      style: secondary
+      start: 12
+      end: 39
+    - source: "(&self, on: bool)"
+      style: secondary
+      start: 19
+      end: 36
+    - source: bool
+      style: secondary
+      start: 31
+      end: 35
+  "trait Sync { fn sync(&self, on: bool); }\n":
+    labels:
+    - source: "on: bool"
+      style: primary
+      start: 28
+      end: 36
+    - source: "fn sync(&self, on: bool);"
+      style: secondary
+      start: 13
+      end: 38
+    - source: "(&self, on: bool)"
+      style: secondary
+      start: 20
+      end: 37
+    - source: bool
+      style: secondary
+      start: 32
+      end: 36

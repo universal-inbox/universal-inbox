@@ -281,11 +281,16 @@ async fn stripe_events_of_two_ages(world: &mut ApiWorld) {
     crate::helpers::billing::backdate_stripe_event(app, "evt_old", 40).await;
 }
 
-async fn prune(world: &mut ApiWorld, dry_run: bool) {
+enum PruneMode {
+    Apply,
+    DryRun,
+}
+
+async fn prune(world: &mut ApiWorld, mode: PruneMode) {
     let (billing, app) = billing(world).await;
     let mut transaction = app.repository.begin().await.unwrap();
     let pruned = billing
-        .prune_stripe_events(&mut transaction, dry_run)
+        .prune_stripe_events(&mut transaction, matches!(mode, PruneMode::DryRun))
         .await
         .unwrap();
     transaction.commit().await.unwrap();
@@ -294,12 +299,12 @@ async fn prune(world: &mut ApiWorld, dry_run: bool) {
 
 #[when("the Stripe events are pruned, as a dry run")]
 async fn the_events_are_pruned_as_a_dry_run(world: &mut ApiWorld) {
-    prune(world, true).await;
+    prune(world, PruneMode::DryRun).await;
 }
 
 #[when("the Stripe events are pruned")]
 async fn the_events_are_pruned(world: &mut ApiWorld) {
-    prune(world, false).await;
+    prune(world, PruneMode::Apply).await;
 }
 
 #[then(expr = "the pruning removed {int} event(s)")]
