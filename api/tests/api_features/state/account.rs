@@ -105,6 +105,10 @@ impl Sessions {
         self.opened.push(session);
     }
 
+    pub fn all_mut(&mut self) -> &mut [CopiedSession] {
+        &mut self.opened
+    }
+
     pub fn nth(&self, ordinal: &str) -> &CopiedSession {
         self.opened
             .get(self::ordinal(ordinal))

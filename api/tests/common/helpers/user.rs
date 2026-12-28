@@ -1,8 +1,10 @@
 use std::{collections::HashMap, sync::Arc};
 
+use actix_web::cookie::{Cookie, CookieJar, Key};
 use argon2::{Argon2, PasswordHasher};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use email_address::EmailAddress;
+use jsonwebtoken::{Header, Validation, decode, encode};
 use reqwest::{
     Client,
     cookie::{CookieStore, Jar},
@@ -29,10 +31,13 @@ use universal_inbox::{
 use universal_inbox_api::{
     mailer::EmailTemplate,
     repository::user::{UserRepository, hash_one_time_token},
-    universal_inbox::user::model::{LocalUserAuth, UserAuth},
+    universal_inbox::user::model::{LocalUserAuth, SessionAuthentication, UserAuth},
+    utils::jwt::{
+        Claims, JWT_SESSION_KEY, JWT_SIGNING_ALGO, JWTBase64EncodedSigningKeys, JWTSigningKeys,
+    },
 };
 
-use crate::helpers::TestedApp;
+use crate::{common::settings, helpers::TestedApp};
 
 /// Helper: return the test app's front-end Origin header value.
 /// All `/passkeys/*` and `/auth-methods/*` endpoints reject requests
@@ -147,6 +152,8 @@ pub async fn login_user_response(
 pub struct CopiedSession {
     pub client: Client,
     pub cookie: HeaderValue,
+    jar: Arc<Jar>,
+    api_url: Url,
 }
 
 impl CopiedSession {
@@ -159,6 +166,58 @@ impl CopiedSession {
             .expect("the session cookie holds the session JWT")
             .as_str()
             .to_string()
+    }
+
+    /// Rewrites the session cookie as if the user had signed in `by` earlier: the time of the
+    /// last identity proof and the dates of the session JWT move back, the rest is kept.
+    pub fn grow_older(&mut self, by: TimeDelta) {
+        let http_session = settings().application.http_session;
+        let cookie_key = Key::from(http_session.secret_key.as_bytes());
+        let jwt_keys = JWTSigningKeys::load_from_base64_encoded_keys(JWTBase64EncodedSigningKeys {
+            secret_key: http_session.jwt_secret_key,
+            public_key: http_session.jwt_public_key,
+        })
+        .unwrap();
+
+        let sent_cookie = self.jar.cookies(&self.api_url).unwrap();
+        let signed_cookie =
+            Cookie::parse_encoded(sent_cookie.to_str().unwrap().to_string()).unwrap();
+        let name = signed_cookie.name().to_string();
+        let mut cookies = CookieJar::new();
+        cookies.add_original(signed_cookie);
+        let mut cookie = cookies.signed(&cookie_key).get(&name).unwrap();
+        let mut content: Value = serde_json::from_str(cookie.value()).unwrap();
+        let state = &mut content["state"];
+
+        let mut authentication: SessionAuthentication =
+            serde_json::from_value(state["authenticated_at"].take()).unwrap();
+        authentication.authenticated_at -= by;
+        state["authenticated_at"] = serde_json::to_value(authentication).unwrap();
+
+        let mut claims = decode::<Claims>(
+            state[JWT_SESSION_KEY].as_str().unwrap(),
+            &jwt_keys.decoding_key,
+            &Validation::new(JWT_SIGNING_ALGO),
+        )
+        .unwrap()
+        .claims;
+        let seconds = usize::try_from(by.num_seconds()).unwrap();
+        claims.iat -= seconds;
+        claims.exp -= seconds;
+        state[JWT_SESSION_KEY] = encode(
+            &Header::new(JWT_SIGNING_ALGO),
+            &claims,
+            &jwt_keys.encoding_key,
+        )
+        .unwrap()
+        .into();
+
+        cookie.set_value(content.to_string());
+        cookies.signed_mut(&cookie_key).add(cookie);
+        let older_cookie = cookies.get(&name).unwrap().encoded().to_string();
+        self.jar
+            .add_cookie_str(&format!("{older_cookie}; Path=/"), &self.api_url);
+        self.cookie = self.jar.cookies(&self.api_url).unwrap();
     }
 }
 
@@ -174,10 +233,16 @@ pub async fn login_and_copy_session(
         .unwrap();
     let response = login_user_response(&client, app, email, password).await;
     assert_eq!(response.status(), http::StatusCode::OK);
+    let api_url: Url = app.api_address.parse().unwrap();
     let cookie = jar
-        .cookies(&app.api_address.parse().unwrap())
+        .cookies(&api_url)
         .expect("the login sets a session cookie");
-    CopiedSession { client, cookie }
+    CopiedSession {
+        client,
+        cookie,
+        jar,
+        api_url,
+    }
 }
 
 /// `GET /users/me` with `jwt` sent as a bearer token and no cookie.

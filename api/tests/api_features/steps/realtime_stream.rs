@@ -1,4 +1,4 @@
-use std::{str::FromStr, time::Duration};
+use std::str::FromStr;
 
 use chrono::{DateTime, Utc};
 use cucumber::{Parameter, given, then, when};
@@ -8,7 +8,7 @@ use secrecy::ExposeSecret;
 use serde_json::json;
 
 use universal_inbox::{
-    integration_connection::provider::IntegrationProviderKind,
+    integration_connection::{IntegrationConnectionId, provider::IntegrationProviderKind},
     realtime::{RealtimeEvent, RealtimeEventKind},
     user::UserId,
 };
@@ -174,11 +174,6 @@ async fn a_worker_publishes_for_the_other_user(world: &mut ApiWorld, kind: Event
     publish_event(user_id, kind.0).await;
 }
 
-#[when("I wait two seconds, as long as two scheduling intervals")]
-async fn i_wait_two_scheduling_intervals(_world: &mut ApiWorld) {
-    tokio::time::sleep(Duration::from_secs(2)).await;
-}
-
 #[then(expr = "my stream delivers the event {event_kind}, with no ids")]
 async fn my_stream_delivers_with_no_ids(world: &mut ApiWorld, kind: EventKind) {
     let expected = format!("event: {}\ndata: {{}}", kind_name(kind));
@@ -224,6 +219,36 @@ async fn my_stream_delivers_for_my_connection(world: &mut ApiWorld) {
         json!({ "ids": [id.0] })
     );
     assert_eq!(the_stream(world).next_event().await, Some(expected));
+}
+
+async fn wait_for_the_other_stream_to_announce(
+    world: &mut ApiWorld,
+    connection_id: IntegrationConnectionId,
+) {
+    let expected = format!(
+        "event: integration_connection.changed\ndata: {}",
+        json!({ "ids": [connection_id.0] })
+    );
+    let stream = the_other_stream(world);
+    while stream.next_event().await.expect("The stream ended") != expected {}
+}
+
+#[then("the syncs of the GitHub connection of that other user are announced on their stream")]
+async fn the_github_syncs_of_the_other_user_are_announced(world: &mut ApiWorld) {
+    let connection = world.integrations.other_github_connection.as_ref();
+    let id = connection
+        .expect("The other user is not connected to GitHub")
+        .id;
+    wait_for_the_other_stream_to_announce(world, id).await;
+}
+
+#[then("the syncs of the Linear connection of that other user are announced on their stream")]
+async fn the_linear_syncs_of_the_other_user_are_announced(world: &mut ApiWorld) {
+    let connection = world.integrations.other_linear_connection.as_ref();
+    let id = connection
+        .expect("The other user is not connected to Linear")
+        .id;
+    wait_for_the_other_stream_to_announce(world, id).await;
 }
 
 #[then("my stream sends two heartbeats in a row")]

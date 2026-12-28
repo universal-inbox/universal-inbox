@@ -4,7 +4,6 @@ use cucumber::{gherkin::Step, given, then, when};
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 use std::time::Duration;
-use tokio::time::{Instant, sleep};
 use uuid::Uuid;
 use wiremock::{
     Mock, ResponseTemplate,
@@ -18,6 +17,7 @@ use universal_inbox::{
 use universal_inbox_api::repository::notification::NotificationRepository;
 
 use crate::{
+    common::wait::wait_for,
     helpers::{
         notification::github::{
             create_notification_from_github_notification, sync_github_notifications,
@@ -338,8 +338,7 @@ async fn github_received_the_calls(world: &mut ApiWorld) {
     let expected = world.mcp.expected_github_calls.clone();
     let app = world.app.get().await;
     let mut storage = app.redis_storage.clone();
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
+    wait_for(Duration::from_secs(10), async || {
         let received = app
             .github_mock_server
             .received_requests()
@@ -355,12 +354,12 @@ async fn github_received_the_calls(world: &mut ApiWorld) {
             .collect();
         let queued = storage.len().await.expect("Failed to count the jobs");
         if missing.is_empty() && queued == 0 {
-            return;
+            Ok(())
+        } else {
+            Err(format!(
+                "GitHub did not receive {missing:?}, {queued} job(s) still queued"
+            ))
         }
-        assert!(
-            Instant::now() < deadline,
-            "GitHub never received {missing:?}, {queued} job(s) still queued"
-        );
-        sleep(Duration::from_millis(100)).await;
-    }
+    })
+    .await;
 }

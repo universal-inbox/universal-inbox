@@ -1,0 +1,68 @@
+id: test-05-no-sleep-in-api-tests
+snapshots:
+  "async fn wait() { sleep(Duration::from_secs(1)).await; }\n":
+    labels:
+    - source: sleep
+      style: primary
+      start: 18
+      end: 23
+  "async fn wait() { time::sleep_until(deadline).await; }\n":
+    labels:
+    - source: sleep_until
+      style: primary
+      start: 24
+      end: 35
+  "async fn wait() { tokio::select! { _ = sleep(DELAY) => {} } }\n":
+    labels:
+    - source: sleep
+      style: primary
+      start: 39
+      end: 44
+  "async fn wait() { tokio::time::sleep(Duration::from_secs(1)).await; }\n":
+    labels:
+    - source: sleep
+      style: primary
+      start: 31
+      end: 36
+  "async fn wait(page: &Page) { page.wait_for_timeout(500.0).await; }\n":
+    labels:
+    - source: wait_for_timeout
+      style: primary
+      start: 34
+      end: 50
+  "fn wait() { std::thread::sleep(Duration::from_secs(1)); }\n":
+    labels:
+    - source: sleep
+      style: primary
+      start: 25
+      end: 30
+  "fn wait() { thread::park_timeout(Duration::from_secs(1)); }\n":
+    labels:
+    - source: park_timeout
+      style: primary
+      start: 20
+      end: 32
+  "fn wait() { thread::sleep_ms(100); }\n":
+    labels:
+    - source: sleep_ms
+      style: primary
+      start: 20
+      end: 28
+  "use tokio::time::sleep as pause;\n":
+    labels:
+    - source: sleep
+      style: primary
+      start: 17
+      end: 22
+  "use tokio::time::sleep;\n":
+    labels:
+    - source: sleep
+      style: primary
+      start: 17
+      end: 22
+  "use tokio::time::{Duration, sleep};\n":
+    labels:
+    - source: sleep
+      style: primary
+      start: 28
+      end: 33

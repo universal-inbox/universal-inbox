@@ -1,0 +1,36 @@
+id: test-05-no-sleep-in-api-tests
+valid:
+  - |
+    async fn wait() { wait_until_the_jobs_are_done(app).await; }
+  - |
+    async fn wait() { wait_for(TIMEOUT, async || is_read(app).await).await; }
+  - |
+    async fn read(stream: &mut EventStream) { timeout(Duration::from_secs(10), stream.next()).await; }
+  - |
+    use tokio::time::{Instant, interval};
+  - |
+    // sleep until the job is done
+    fn name() -> &'static str { "sleep" }
+invalid:
+  - |
+    async fn wait() { tokio::time::sleep(Duration::from_secs(1)).await; }
+  - |
+    async fn wait() { sleep(Duration::from_secs(1)).await; }
+  - |
+    async fn wait() { time::sleep_until(deadline).await; }
+  - |
+    fn wait() { std::thread::sleep(Duration::from_secs(1)); }
+  - |
+    fn wait() { thread::sleep_ms(100); }
+  - |
+    fn wait() { thread::park_timeout(Duration::from_secs(1)); }
+  - |
+    use tokio::time::sleep;
+  - |
+    use tokio::time::{Duration, sleep};
+  - |
+    use tokio::time::sleep as pause;
+  - |
+    async fn wait() { tokio::select! { _ = sleep(DELAY) => {} } }
+  - |
+    async fn wait(page: &Page) { page.wait_for_timeout(500.0).await; }

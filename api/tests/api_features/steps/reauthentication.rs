@@ -1,6 +1,4 @@
-use std::time::Duration;
-
-use cucumber::{given, then, when};
+use cucumber::{then, when};
 use pretty_assertions::assert_eq;
 use reqwest::{Client, StatusCode, header::ORIGIN};
 use secrecy::{ExposeSecret, SecretBox};
@@ -16,7 +14,7 @@ use universal_inbox::{
 
 use crate::{
     helpers::{
-        TEST_REAUTHENTICATION_WINDOW_SECONDS, TestedApp,
+        TestedApp,
         user::{
             add_local_auth_response, finish_body_with_nonce, front_origin_header,
             patch_user_response, remove_auth_method_response,
@@ -70,25 +68,6 @@ async fn run_sensitive_operation(world: &mut ApiWorld, operation: &str) -> reqwe
             .unwrap(),
         _ => panic!("Unknown sensitive operation {operation:?}"),
     }
-}
-
-#[given("a sign-in only counts as recent for a short time")]
-fn a_sign_in_only_counts_as_recent_for_a_short_time(world: &mut ApiWorld) {
-    world
-        .app
-        .configure()
-        .settings
-        .application
-        .security
-        .reauthentication_window_in_seconds = TEST_REAUTHENTICATION_WINDOW_SECONDS;
-}
-
-#[when("I wait until my sign-in is no longer recent")]
-async fn i_wait_until_my_sign_in_is_no_longer_recent(_world: &mut ApiWorld) {
-    tokio::time::sleep(Duration::from_millis(
-        u64::from(TEST_REAUTHENTICATION_WINDOW_SECONDS) * 1_000 + 200,
-    ))
-    .await;
 }
 
 #[when(

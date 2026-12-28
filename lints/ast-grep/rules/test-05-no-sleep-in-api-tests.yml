@@ -1,0 +1,19 @@
+id: test-05-no-sleep-in-api-tests
+language: rust
+severity: error
+message: API tests do not sleep
+note: |
+  A fixed pause is too short on a busy machine and too long everywhere else.
+  Wait for the job (`the background jobs are all done`) or for the state
+  (`wait_for` in api/tests/common/wait.rs). To make time pass, backdate what
+  is stored. The rule covers the import, the call and the use in a macro of
+  `sleep`, `sleep_until`, `sleep_ms`, `park_timeout` and Playwright's
+  `wait_for_timeout`.
+files:
+  - api/tests/**
+rule:
+  any:
+    - kind: identifier
+      regex: '^(sleep|sleep_until|sleep_ms|park_timeout)$'
+    - kind: field_identifier
+      regex: '^wait_for_timeout$'

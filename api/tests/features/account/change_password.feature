@@ -64,10 +64,10 @@ Feature: Changing and resetting a password
       And I signed in again with my password, in another session
 
     Scenario: Changing the password signs out the user's other sessions
-      Sessions are revoked with the precision of one second, so the change
-      waits for the next second.
+      Sessions are revoked with the precision of one second, so a session
+      opened in the same second as the change would survive it.
 
-      When I wait for the next second
+      When a second passes after I signed in
       And I change my password from "Very-harD-pasSword-5" to "New-very-harD-pasSword-5"
       Then the app answers 204
       And my second session is signed out
@@ -77,7 +77,7 @@ Feature: Changing and resetting a password
       And that new browser is signed in
 
     Scenario: Changing the password stops the token of another session from being used as an API token
-      When I wait for the next second
+      When a second passes after I signed in
       And I change my password from "Very-harD-pasSword-5" to "New-very-harD-pasSword-5"
       Then the app answers 204
       And my session token is rejected as a bearer token
@@ -85,7 +85,7 @@ Feature: Changing and resetting a password
     Scenario: Resetting the password signs out the user's sessions
       When I ask for my password to be reset
       Then the app answers 200
-      When I wait for the next second
+      When a second passes after I signed in
       And I reset my password to "New-very-harD-pasSword-5" with the link in the email
       Then the app answers 200
       And my first session is signed out
@@ -93,7 +93,7 @@ Feature: Changing and resetting a password
     Scenario: Resetting the password stops the token of a session from being used as an API token
       When I ask for my password to be reset
       Then the app answers 200
-      When I wait for the next second
+      When a second passes after I signed in
       And I reset my password to "New-very-harD-pasSword-5" with the link in the email
       Then the app answers 200
       And my session token is rejected as a bearer token

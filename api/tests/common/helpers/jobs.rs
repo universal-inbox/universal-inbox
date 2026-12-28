@@ -1,12 +1,10 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use redis_apalis::AsyncCommands;
-use tokio::time::sleep;
 
-use crate::helpers::TestedApp;
+use crate::{common::wait::wait_for, helpers::TestedApp};
 
-const DEADLINE: Duration = Duration::from_secs(15);
-const POLL_INTERVAL: Duration = Duration::from_millis(100);
+const TIMEOUT: Duration = Duration::from_secs(15);
 const CALM_POLLS: u32 = 3;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -58,30 +56,34 @@ pub async fn count_the_jobs(app: &TestedApp) -> JobCounts {
     }
 }
 
-/// Waits until every job pushed to the queue of the app is done, for several polls in a row so
-/// that a job chained by another one is waited for too. A job that died fails the wait: a handler
-/// that crashed must not look like a handler that did nothing.
-pub async fn wait_until_the_jobs_are_done(app: &TestedApp) {
-    let deadline = Instant::now() + DEADLINE;
+/// Waits until `is_calm` holds for several polls in a row, so that a job chained by another one
+/// is waited for too.
+async fn wait_until_calm(app: &TestedApp, is_calm: impl Fn(&JobCounts) -> bool) -> JobCounts {
     let mut calm = 0;
-    while calm < CALM_POLLS {
+    wait_for(TIMEOUT, async || {
         let counts = count_the_jobs(app).await;
+        calm = if is_calm(&counts) { calm + 1 } else { 0 };
+        if calm == CALM_POLLS {
+            Ok(counts)
+        } else {
+            Err(format!("the background jobs are not all over: {counts:?}"))
+        }
+    })
+    .await
+}
+
+/// Waits until every job pushed to the queue of the app is done. A job that died fails the
+/// wait: a handler that crashed must not look like a handler that did nothing.
+pub async fn wait_until_the_jobs_are_done(app: &TestedApp) {
+    wait_until_calm(app, |counts| {
         assert_eq!(counts.dead, 0, "a job died: {counts:?}");
         assert_eq!(
             counts.scheduled, 0,
             "a job failed and waits for its retry: {counts:?}"
         );
-        if counts.all_finished() {
-            calm += 1;
-        } else {
-            calm = 0;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the jobs are not all done after {DEADLINE:?}: {counts:?}"
-        );
-        sleep(POLL_INTERVAL).await;
-    }
+        counts.all_finished()
+    })
+    .await;
 }
 
 /// For the scenarios where a job is expected to fail: waits until every pushed job is done, dead
@@ -89,22 +91,5 @@ pub async fn wait_until_the_jobs_are_done(app: &TestedApp) {
 /// It returns while a retry is still waiting, so the scenario must assert the dead or scheduled
 /// count itself; one that needs the final dead count must wait for the retries to run out.
 pub async fn wait_until_the_jobs_have_ended(app: &TestedApp) -> JobCounts {
-    let deadline = Instant::now() + DEADLINE;
-    let mut calm = 0;
-    loop {
-        let counts = count_the_jobs(app).await;
-        if counts.all_ended() {
-            calm += 1;
-            if calm == CALM_POLLS {
-                return counts;
-            }
-        } else {
-            calm = 0;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the jobs have not all ended after {DEADLINE:?}: {counts:?}"
-        );
-        sleep(POLL_INTERVAL).await;
-    }
+    wait_until_calm(app, JobCounts::all_ended).await
 }

@@ -1,6 +1,5 @@
-use std::{str::FromStr, time::Duration};
+use std::str::FromStr;
 
-use chrono::Utc;
 use cucumber::{then, when};
 use pretty_assertions::assert_eq;
 use reqwest::{Client, RequestBuilder, StatusCode, header::ORIGIN};
@@ -52,15 +51,6 @@ async fn change_password(
         .send()
         .await
         .unwrap()
-}
-
-/// Session revocation has the one-second precision of the JWT `iat` claim: a session issued in
-/// the same second as a password change survives it. Waiting for the next second makes the
-/// sessions opened before the change revoked.
-#[when("I wait for the next second")]
-async fn i_wait_for_the_next_second(_world: &mut ApiWorld) {
-    let millis_into_second = Utc::now().timestamp_subsec_millis() as u64;
-    tokio::time::sleep(Duration::from_millis(1_001 - millis_into_second)).await;
 }
 
 #[when(expr = "I change my password from {string} to {string}")]
