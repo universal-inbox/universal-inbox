@@ -1,0 +1,19 @@
+error: this span key is not an `attr` constant
+  --> $DIR/span_key_not_attr_tracing.rs:11:28
+   |
+LL |     Span::current().record("user.id", 1);
+   |                            ^^^^^^^^^
+   |
+   = help: add the key to the `attributes` module and use its constant
+   = note: requested on the command line with `-D ui-lints::span-key-not-attr`
+
+error: this span key is not an `attr` constant
+  --> $DIR/span_key_not_attr_tracing.rs:15:17
+   |
+LL |     span.record("user.id", 1);
+   |                 ^^^^^^^^^
+   |
+   = help: add the key to the `attributes` module and use its constant
+
+error: aborting due to 2 previous errors
+

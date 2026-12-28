@@ -1,0 +1,457 @@
+id: trace-04-span-keys-from-attr
+snapshots:
+  "#[ tracing :: instrument(skip_all, fields(user_id = %user_id))]\nfn fetch(user_id: UserId) {}\n":
+    labels:
+    - source: (user_id = %user_id)
+      style: primary
+      start: 41
+      end: 61
+    - source: "#[ tracing :: instrument(skip_all, fields(user_id = %user_id))]"
+      style: secondary
+      start: 0
+      end: 63
+    - source: "tracing :: instrument(skip_all, fields(user_id = %user_id))"
+      style: secondary
+      start: 3
+      end: 62
+    - source: (skip_all, fields(user_id = %user_id))
+      style: secondary
+      start: 24
+      end: 62
+    - source: (
+      style: secondary
+      start: 41
+      end: 42
+    - source: user_id
+      style: secondary
+      start: 42
+      end: 49
+    - source: fields
+      style: secondary
+      start: 35
+      end: 41
+  "#[::tracing::instrument(skip_all, fields(user_id = %user_id))]\nfn fetch(user_id: UserId) {}\n":
+    labels:
+    - source: (user_id = %user_id)
+      style: primary
+      start: 40
+      end: 60
+    - source: "#[::tracing::instrument(skip_all, fields(user_id = %user_id))]"
+      style: secondary
+      start: 0
+      end: 62
+    - source: "::tracing::instrument(skip_all, fields(user_id = %user_id))"
+      style: secondary
+      start: 2
+      end: 61
+    - source: (skip_all, fields(user_id = %user_id))
+      style: secondary
+      start: 23
+      end: 61
+    - source: (
+      style: secondary
+      start: 40
+      end: 41
+    - source: user_id
+      style: secondary
+      start: 41
+      end: 48
+    - source: fields
+      style: secondary
+      start: 34
+      end: 40
+  "#[cfg_attr(feature = \"trace\", tracing::instrument(skip_all, fields(user_id = %user_id)))]\nfn fetch(user_id: UserId) {}\n":
+    labels:
+    - source: (user_id = %user_id)
+      style: primary
+      start: 66
+      end: 86
+    - source: "#[cfg_attr(feature = \"trace\", tracing::instrument(skip_all, fields(user_id = %user_id)))]"
+      style: secondary
+      start: 0
+      end: 89
+    - source: instrument
+      style: secondary
+      start: 39
+      end: 49
+    - source: (skip_all, fields(user_id = %user_id))
+      style: secondary
+      start: 49
+      end: 87
+    - source: (
+      style: secondary
+      start: 66
+      end: 67
+    - source: user_id
+      style: secondary
+      start: 67
+      end: 74
+    - source: fields
+      style: secondary
+      start: 60
+      end: 66
+  "#[instrument(\n    skip_all,\n    fields(\n        { attr::USER_ID } = %user_id, // the caller\n        /* the event */ event_id = 1\n    )\n)]\nfn fetch(user_id: UserId) {}\n":
+    labels:
+    - source: |-
+        (
+                { attr::USER_ID } = %user_id, // the caller
+                /* the event */ event_id = 1
+            )
+      style: primary
+      start: 38
+      end: 134
+    - source: |-
+        #[instrument(
+            skip_all,
+            fields(
+                { attr::USER_ID } = %user_id, // the caller
+                /* the event */ event_id = 1
+            )
+        )]
+      style: secondary
+      start: 0
+      end: 137
+    - source: |-
+        instrument(
+            skip_all,
+            fields(
+                { attr::USER_ID } = %user_id, // the caller
+                /* the event */ event_id = 1
+            )
+        )
+      style: secondary
+      start: 2
+      end: 136
+    - source: |-
+        (
+            skip_all,
+            fields(
+                { attr::USER_ID } = %user_id, // the caller
+                /* the event */ event_id = 1
+            )
+        )
+      style: secondary
+      start: 12
+      end: 136
+    - source: ","
+      style: secondary
+      start: 76
+      end: 77
+    - source: event_id
+      style: secondary
+      start: 116
+      end: 124
+    - source: fields
+      style: secondary
+      start: 32
+      end: 38
+  "#[instrument(skip_all, fields(\"user.id\" = %user_id))]\nfn fetch(user_id: UserId) {}\n":
+    labels:
+    - source: ("user.id" = %user_id)
+      style: primary
+      start: 29
+      end: 51
+    - source: "#[instrument(skip_all, fields(\"user.id\" = %user_id))]"
+      style: secondary
+      start: 0
+      end: 53
+    - source: instrument(skip_all, fields("user.id" = %user_id))
+      style: secondary
+      start: 2
+      end: 52
+    - source: (skip_all, fields("user.id" = %user_id))
+      style: secondary
+      start: 12
+      end: 52
+    - source: (
+      style: secondary
+      start: 29
+      end: 30
+    - source: "\"user.id\""
+      style: secondary
+      start: 30
+      end: 39
+    - source: fields
+      style: secondary
+      start: 23
+      end: 29
+  "#[instrument(skip_all, fields(%user_id))]\nfn fetch(user_id: UserId) {}\n":
+    labels:
+    - source: (%user_id)
+      style: primary
+      start: 29
+      end: 39
+    - source: "#[instrument(skip_all, fields(%user_id))]"
+      style: secondary
+      start: 0
+      end: 41
+    - source: instrument(skip_all, fields(%user_id))
+      style: secondary
+      start: 2
+      end: 40
+    - source: (skip_all, fields(%user_id))
+      style: secondary
+      start: 12
+      end: 40
+    - source: (
+      style: secondary
+      start: 29
+      end: 30
+    - source: "%"
+      style: secondary
+      start: 30
+      end: 31
+    - source: fields
+      style: secondary
+      start: 23
+      end: 29
+  "#[instrument(skip_all, fields(user.id = %user_id))]\nfn fetch(user_id: UserId) {}\n":
+    labels:
+    - source: (user.id = %user_id)
+      style: primary
+      start: 29
+      end: 49
+    - source: "#[instrument(skip_all, fields(user.id = %user_id))]"
+      style: secondary
+      start: 0
+      end: 51
+    - source: instrument(skip_all, fields(user.id = %user_id))
+      style: secondary
+      start: 2
+      end: 50
+    - source: (skip_all, fields(user.id = %user_id))
+      style: secondary
+      start: 12
+      end: 50
+    - source: (
+      style: secondary
+      start: 29
+      end: 30
+    - source: user
+      style: secondary
+      start: 30
+      end: 34
+    - source: fields
+      style: secondary
+      start: 23
+      end: 29
+  "#[instrument(skip_all, fields(user_id))]\nfn fetch(user_id: UserId) {}\n":
+    labels:
+    - source: (user_id)
+      style: primary
+      start: 29
+      end: 38
+    - source: "#[instrument(skip_all, fields(user_id))]"
+      style: secondary
+      start: 0
+      end: 40
+    - source: instrument(skip_all, fields(user_id))
+      style: secondary
+      start: 2
+      end: 39
+    - source: (skip_all, fields(user_id))
+      style: secondary
+      start: 12
+      end: 39
+    - source: (
+      style: secondary
+      start: 29
+      end: 30
+    - source: user_id
+      style: secondary
+      start: 30
+      end: 37
+    - source: fields
+      style: secondary
+      start: 23
+      end: 29
+  "#[instrument(skip_all, fields({ \"user.id\" } = %user_id))]\nfn fetch(user_id: UserId) {}\n":
+    labels:
+    - source: ({ "user.id" } = %user_id)
+      style: primary
+      start: 29
+      end: 55
+    - source: "#[instrument(skip_all, fields({ \"user.id\" } = %user_id))]"
+      style: secondary
+      start: 0
+      end: 57
+    - source: instrument(skip_all, fields({ "user.id" } = %user_id))
+      style: secondary
+      start: 2
+      end: 56
+    - source: (skip_all, fields({ "user.id" } = %user_id))
+      style: secondary
+      start: 12
+      end: 56
+    - source: (
+      style: secondary
+      start: 29
+      end: 30
+    - source: "{ \"user.id\" }"
+      style: secondary
+      start: 30
+      end: 43
+    - source: fields
+      style: secondary
+      start: 23
+      end: 29
+  "#[instrument(skip_all, fields({ attr::SYNC_ITEMS_COUNT } = 1, count, { attr::USER_ID } = a > b))]\nfn fetch(count: u32) {}\n":
+    labels:
+    - source: ({ attr::SYNC_ITEMS_COUNT } = 1, count, { attr::USER_ID } = a > b)
+      style: primary
+      start: 29
+      end: 95
+    - source: "#[instrument(skip_all, fields({ attr::SYNC_ITEMS_COUNT } = 1, count, { attr::USER_ID } = a > b))]"
+      style: secondary
+      start: 0
+      end: 97
+    - source: >-
+        instrument(skip_all, fields({ attr::SYNC_ITEMS_COUNT } = 1, count, {
+        attr::USER_ID } = a > b))
+      style: secondary
+      start: 2
+      end: 96
+    - source: >-
+        (skip_all, fields({ attr::SYNC_ITEMS_COUNT } = 1, count, { attr::USER_ID } = a
+        > b))
+      style: secondary
+      start: 12
+      end: 96
+    - source: ","
+      style: secondary
+      start: 60
+      end: 61
+    - source: count
+      style: secondary
+      start: 62
+      end: 67
+    - source: fields
+      style: secondary
+      start: 23
+      end: 29
+  "#[instrument(skip_all, fields({ attr::SYNC_ITEMS_COUNT } = count::<A, B>(), is_large = count > 1))]\nfn fetch(count: u32) {}\n":
+    labels:
+    - source: ({ attr::SYNC_ITEMS_COUNT } = count::<A, B>(), is_large = count > 1)
+      style: primary
+      start: 29
+      end: 97
+    - source: "#[instrument(skip_all, fields({ attr::SYNC_ITEMS_COUNT } = count::<A, B>(), is_large = count > 1))]"
+      style: secondary
+      start: 0
+      end: 99
+    - source: >-
+        instrument(skip_all, fields({ attr::SYNC_ITEMS_COUNT } = count::<A, B>(),
+        is_large = count > 1))
+      style: secondary
+      start: 2
+      end: 98
+    - source: >-
+        (skip_all, fields({ attr::SYNC_ITEMS_COUNT } = count::<A, B>(), is_large =
+        count > 1))
+      style: secondary
+      start: 12
+      end: 98
+    - source: ","
+      style: secondary
+      start: 74
+      end: 75
+    - source: is_large
+      style: secondary
+      start: 76
+      end: 84
+    - source: fields
+      style: secondary
+      start: 23
+      end: 29
+  "#[instrument(skip_all, fields({ attr::USER_ID } = %user_id, event_id = 1))]\nfn fetch(user_id: UserId) {}\n":
+    labels:
+    - source: ({ attr::USER_ID } = %user_id, event_id = 1)
+      style: primary
+      start: 29
+      end: 73
+    - source: "#[instrument(skip_all, fields({ attr::USER_ID } = %user_id, event_id = 1))]"
+      style: secondary
+      start: 0
+      end: 75
+    - source: instrument(skip_all, fields({ attr::USER_ID } = %user_id, event_id = 1))
+      style: secondary
+      start: 2
+      end: 74
+    - source: (skip_all, fields({ attr::USER_ID } = %user_id, event_id = 1))
+      style: secondary
+      start: 12
+      end: 74
+    - source: ","
+      style: secondary
+      start: 58
+      end: 59
+    - source: event_id
+      style: secondary
+      start: 60
+      end: 68
+    - source: fields
+      style: secondary
+      start: 23
+      end: 29
+  "#[instrument(skip_all, fields({ keys::USER_ID } = %user_id))]\nfn fetch(user_id: UserId) {}\n":
+    labels:
+    - source: ({ keys::USER_ID } = %user_id)
+      style: primary
+      start: 29
+      end: 59
+    - source: "#[instrument(skip_all, fields({ keys::USER_ID } = %user_id))]"
+      style: secondary
+      start: 0
+      end: 61
+    - source: instrument(skip_all, fields({ keys::USER_ID } = %user_id))
+      style: secondary
+      start: 2
+      end: 60
+    - source: (skip_all, fields({ keys::USER_ID } = %user_id))
+      style: secondary
+      start: 12
+      end: 60
+    - source: (
+      style: secondary
+      start: 29
+      end: 30
+    - source: "{ keys::USER_ID }"
+      style: secondary
+      start: 30
+      end: 47
+    - source: fields
+      style: secondary
+      start: 23
+      end: 29
+  "#[tracing::instrument(level = \"debug\", skip_all, fields(event_id = event.id.as_str()))]\nasync fn fetch(event: &Event) {}\n":
+    labels:
+    - source: (event_id = event.id.as_str())
+      style: primary
+      start: 55
+      end: 85
+    - source: "#[tracing::instrument(level = \"debug\", skip_all, fields(event_id = event.id.as_str()))]"
+      style: secondary
+      start: 0
+      end: 87
+    - source: >-
+        tracing::instrument(level = "debug", skip_all, fields(event_id =
+        event.id.as_str()))
+      style: secondary
+      start: 2
+      end: 86
+    - source: (level = "debug", skip_all, fields(event_id = event.id.as_str()))
+      style: secondary
+      start: 21
+      end: 86
+    - source: (
+      style: secondary
+      start: 55
+      end: 56
+    - source: event_id
+      style: secondary
+      start: 56
+      end: 64
+    - source: fields
+      style: secondary
+      start: 49
+      end: 55

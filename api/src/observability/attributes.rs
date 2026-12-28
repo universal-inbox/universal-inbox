@@ -14,33 +14,28 @@
 //! tracing event macros, `span.set_attribute(attr::SLACK_TEAM_ID, ...)` and
 //! `span.record(attr::SYNC_ITEMS_COUNT, ...)` elsewhere.
 
+/// Defined in the domain crate, which records them too
+pub use universal_inbox::observability::attributes::{
+    ERROR_TYPE, HTTP_REQUEST_METHOD, HTTP_RESPONSE_STATUS_CODE, OTEL_KIND, OTEL_NAME,
+    OTEL_STATUS_CODE, SERVER_ADDRESS, URL_TEMPLATE,
+};
+
 // OpenTelemetry semantic conventions
 pub const USER_ID: &str = "user.id";
-pub const ERROR_TYPE: &str = "error.type";
 pub const ERROR_MESSAGE: &str = "error.message";
 /// Message and causes of an error logged as an `error` value: the JSON logs and
 /// the OTLP log bridge only print the `error` value's own message.
 pub const ERROR_CHAIN: &str = "error.chain";
 // Trace id handed to clients on server errors to match a report with logs
 pub const CORRELATION_ID: &str = "correlation.id";
-pub const HTTP_REQUEST_METHOD: &str = "http.request.method";
 pub const HTTP_REQUEST_HEADER_ORIGIN: &str = "http.request.header.origin";
 pub const URL_PATH: &str = "url.path";
 /// Declared by the `tracing-actix-web` root span
 pub const HTTP_STATUS_CODE: &str = "http.status_code";
-/// Special field interpreted by `tracing-opentelemetry` as the span status
-pub const OTEL_STATUS_CODE: &str = "otel.status_code";
-/// Special field interpreted by `tracing-opentelemetry` as the span name
-pub const OTEL_NAME: &str = "otel.name";
-/// Special field interpreted by `tracing-opentelemetry` as the span kind
-pub const OTEL_KIND: &str = "otel.kind";
 pub const MESSAGING_SYSTEM: &str = "messaging.system";
 pub const MESSAGING_DESTINATION_NAME: &str = "messaging.destination.name";
 pub const MESSAGING_OPERATION_TYPE: &str = "messaging.operation.type";
 pub const MESSAGING_MESSAGE_ID: &str = "messaging.message.id";
-pub const HTTP_RESPONSE_STATUS_CODE: &str = "http.response.status_code";
-pub const SERVER_ADDRESS: &str = "server.address";
-pub const URL_TEMPLATE: &str = "url.template";
 pub const DB_SYSTEM_NAME: &str = "db.system.name";
 pub const DB_OPERATION_NAME: &str = "db.operation.name";
 pub const DB_NAMESPACE: &str = "db.namespace";

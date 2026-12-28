@@ -177,7 +177,7 @@ struct FetchedMentions {
 #[tracing::instrument(
     level = "debug",
     skip_all,
-    fields(event_id = event.id.as_str())
+    fields({ attr::NOTION_EVENT_ID } = event.id.as_str())
 )]
 pub async fn handle_notion_comment_event(
     event: &NotionWebhookEvent,
@@ -326,7 +326,7 @@ pub async fn handle_notion_comment_event(
     level = "debug",
     skip_all,
     fields(
-        event_id = event.id.as_str(),
+        { attr::NOTION_EVENT_ID } = event.id.as_str(),
         { attr::NOTION_UPDATED_BLOCKS_COUNT } = tracing::field::Empty,
         { attr::NOTION_MENTION_CANDIDATES_COUNT } = tracing::field::Empty
     )
