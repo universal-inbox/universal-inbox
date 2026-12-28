@@ -15,7 +15,7 @@ use universal_inbox::{
     Page, PageToken,
     audit::{AuditActorKind, AuditChangeKind, AuditEntityKind, AuditEvent, AuditEventFilter},
     auth::oauth2::{OAUTH2_SCOPE_READ, OAUTH2_SCOPE_WRITE},
-    context::ContextSummary,
+    context::{ContextSearchPurpose, ContextSummary},
     integration_connection::provider::IntegrationProviderKind,
     notification::{
         Notification, NotificationId, NotificationListOrder, NotificationSourceKind,
@@ -549,10 +549,14 @@ pub async fn execute_tool(
                     &mut transaction,
                     args.matches.as_deref().unwrap_or_default(),
                     args.provider_kind,
+                    ContextSearchPurpose::Destination,
                     user_id,
                 )
                 .await
-                .map_err(ToolCallError::execution)?;
+                .map_err(ToolCallError::execution)?
+                .into_iter()
+                .map(|result| result.summary)
+                .collect();
             transaction
                 .commit()
                 .await

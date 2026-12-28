@@ -1,11 +1,14 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n                UPDATE attachment\n                SET\n                  kind = $2::attachment_kind,\n                  provider = $3::integration_provider_kind,\n                  enrichment = $4,\n                  updated_at = $5\n                WHERE id = $1\n            ",
+  "query": "\n                UPDATE attachment\n                SET\n                  url = $3,\n                  title = $4,\n                  kind = $5::attachment_kind,\n                  provider = $6::integration_provider_kind,\n                  enrichment = $7,\n                  updated_at = $8\n                WHERE id = $1 AND user_id = $2\n            ",
   "describe": {
     "columns": [],
     "parameters": {
       "Left": [
         "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
         {
           "Custom": {
             "name": "attachment_kind",
@@ -42,5 +45,5 @@
     },
     "nullable": []
   },
-  "hash": "af168f3a82d17910d36762bb7c3a3794effe861dad039d1b44a5d6f95c0b8e7b"
+  "hash": "c19cdc0e18a5e63c0136395ef0465372887745013597f17544549803f9a9c3b6"
 }

@@ -16,7 +16,7 @@ use crate::{
     },
     helpers::{Billing as BillingSwitch, TestedApp, build_tested_app, local_auth_settings},
     state::{
-        Account, Audit, Authorizations, Billing, Browser, Connections, ContextNotes,
+        Account, Audit, Authorizations, Billing, Browser, Connections, ContextApi, ContextNotes,
         EmailVerification, Encryption, GithubSync, GoogleDriveSync, GoogleMailSync, Integrations,
         Jobs, LinearTasks, LinearTasksFromTodoist, LinkedMethod, McpOauth, McpProtocol,
         McpSessions, Notifications, NotionSync, NotionWebhook, OauthCallback, OauthCimd,
@@ -65,6 +65,7 @@ pub struct ApiWorld {
     pub todoist_tasks: TodoistTasks,
     pub todoist_contexts: TodoistContexts,
     pub context_notes: ContextNotes,
+    pub context_api: ContextApi,
     pub todoist_subtasks: TodoistSubtasks,
     pub realtime_stream: RealtimeStream,
     pub realtime_publication: RealtimePublication,
