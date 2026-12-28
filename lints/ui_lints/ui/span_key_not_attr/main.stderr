@@ -1,0 +1,83 @@
+error: this span key is not an `attr` constant
+  --> $DIR/main.rs:60:17
+   |
+LL |     span.record("user.id", 1);
+   |                 ^^^^^^^^^
+   |
+   = help: add the key to the `attributes` module and use its constant
+   = note: requested on the command line with `-D ui-lints::span-key-not-attr`
+
+error: this span key is not an `attr` constant
+  --> $DIR/main.rs:64:24
+   |
+LL |     span.set_attribute("user.id", 1);
+   |                        ^^^^^^^^^
+   |
+   = help: add the key to the `attributes` module and use its constant
+
+error: this span key is not an `attr` constant
+  --> $DIR/main.rs:68:28
+   |
+LL |     Span::current().record("user.id", 1);
+   |                            ^^^^^^^^^
+   |
+   = help: add the key to the `attributes` module and use its constant
+
+error: this span key is not an `attr` constant
+  --> $DIR/main.rs:72:24
+   |
+LL |     Span::record(span, "user.id", 1);
+   |                        ^^^^^^^^^
+   |
+   = help: add the key to the `attributes` module and use its constant
+
+error: this span key is not an `attr` constant
+  --> $DIR/main.rs:76:42
+   |
+LL |     span.record(attr::USER_ID, 1).record("error.type", "_OTHER");
+   |                                          ^^^^^^^^^^^^
+   |
+   = help: add the key to the `attributes` module and use its constant
+
+error: this span key is not an `attr` constant
+  --> $DIR/main.rs:80:17
+   |
+LL |     span.record(LOCAL_KEY, 1);
+   |                 ^^^^^^^^^
+   |
+   = help: add the key to the `attributes` module and use its constant
+
+error: this span key is not an `attr` constant
+  --> $DIR/main.rs:85:24
+   |
+LL |     span.set_attribute(key, 1);
+   |                        ^^^
+   |
+   = help: add the key to the `attributes` module and use its constant
+
+error: this span key is not an `attr` constant
+  --> $DIR/main.rs:89:24
+   |
+LL |     span.set_attribute(format!("user.{name}"), 1);
+   |                        ^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: add the key to the `attributes` module and use its constant
+
+error: this span key is not an `attr` constant
+  --> $DIR/main.rs:93:17
+   |
+LL |     span.record("user.id", 1);
+   |                 ^^^^^^^^^
+   |
+   = help: add the key to the `attributes` module and use its constant
+
+error: this span key is not an `attr` constant
+  --> $DIR/main.rs:94:24
+   |
+LL |     span.set_attribute("user.id", 1);
+   |                        ^^^^^^^^^
+   |
+   = help: add the key to the `attributes` module and use its constant
+
+error: aborting due to 10 previous errors
+

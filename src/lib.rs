@@ -14,6 +14,7 @@ pub mod auth;
 pub mod billing;
 pub mod integration_connection;
 pub mod notification;
+pub mod observability;
 pub mod pii;
 pub mod realtime;
 pub mod slack_bridge;

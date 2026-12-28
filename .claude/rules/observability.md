@@ -18,7 +18,13 @@ The API traces with `tracing` + OpenTelemetry. The source of truth is the module
 - Domain attributes: dotted lower-case `<entity>.<attr>`, no `app.` prefix
   (`integration_connection.id`, `third_party_item.source_id`).
 - Vendor attributes under the vendor name: `slack.*`, `stripe.*`, `linear.*`.
-- New key: add a constant to `attributes.rs` first.
+- New key: add a constant to `attributes.rs` first. A key the domain crate records too is defined
+  in [`src/observability/attributes.rs`](../../src/observability/attributes.rs) and re-exported.
+- Two rules check the keys. The ast-grep rule `trace-04-span-keys-from-attr` wants each
+  `#[instrument]` field written `{ attr::NAME }`. The dylint lint `ui_lints::span_key_not_attr`
+  wants the first argument of `Span::record` and `set_attribute` to be a constant defined in an
+  `attributes` module, not a local variable holding one. Keys inside `info_span!` and the event
+  macros are checked in review only.
 - Never put PII in span fields (e.g. `provider_user_id`, the email for Google).
   The dylint lint `ui_lints::pii_in_tracing` (`just check-dylint`) fails when a value read out of a
   `Pii` reaches a tracing macro, an `#[instrument]` field, `Span::record` or `set_attribute`, even

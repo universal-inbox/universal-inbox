@@ -244,6 +244,8 @@ mod traced {
     use openidconnect::{AsyncHttpClient, HttpClientError, HttpRequest, HttpResponse, reqwest};
     use tracing::{Instrument, field::Empty};
 
+    use crate::observability::attr;
+
     /// `openidconnect` uses its own `reqwest` client, which the reqwest tracing
     /// middleware of the API does not cover: wrap each call in an INFO client
     /// span, named `<METHOD> <path>` like the other client spans.
@@ -259,14 +261,14 @@ mod traced {
             let path = request.uri().path().to_string();
             let span = tracing::info_span!(
                 "http client",
-                otel.name = %format!("{method} {path}"),
-                otel.kind = "client",
-                otel.status_code = Empty,
-                http.request.method = %method,
-                http.response.status_code = Empty,
-                server.address = request.uri().host().unwrap_or_default(),
-                url.template = %path,
-                error.type = Empty,
+                { attr::OTEL_NAME } = %format!("{method} {path}"),
+                { attr::OTEL_KIND } = "client",
+                { attr::OTEL_STATUS_CODE } = Empty,
+                { attr::HTTP_REQUEST_METHOD } = %method,
+                { attr::HTTP_RESPONSE_STATUS_CODE } = Empty,
+                { attr::SERVER_ADDRESS } = request.uri().host().unwrap_or_default(),
+                { attr::URL_TEMPLATE } = %path,
+                { attr::ERROR_TYPE } = Empty,
             );
             let call = self.0.call(request);
             Box::pin(async move {
@@ -274,15 +276,15 @@ mod traced {
                 match &result {
                     Ok(response) => {
                         let status = response.status();
-                        span.record("http.response.status_code", status.as_u16());
+                        span.record(attr::HTTP_RESPONSE_STATUS_CODE, status.as_u16());
                         if status.is_client_error() || status.is_server_error() {
-                            span.record("error.type", status.as_str());
-                            span.record("otel.status_code", "ERROR");
+                            span.record(attr::ERROR_TYPE, status.as_str());
+                            span.record(attr::OTEL_STATUS_CODE, "ERROR");
                         }
                     }
                     Err(_) => {
-                        span.record("error.type", "_OTHER");
-                        span.record("otel.status_code", "ERROR");
+                        span.record(attr::ERROR_TYPE, "_OTHER");
+                        span.record(attr::OTEL_STATUS_CODE, "ERROR");
                     }
                 }
                 result

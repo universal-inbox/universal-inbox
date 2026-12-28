@@ -131,19 +131,26 @@ impl SlackEventTrace {
         span.set_attribute(attr::SLACK_EVENT_ID, self.event_id.clone());
         span.set_attribute(attr::SLACK_TEAM_ID, self.team_id.clone());
         span.set_attribute(attr::SLACK_EVENT_TYPE, self.event_type.clone());
-        let optional_attributes = [
-            (attr::SLACK_MESSAGE_SUBTYPE, self.message_subtype()),
-            (attr::SLACK_EVENT_SUBTYPE, self.event_subtype()),
-            (attr::SLACK_CHANNEL_ID, self.channel_id.as_deref()),
-            (attr::SLACK_MESSAGE_TS, self.ts.as_deref()),
-            (attr::SLACK_MESSAGE_THREAD_TS, self.thread_ts.as_deref()),
-            (attr::SLACK_USER_ID, self.slack_user_id.as_deref()),
-            (attr::SLACK_REACTION_NAME, self.reaction_name.as_deref()),
-        ];
-        for (key, value) in optional_attributes {
-            if let Some(value) = value {
-                span.set_attribute(key, value.to_string());
-            }
+        if let Some(subtype) = self.message_subtype() {
+            span.set_attribute(attr::SLACK_MESSAGE_SUBTYPE, subtype.to_string());
+        }
+        if let Some(subtype) = self.event_subtype() {
+            span.set_attribute(attr::SLACK_EVENT_SUBTYPE, subtype.to_string());
+        }
+        if let Some(channel_id) = &self.channel_id {
+            span.set_attribute(attr::SLACK_CHANNEL_ID, channel_id.to_string());
+        }
+        if let Some(ts) = &self.ts {
+            span.set_attribute(attr::SLACK_MESSAGE_TS, ts.to_string());
+        }
+        if let Some(thread_ts) = &self.thread_ts {
+            span.set_attribute(attr::SLACK_MESSAGE_THREAD_TS, thread_ts.to_string());
+        }
+        if let Some(slack_user_id) = &self.slack_user_id {
+            span.set_attribute(attr::SLACK_USER_ID, slack_user_id.to_string());
+        }
+        if let Some(reaction_name) = &self.reaction_name {
+            span.set_attribute(attr::SLACK_REACTION_NAME, reaction_name.to_string());
         }
     }
 

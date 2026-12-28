@@ -1,0 +1,41 @@
+id: trace-04-span-keys-from-attr
+language: rust
+severity: error
+message: "The keys of #[instrument] fields come from the attr constants"
+note: |
+  Write fields({ attr::USER_ID } = %user_id), with the constant from the
+  attributes.rs registry; add the key there first if it is new. The dylint lint
+  ui_lints::span_key_not_attr (just check-dylint) checks the keys given to
+  Span::record and set_attribute.
+files:
+  - src/**
+  - api/**
+  - web/**
+rule:
+  kind: token_tree
+  regex: '^\('
+  follows:
+    kind: identifier
+    regex: '^fields$'
+  inside:
+    kind: token_tree
+    inside:
+      kind: attribute
+      inside:
+        kind: attribute_item
+        regex: '^#\[(tracing::)?instrument\b'
+  has:
+    follows:
+      stopBy:
+        not:
+          any:
+            - kind: line_comment
+            - kind: block_comment
+      regex: '^[(,]$'
+    not:
+      any:
+        - regex: '^[,)]$'
+        - kind: line_comment
+        - kind: block_comment
+        - kind: token_tree
+          regex: '^\{\s*attr::[A-Z0-9_]+\s*\}$'

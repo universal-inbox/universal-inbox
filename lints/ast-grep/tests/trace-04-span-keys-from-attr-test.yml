@@ -1,0 +1,70 @@
+id: trace-04-span-keys-from-attr
+valid:
+  - |
+    #[tracing::instrument(level = "debug", skip_all)]
+    async fn fetch() {}
+  - |
+    #[instrument(skip_all, fields({ attr::USER_ID } = %user_id))]
+    fn fetch(user_id: UserId) {}
+  - |
+    #[tracing::instrument(
+        skip_all,
+        fields(
+            {attr::TASK_IDS} = ids.iter().map(|id| id.to_string()).collect::<Vec<String>>().join(", "),
+            { attr::ERROR_TYPE } = tracing::field::Empty,
+        )
+    )]
+    fn fetch(ids: Vec<TaskId>) {}
+  - |
+    #[instrument(skip_all, fields({ attr::SYNC_ITEMS_COUNT } = count(first, second)))]
+    fn fetch(first: u32, second: u32) {}
+  - |
+    #[instrument(
+        skip_all,
+        fields(
+            // the caller
+            { attr::USER_ID } = %user_id, // never the email
+            /* set at the end */ { attr::ERROR_TYPE } = tracing::field::Empty, // see record_span_error
+        )
+    )]
+    fn fetch(user_id: UserId) {}
+  - |
+    #[instrument(skip_all, fields())]
+    fn fetch() {}
+  - |
+    #[derivative(fields(name = "value"))]
+    fn fetch() {}
+invalid:
+  - |
+    #[tracing::instrument(level = "debug", skip_all, fields(event_id = event.id.as_str()))]
+    async fn fetch(event: &Event) {}
+  - |
+    #[instrument(skip_all, fields(user.id = %user_id))]
+    fn fetch(user_id: UserId) {}
+  - |
+    #[instrument(skip_all, fields("user.id" = %user_id))]
+    fn fetch(user_id: UserId) {}
+  - |
+    #[instrument(skip_all, fields(user_id))]
+    fn fetch(user_id: UserId) {}
+  - |
+    #[instrument(skip_all, fields(%user_id))]
+    fn fetch(user_id: UserId) {}
+  - |
+    #[instrument(skip_all, fields({ attr::USER_ID } = %user_id, event_id = 1))]
+    fn fetch(user_id: UserId) {}
+  - |
+    #[instrument(
+        skip_all,
+        fields(
+            { attr::USER_ID } = %user_id, // the caller
+            /* the event */ event_id = 1
+        )
+    )]
+    fn fetch(user_id: UserId) {}
+  - |
+    #[instrument(skip_all, fields({ keys::USER_ID } = %user_id))]
+    fn fetch(user_id: UserId) {}
+  - |
+    #[instrument(skip_all, fields({ "user.id" } = %user_id))]
+    fn fetch(user_id: UserId) {}
