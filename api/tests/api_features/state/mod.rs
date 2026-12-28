@@ -36,6 +36,7 @@ mod ticktick_contexts;
 mod ticktick_task_changes;
 mod ticktick_tasks;
 mod todoist_contexts;
+mod todoist_subtasks;
 mod todoist_task_changes;
 mod todoist_tasks;
 
@@ -80,5 +81,6 @@ pub use ticktick_contexts::TickTickContexts;
 pub use ticktick_task_changes::TickTickTaskChanges;
 pub use ticktick_tasks::TickTickTasks;
 pub use todoist_contexts::TodoistContexts;
+pub use todoist_subtasks::TodoistSubtasks;
 pub use todoist_task_changes::TodoistTaskChanges;
 pub use todoist_tasks::TodoistTasks;

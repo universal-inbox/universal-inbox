@@ -23,7 +23,7 @@ use crate::{
         PasswordReset, Probe, RealtimePublication, RealtimeStream, Sessions, SetAside,
         SlackBackfill, SlackBridge, SlackEmojis, SlackRevocation, SlackTasks, SlackThreads,
         SlackWebhook, TaskMigration, Tasks, ThirdPartyItems, TickTickContexts, TickTickTaskChanges,
-        TickTickTasks, TodoistContexts, TodoistTaskChanges, TodoistTasks,
+        TickTickTasks, TodoistContexts, TodoistSubtasks, TodoistTaskChanges, TodoistTasks,
     },
     steps::set_aside_support::Scene,
 };
@@ -63,6 +63,7 @@ pub struct ApiWorld {
     pub linear_tasks_from_todoist: LinearTasksFromTodoist,
     pub todoist_tasks: TodoistTasks,
     pub todoist_contexts: TodoistContexts,
+    pub todoist_subtasks: TodoistSubtasks,
     pub realtime_stream: RealtimeStream,
     pub realtime_publication: RealtimePublication,
     pub slack_tasks: SlackTasks,
