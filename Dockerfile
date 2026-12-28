@@ -1,7 +1,11 @@
 FROM nixos/nix:2.35.6 as devenv
 
 ENV NIX_CONFIG="experimental-features = nix-command flakes"
-RUN nix profile add nixpkgs#devenv
+# v2.4.0 is the version devenv.yaml requires; its build is on devenv.cachix.org (key from devenv's flake.nix)
+RUN nix profile add \
+    --extra-substituters https://devenv.cachix.org \
+    --extra-trusted-public-keys devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw= \
+    github:cachix/devenv/v2.4.0
 
 FROM devenv as base
 WORKDIR /app
