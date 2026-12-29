@@ -406,10 +406,10 @@ fn compared_through_mutable_borrow(email: &Pii<String>) {
     info!("{} {}", status, same);
 }
 
-// An error can quote the text it was made from.
-fn error_of_parsed_pii(email: &Pii<String>) {
-    let _ = email.expose().parse::<u64>().map_err(|err| {
-        info!("{}", err);
+// `FromUtf8Error` holds the bytes it was made from.
+fn error_of_decoded_pii(email: &Pii<String>) {
+    let _ = String::from_utf8(email.expose().clone().into_bytes()).map_err(|err| {
+        info!("{:?}", err);
         err
     });
 }
@@ -449,6 +449,43 @@ fn fold_over_pii(email: &Pii<String>) {
             info!("{}", all);
             all
         });
+}
+
+fn raw_borrow_write(email: &Pii<String>) {
+    let mut name = String::new();
+    let mut alias = String::new();
+    unsafe { std::ptr::write(&raw mut name, email.expose().clone()) };
+    unsafe { std::ptr::write(std::ptr::addr_of_mut!(alias), email.expose().clone()) };
+    info!("{}", name);
+    info!("{}", alias);
+}
+
+fn raw_pointer_read_back(email: &Pii<String>, name: *mut String) {
+    unsafe { std::ptr::write(name, email.expose().clone()) };
+    info!("{}", unsafe { &*name });
+}
+
+#[derive(Debug)]
+struct Years(u64);
+
+impl Iterator for Years {
+    type Item = u64;
+
+    fn next(&mut self) -> Option<u64> {
+        self.0 += 1;
+        Some(self.0)
+    }
+
+    fn nth(&mut self, count: usize) -> Option<u64> {
+        self.0 += count as u64;
+        self.next()
+    }
+}
+
+fn own_iterator_moved_by_pii(birth_year: &Pii<usize>) {
+    let mut years = Years(0);
+    years.nth(*birth_year.expose());
+    info!("{:?}", years);
 }
 
 fn main() {}

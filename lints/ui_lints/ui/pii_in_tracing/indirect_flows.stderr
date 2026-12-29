@@ -272,10 +272,10 @@ LL |     info!("{:?}", years);
    = help: log an id or a redacted value instead
 
 error: personal data read out of a `Pii` reaches tracing
-  --> $DIR/indirect_flows.rs:412:21
+  --> $DIR/indirect_flows.rs:412:23
    |
-LL |         info!("{}", err);
-   |                     ^^^
+LL |         info!("{:?}", err);
+   |                       ^^^
    |
    = help: log an id or a redacted value instead
 
@@ -319,5 +319,37 @@ LL |             info!("{}", all);
    |
    = help: log an id or a redacted value instead
 
-error: aborting due to 40 previous errors
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:459:17
+   |
+LL |     info!("{}", name);
+   |                 ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:460:17
+   |
+LL |     info!("{}", alias);
+   |                 ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:465:28
+   |
+LL |     info!("{}", unsafe { &*name });
+   |                            ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:488:19
+   |
+LL |     info!("{:?}", years);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: aborting due to 44 previous errors
 

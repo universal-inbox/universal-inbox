@@ -13,8 +13,8 @@ use clippy_utils::{
 };
 use rustc_data_structures::fx::{FxHashSet, FxIndexSet};
 use rustc_hir::{
-    Body, BorrowKind, Expr, ExprKind, HirId, LetExpr, LetStmt, Mutability, Node, Pat, PatKind,
-    QPath, StmtKind, UnOp, def::Res, def_id::DefId, pat_util::EnumerateAndAdjustIterator,
+    Body, Expr, ExprKind, HirId, LetExpr, LetStmt, Mutability, Node, Pat, PatKind, QPath, StmtKind,
+    UnOp, def::Res, def_id::DefId, pat_util::EnumerateAndAdjustIterator,
 };
 use rustc_lint::{LateContext, LateLintPass};
 use rustc_middle::ty;
@@ -320,7 +320,7 @@ fn is_length_of(cx: &LateContext<'_>, call: &Expr<'_>, measured: HirId) -> bool 
 fn taint_written<'tcx>(cx: &LateContext<'tcx>, place: &Expr<'tcx>, tainted: &mut Tainted) {
     match place.kind {
         ExprKind::Unary(UnOp::Deref, inner)
-        | ExprKind::AddrOf(BorrowKind::Ref, Mutability::Mut, inner)
+        | ExprKind::AddrOf(_, Mutability::Mut, inner)
         | ExprKind::Index(inner, ..)
         | ExprKind::DropTemps(inner) => taint_written(cx, inner, tainted),
         ExprKind::Block(block, _) => {
