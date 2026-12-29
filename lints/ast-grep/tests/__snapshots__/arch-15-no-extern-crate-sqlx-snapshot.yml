@@ -1,0 +1,72 @@
+id: arch-15-no-extern-crate-sqlx
+snapshots:
+  "#[macro_use]\nextern crate sqlx;\n":
+    labels:
+    - source: extern crate sqlx;
+      style: primary
+      start: 13
+      end: 31
+    - source: sqlx
+      style: secondary
+      start: 26
+      end: 30
+  "extern crate r#sqlx as db;\n":
+    labels:
+    - source: extern crate r#sqlx as db;
+      style: primary
+      start: 0
+      end: 26
+    - source: r#sqlx
+      style: secondary
+      start: 13
+      end: 19
+  "extern crate sqlx as _;\n":
+    labels:
+    - source: extern crate sqlx as _;
+      style: primary
+      start: 0
+      end: 23
+    - source: sqlx
+      style: secondary
+      start: 13
+      end: 17
+  "extern crate sqlx as db;\n":
+    labels:
+    - source: extern crate sqlx as db;
+      style: primary
+      start: 0
+      end: 24
+    - source: sqlx
+      style: secondary
+      start: 13
+      end: 17
+  "extern crate sqlx;\n":
+    labels:
+    - source: extern crate sqlx;
+      style: primary
+      start: 0
+      end: 18
+    - source: sqlx
+      style: secondary
+      start: 13
+      end: 17
+  "mod inner {\n    extern crate sqlx as db;\n}\n":
+    labels:
+    - source: extern crate sqlx as db;
+      style: primary
+      start: 16
+      end: 40
+    - source: sqlx
+      style: secondary
+      start: 29
+      end: 33
+  "pub extern crate sqlx as db;\n":
+    labels:
+    - source: pub extern crate sqlx as db;
+      style: primary
+      start: 0
+      end: 28
+    - source: sqlx
+      style: secondary
+      start: 17
+      end: 21

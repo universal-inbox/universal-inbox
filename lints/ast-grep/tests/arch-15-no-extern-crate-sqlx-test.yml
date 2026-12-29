@@ -1,0 +1,28 @@
+id: arch-15-no-extern-crate-sqlx
+valid:
+  - |
+    use sqlx::{Postgres, Transaction};
+  - |
+    extern crate serde as s;
+  - |
+    extern crate serde as sqlx;
+  - |
+    extern crate sqlx_core as core;
+invalid:
+  - |
+    extern crate sqlx as db;
+  - |
+    pub extern crate sqlx as db;
+  - |
+    extern crate sqlx as _;
+  - |
+    extern crate r#sqlx as db;
+  - |
+    extern crate sqlx;
+  - |
+    #[macro_use]
+    extern crate sqlx;
+  - |
+    mod inner {
+        extern crate sqlx as db;
+    }
