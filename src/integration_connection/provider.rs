@@ -23,7 +23,7 @@ use crate::{
         },
     },
     task::{DueDate, TaskCreationConfig, TaskPriority},
-    third_party::item::{ThirdPartyItem, ThirdPartyItemKind, ThirdPartyItemSource},
+    third_party::item::{ThirdPartyItem, ThirdPartyItemKind},
 };
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
@@ -454,39 +454,37 @@ impl IntegrationProvider {
             task_manager_provider_kind,
             default_time_config,
         ) = match self {
-            IntegrationProvider::Slack { config, .. } => {
-                match third_party_item.get_third_party_item_source_kind() {
-                    ThirdPartyItemKind::SlackReaction => {
-                        let SlackConfig {
-                            reaction_config:
-                                SlackReactionConfig {
-                                    sync_type:
-                                        SlackSyncType::AsTasks(SlackSyncTaskConfig {
-                                            target_project,
-                                            default_due_at,
-                                            default_priority,
-                                            task_manager_provider_kind,
-                                            default_time_config,
-                                        }),
-                                    ..
-                                },
-                            ..
-                        } = config
-                        else {
-                            return None;
-                        };
+            IntegrationProvider::Slack { config, .. } => match third_party_item.kind() {
+                ThirdPartyItemKind::SlackReaction => {
+                    let SlackConfig {
+                        reaction_config:
+                            SlackReactionConfig {
+                                sync_type:
+                                    SlackSyncType::AsTasks(SlackSyncTaskConfig {
+                                        target_project,
+                                        default_due_at,
+                                        default_priority,
+                                        task_manager_provider_kind,
+                                        default_time_config,
+                                    }),
+                                ..
+                            },
+                        ..
+                    } = config
+                    else {
+                        return None;
+                    };
 
-                        (
-                            target_project.as_ref(),
-                            default_due_at.as_ref(),
-                            default_priority,
-                            task_manager_provider_kind.as_ref(),
-                            default_time_config.as_ref(),
-                        )
-                    }
-                    _ => return None,
+                    (
+                        target_project.as_ref(),
+                        default_due_at.as_ref(),
+                        default_priority,
+                        task_manager_provider_kind.as_ref(),
+                        default_time_config.as_ref(),
+                    )
                 }
-            }
+                _ => return None,
+            },
             IntegrationProvider::Linear { config } => (
                 config.sync_task_config.target_project.as_ref(),
                 config.sync_task_config.default_due_at.as_ref(),

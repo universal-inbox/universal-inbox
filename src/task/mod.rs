@@ -24,9 +24,7 @@ use crate::{
     notification::Notification,
     task::integrations::todoist::{DEFAULT_TODOIST_HTML_URL, TODOIST_INBOX_PROJECT},
     third_party::integrations::ticktick::{DEFAULT_TICKTICK_HTML_URL, TICKTICK_INBOX_PROJECT},
-    third_party::item::{
-        ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemKind, ThirdPartyItemSource,
-    },
+    third_party::item::{ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemKind},
     user::UserId,
     utils::default_value::DefaultValue,
 };
@@ -183,7 +181,7 @@ impl Task {
             TaskSourceKind::Todoist => self.project == TODOIST_INBOX_PROJECT,
             TaskSourceKind::TickTick => self.project == TICKTICK_INBOX_PROJECT,
             _ => match &self.sink_item {
-                Some(sink_item) => match sink_item.get_third_party_item_source_kind() {
+                Some(sink_item) => match sink_item.kind() {
                     ThirdPartyItemKind::TodoistItem => self.project == TODOIST_INBOX_PROJECT,
                     ThirdPartyItemKind::TickTickItem => self.project == TICKTICK_INBOX_PROJECT,
                     _ => false,
