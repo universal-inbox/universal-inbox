@@ -56,6 +56,14 @@ LL |     span.record("user.email", address);
    = help: log an id or a redacted value instead
 
 error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/main.rs:116:39
+   |
+LL |     info!("sent {} bytes to user {}", sent, id);
+   |                                       ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
   --> $DIR/main.rs:127:38
    |
 LL |         Some(address) => info!("{}", address),
@@ -87,5 +95,5 @@ LL |     span.set_attribute("user.email", email.expose().clone());
    |
    = help: log an id or a redacted value instead
 
-error: aborting due to 11 previous errors
+error: aborting due to 12 previous errors
 

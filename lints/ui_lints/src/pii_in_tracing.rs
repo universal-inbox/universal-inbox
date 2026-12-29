@@ -26,7 +26,9 @@ rustc_session::declare_tool_lint! {
     /// local variables of the same function. That sends personal data to logs and telemetry.
     ///
     /// Out of reach: a value that leaves the function (returned, stored in a struct, passed to a
-    /// helper that logs it).
+    /// helper that logs it), a closure parameter, and a write through anything but a local or a
+    /// plain `&mut` to it (`names[0] = ..`, `map.entry(..)`, `RefCell::borrow_mut`,
+    /// `mem::replace`, an alias bound by a block, an `if` or a pattern).
     pub ui_lints::PII_IN_TRACING,
     Allow,
     "personal data read out of a `Pii` reaches tracing"
@@ -110,7 +112,7 @@ fn tainted_locals<'tcx>(cx: &LateContext<'tcx>, body: &Body<'tcx>) -> FxIndexSet
                             }
                             if let PatKind::Binding(_, alias, ..) = pat.kind
                                 && tainted.contains(&alias)
-                                && let Some(target) = mutably_borrowed_local(init)
+                                && let Some(target) = mutably_borrowed_local(cx, init)
                             {
                                 tainted.insert(target);
                             }
@@ -125,11 +127,17 @@ fn tainted_locals<'tcx>(cx: &LateContext<'tcx>, body: &Body<'tcx>) -> FxIndexSet
                         bind(cx, arm.pat, &mut tainted);
                     }
                 }
+                ExprKind::Assign(lhs, rhs, _)
+                    if local_of(lhs).is_some_and(|alias| tainted.contains(&alias))
+                        && let Some(target) = mutably_borrowed_local(cx, rhs) =>
+                {
+                    tainted.insert(target);
+                }
                 ExprKind::Assign(lhs, rhs, _) | ExprKind::AssignOp(_, lhs, rhs)
                     if carries_pii(cx, rhs, &tainted) =>
                 {
                     if let Some(local) = written_local(lhs)
-                        && can_hold_text(cx, local)
+                        && can_carry_pii(cx, local)
                     {
                         tainted.insert(local);
                     }
@@ -139,7 +147,7 @@ fn tainted_locals<'tcx>(cx: &LateContext<'tcx>, body: &Body<'tcx>) -> FxIndexSet
                         && stores_arguments(cx, expr) =>
                 {
                     if let Some(local) = written_local(receiver)
-                        && can_hold_text(cx, local)
+                        && can_carry_pii(cx, local)
                     {
                         tainted.insert(local);
                     }
@@ -178,21 +186,21 @@ fn is_std(cx: &LateContext<'_>, def_id: DefId) -> bool {
 
 fn bind(cx: &LateContext<'_>, pat: &Pat<'_>, tainted: &mut FxIndexSet<HirId>) {
     pat.each_binding(|_, hir_id, _, ident| {
-        if written_in_source(ident.span) && can_hold_text(cx, hir_id) {
+        if written_in_source(ident.span) && can_carry_pii(cx, hir_id) {
             tainted.insert(hir_id);
         }
     });
 }
 
-/// A number, a `bool`, a `char` or `()` computed from personal data (a length, a check) does not
-/// carry it.
-fn can_hold_text(cx: &LateContext<'_>, local: HirId) -> bool {
-    holds_text(cx.typeck_results().node_type(local))
+/// A `bool` or `()` computed from personal data (a check) does not carry it. A number or a `char`
+/// can: a parsed phone number, an initial.
+fn can_carry_pii(cx: &LateContext<'_>, local: HirId) -> bool {
+    type_can_carry_pii(cx.typeck_results().node_type(local))
 }
 
-fn holds_text(ty: ty::Ty<'_>) -> bool {
+fn type_can_carry_pii(ty: ty::Ty<'_>) -> bool {
     let ty = ty.peel_refs();
-    !ty.is_scalar() && !ty.is_unit()
+    !ty.is_bool() && !ty.is_unit()
 }
 
 fn carries_pii<'tcx>(
@@ -220,7 +228,7 @@ fn measured_within(cx: &LateContext<'_>, expr: &Expr<'_>, outer: &Expr<'_>) -> b
         let Some(parent) = get_parent_expr(cx, child) else {
             return false;
         };
-        if is_length_of(cx, parent, child) {
+        if is_length_of(cx, parent, child.hir_id) {
             return true;
         }
         child = parent;
@@ -228,11 +236,11 @@ fn measured_within(cx: &LateContext<'_>, expr: &Expr<'_>, outer: &Expr<'_>) -> b
     false
 }
 
-fn is_length_of(cx: &LateContext<'_>, call: &Expr<'_>, measured: &Expr<'_>) -> bool {
+fn is_length_of(cx: &LateContext<'_>, call: &Expr<'_>, measured: HirId) -> bool {
     matches!(
         call.kind,
         ExprKind::MethodCall(method, receiver, ..)
-            if receiver.hir_id == measured.hir_id
+            if receiver.hir_id == measured
                 && LENGTH_METHODS.contains(&method.ident.as_str())
     ) && cx
         .typeck_results()
@@ -249,11 +257,16 @@ fn written_local(place: &Expr<'_>) -> Option<HirId> {
     }
 }
 
-/// `address` in `let alias = &mut address`.
-fn mutably_borrowed_local(init: &Expr<'_>) -> Option<HirId> {
+/// `address` in `let alias = &mut address`, `alias` in `let moved = alias`.
+fn mutably_borrowed_local(cx: &LateContext<'_>, init: &Expr<'_>) -> Option<HirId> {
     match init.kind {
         ExprKind::AddrOf(BorrowKind::Ref, Mutability::Mut, place) => written_local(place),
-        _ => None,
+        _ => local_of(init).filter(|_| {
+            matches!(
+                cx.typeck_results().expr_ty(init).kind(),
+                ty::Ref(_, _, Mutability::Mut)
+            )
+        }),
     }
 }
 
@@ -308,7 +321,7 @@ fn reaches_tracing(cx: &LateContext<'_>, expr: &Expr<'_>) -> bool {
                 {
                     return true;
                 }
-                if reduces_to_scalar(cx, parent, child) {
+                if is_length_of(cx, parent, child) || reduces_to_check(cx, parent, child) {
                     return false;
                 }
             }
@@ -320,10 +333,10 @@ fn reaches_tracing(cx: &LateContext<'_>, expr: &Expr<'_>) -> bool {
     false
 }
 
-/// `address.len()`, `address == other`: a source-written operation on `child`, which holds text,
-/// that yields a number, a `bool`, a `char` or `()`. A `Pii<u64>` stays personal data through
-/// `*phone.expose()`. Code generated around `child` (by `#[instrument]`) is not such an operation.
-fn reduces_to_scalar(cx: &LateContext<'_>, parent: &Expr<'_>, child: HirId) -> bool {
+/// `address == other`, `address.contains('@')`: a source-written operation on `child`, which holds
+/// text, that yields a `bool` or `()`. A check on a number (`*phone.expose() == 0`) is still
+/// reported. Code generated around `child` (by `#[instrument]`) is not such an operation.
+fn reduces_to_check(cx: &LateContext<'_>, parent: &Expr<'_>, child: HirId) -> bool {
     let operand = match parent.kind {
         ExprKind::MethodCall(_, receiver, ..) => Some(receiver),
         ExprKind::Binary(_, left, right) => Some(if left.hir_id == child { left } else { right }),
@@ -331,9 +344,10 @@ fn reduces_to_scalar(cx: &LateContext<'_>, parent: &Expr<'_>, child: HirId) -> b
         _ => None,
     };
     operand.is_some_and(|operand| {
-        operand.hir_id == child && holds_text(cx.typeck_results().expr_ty(operand))
+        let operand_ty = cx.typeck_results().expr_ty(operand).peel_refs();
+        operand.hir_id == child && !operand_ty.is_scalar() && !operand_ty.is_unit()
     }) && written_in_source(parent.span)
-        && !holds_text(cx.typeck_results().expr_ty(parent))
+        && !type_can_carry_pii(cx.typeck_results().expr_ty(parent))
 }
 
 /// Whether `span` comes from a logging macro (or `#[instrument]`) whose invocation, as written,
