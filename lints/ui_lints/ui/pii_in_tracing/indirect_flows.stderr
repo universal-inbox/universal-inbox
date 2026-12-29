@@ -351,5 +351,21 @@ LL |     info!("{:?}", years);
    |
    = help: log an id or a redacted value instead
 
-error: aborting due to 44 previous errors
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:495:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:509:17
+   |
+LL |     info!("{}", name);
+   |                 ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: aborting due to 46 previous errors
 

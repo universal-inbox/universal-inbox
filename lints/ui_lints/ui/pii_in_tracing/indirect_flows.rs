@@ -488,4 +488,25 @@ fn own_iterator_moved_by_pii(birth_year: &Pii<usize>) {
     info!("{:?}", years);
 }
 
+fn array_of_borrows(email: &Pii<String>) {
+    let mut address = String::new();
+    let slots = [&mut address];
+    slots[0].push_str(email.expose());
+    info!("{}", address);
+}
+
+fn array_of_copies(email: &Pii<String>) {
+    let status = String::from("active");
+    let mut values = [status.clone()];
+    values[0].push_str(email.expose());
+    info!("{}", status);
+}
+
+fn raw_alias_write(email: &Pii<String>) {
+    let mut name = String::new();
+    let alias = &raw mut name;
+    unsafe { std::ptr::write(alias, email.expose().clone()) };
+    info!("{}", name);
+}
+
 fn main() {}

@@ -411,11 +411,12 @@ fn lends_receiver<'tcx>(cx: &LateContext<'tcx>, call: &Expr<'tcx>, receiver: &Ex
     }
 }
 
-/// `&mut String`, `Option<&mut String>`, or a type with a lifetime (`Entry<'_, ..>`, `IterMut<'_, _>`),
-/// which may hold one.
+/// `&mut String`, `*mut String`, `Option<&mut String>`, `[&mut String; 2]`, or a type with a
+/// lifetime (`Entry<'_, ..>`, `IterMut<'_, _>`), which may hold one.
 fn holds_mutable_borrow(ty: ty::Ty<'_>) -> bool {
     match ty.kind() {
-        ty::Ref(_, _, mutability) => mutability.is_mut(),
+        ty::Ref(_, _, mutability) | ty::RawPtr(_, mutability) => mutability.is_mut(),
+        ty::Array(element, _) => holds_mutable_borrow(*element),
         ty::Adt(_, args) => {
             args.regions().next().is_some() || args.types().any(holds_mutable_borrow)
         }
