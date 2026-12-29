@@ -35,7 +35,9 @@ The API traces with `tracing` + OpenTelemetry. The source of truth is the module
 
 - INFO spans only at boundaries: HTTP root, job consumer, cron tick, CLI command, service
   entry points doing I/O, external calls (client spans).
-- DEBUG spans for internals, never with `err`: the boundary records the failure once.
+- DEBUG spans for internals, never with `err`: the boundary records the failure once. The ast-grep
+  rule `trace-02-no-err-in-instrument` rejects `err` in `#[instrument]`, boundaries included; it does
+  not see macro bodies or a renamed import.
 - No span on per-item lookups, pure helpers and conversions.
 
 Every `pub async fn` of an `impl` under `api/src/universal_inbox/` has `#[tracing::instrument]`

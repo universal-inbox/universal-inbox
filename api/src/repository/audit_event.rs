@@ -86,8 +86,7 @@ impl AuditEventRepository for Repository {
         skip_all,
         fields(
             { attr::USER_ID } = user_id.to_string()
-        ),
-        err
+        )
     )]
     async fn fetch_audit_events(
         &self,
@@ -163,8 +162,7 @@ impl AuditEventRepository for Repository {
         skip_all,
         fields(
             { attr::USER_ID } = user_id.to_string()
-        ),
-        err
+        )
     )]
     async fn fetch_audit_event_groups(
         &self,
@@ -296,7 +294,7 @@ impl AuditEventRepository for Repository {
         })
     }
 
-    #[tracing::instrument(level = "debug", skip_all, err)]
+    #[tracing::instrument(level = "debug", skip_all)]
     async fn delete_audit_events_older_than(
         &self,
         executor: &mut Transaction<'_, Postgres>,

@@ -45,8 +45,7 @@ impl AuditService {
     #[tracing::instrument(
         level = "debug",
         skip_all,
-        fields({ attr::USER_ID } = %user_id),
-        err
+        fields({ attr::USER_ID } = %user_id)
     )]
     pub async fn fetch_audit_events(
         &self,
@@ -67,8 +66,7 @@ impl AuditService {
     #[tracing::instrument(
         level = "debug",
         skip_all,
-        fields({ attr::USER_ID } = %user_id),
-        err
+        fields({ attr::USER_ID } = %user_id)
     )]
     pub async fn fetch_audit_event_groups(
         &self,
@@ -88,7 +86,7 @@ impl AuditService {
 
     /// Delete the events older than the retention period, in batches each in its own transaction
     /// so a large backlog does not hold one long transaction. Returns the number deleted.
-    #[tracing::instrument(level = "debug", skip_all, err)]
+    #[tracing::instrument(level = "debug", skip_all)]
     pub async fn purge_expired_audit_events(&self) -> Result<u64, UniversalInboxError> {
         let cutoff = Utc::now() - TimeDelta::days(self.retention_days.into());
         let mut deleted = 0;
