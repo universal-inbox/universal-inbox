@@ -46,8 +46,8 @@ in
     hash = "sha256-BkQ/5ESkInAqp2An3Gen29ep38cWHruKs+QM2SdZpe8=";
     cargoHash = "sha256-fh/8T1NCZMzApDcrnOE2p1Owg0zGViRhK60YmggumTc=";
   };
-  # The published Cargo.lock pins tendril 0.4.1 and socket2 0.3.12, which no longer compile:
-  # mdbook-classy/Cargo.lock is that lockfile after `cargo update -p tendril -p socket2@0.3.12`.
+  # The published Cargo.lock dates from 2020: some of its crates have known vulnerabilities or no
+  # longer compile. mdbook-classy/Cargo.lock is that lockfile after a full `cargo update`.
   mdbook-classy = pkgs.rustPlatform.buildRustPackage rec {
     pname = "mdbook-classy";
     version = "0.1.0";
