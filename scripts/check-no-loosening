@@ -114,6 +114,21 @@ case_ listed-and-excluded-member 3 'mkdir foo && printf "[package]\nname = \"foo
 case_ ignores-moved-between-rules "4 5" 'printf -- "---\nid: second\nlanguage: rust\nseverity: error\nrule:\n  pattern: todo!()\nignores:\n  - api/src/main.rs\n" >> lints/ast-grep/rules/old-rule.yml'
 case_ multi-rule-file-ignores "4 5" 'printf -- "---\nid: extra\nlanguage: rust\nseverity: error\nrule:\n  pattern: todo!()\nignores:\n  - api/**\n" >> lints/ast-grep/rules/old-rule.yml'
 
+# Git never writes this tree: a symlink and a folder with the same name.
+raw_sha() { printf "$(sed 's/../\\x&/g' <<< "$1")"; }
+link=$(printf '%s' "$outside" | git -C "$repo" hash-object -w --stdin)
+tree=$({
+    git -C "$repo" cat-file tree 'main^{tree}'
+    printf '120000 zz\0' && raw_sha "$link"
+    printf '40000 zz\0' && raw_sha "$(git -C "$repo" rev-parse main:src)"
+} | git -C "$repo" hash-object -t tree -w --literally --stdin)
+commit=$(git -C "$repo" commit-tree -p main -m overlap "$tree")
+output=$(just --justfile "$root/.justfile" check-no-loosening main "$commit" "$repo" 2>&1) || true
+if [[ "$output" != *"malformed tree"* ]] || [ -e "$outside/main.rs" ]; then
+    echo "NL: overlapping-entries: expected 'malformed tree' and no file written through the symlink: $output" >&2
+    failures=$((failures + 1))
+fi
+
 if [ "$failures" -gt 0 ]; then
     echo "check-no-loosening: $failures failure(s)" >&2
     exit 1

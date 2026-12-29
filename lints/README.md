@@ -84,8 +84,9 @@ commands that write to them (redirects, `sed -i`, `tee`, `mv`, `cp`, `rm`, `git 
 The `no-loosening` CI job (`.github/workflows/no-loosening.yml`, script
 `.github/scripts/no-loosening.py`, tests `scripts/check-no-loosening`) compares a PR with the
 merge base of its base branch. It runs on `pull_request_target`, so the workflow and the script
-come from the base branch and a PR cannot change them to pass; the PR's files are only read. It
-fails a PR that:
+come from the default branch and a PR, stacked or not, cannot change them to pass; the PR is only
+fetched as git objects and read, never checked out. It runs again when a PR changes base branch.
+It fails a PR that:
 
 1. changes a protected path;
 2. removes a line from `lints/enabled.txt`, or adds one that is not `-D ui_lints::<name>`;

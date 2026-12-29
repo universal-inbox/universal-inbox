@@ -57,6 +57,12 @@ def export_tree(repo, revision, destination):
         mode, kind, sha = info.split()
         if kind == "blob":
             entries.append((mode, sha, path))
+    # Git never writes a tree with an entry under a symlink, but a hand-made one would make the
+    # writes below follow that symlink out of `destination`.
+    counts = Counter(Path(path) for _, _, path in entries)
+    for path, count in counts.items():
+        if count > 1 or not counts.keys().isdisjoint(path.parents):
+            raise ValueError(f"malformed tree, two entries overlap: {path.as_posix()!r}")
     batch = subprocess.run(
         ["git", "-C", str(repo), "cat-file", "--batch"],
         input="".join(f"{sha}\n" for _, sha, _ in entries).encode(),

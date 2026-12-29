@@ -1,10 +1,13 @@
 name: no-loosening
 
-# pull_request_target runs this file and the check script from the base branch, so a pull
-# request cannot rewrite the check to pass. The pull request is only read (git archive, TOML,
-# YAML, `just --dump`): none of its code runs, and the token is read-only.
+# pull_request_target takes this file from the default branch, and the checkout takes the check
+# script from there too, so a pull request, stacked or not, cannot rewrite the check to pass. The
+# pull request is only fetched as git objects and read (TOML, YAML, `just --dump`): it is never
+# checked out, none of its code runs, and the token and the cache are read-only.
+# `edited` runs the check again when a pull request moves to another base branch.
 on:
   pull_request_target:
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -18,17 +21,10 @@ jobs:
     name: no-loosening
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout the base branch
+      - name: Checkout the default branch
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: base
-          persist-credentials: false
-      - name: Fetch the pull request
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: refs/pull/${{ github.event.pull_request.number }}/head
-          path: pull-request
+          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
           persist-credentials: false
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
@@ -36,4 +32,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: just --justfile base/.justfile check-no-loosening "$BASE_SHA" "$HEAD_SHA" "$GITHUB_WORKSPACE/pull-request"
+        # The output quotes the pull request: stop-commands keeps GitHub from running commands in it.
+        run: |
+          echo "::stop-commands::$(uuidgen)"
+          git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA"
+          just check-no-loosening "$BASE_SHA" "$HEAD_SHA"

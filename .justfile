@@ -142,7 +142,7 @@ check-claude-hooks:
     scripts/check-subagent-worktree-cleanup
 
 # Fails when <head> loosens a gate since its merge base with <base> (lints/README.md, "Protected
-# paths"). CI runs it from the base branch's checkout on the pull request's repository.
+# paths"). CI runs it from a checkout of the default branch.
 [positional-arguments]
 check-no-loosening base head="HEAD" repo=".":
     python3 -I .github/scripts/no-loosening.py --repo "$3" "$1" "$2"
