@@ -105,7 +105,7 @@ pub async fn list_tasks(
             .await
         {
             warn!(
-                ?error,
+                { attr::ERROR } = ?error,
                 { attr::USER_ID } = %user_id,
                 "Failed to schedule integration syncs while listing tasks; serving tasks anyway"
             );

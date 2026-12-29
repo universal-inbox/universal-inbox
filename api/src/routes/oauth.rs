@@ -11,6 +11,7 @@ use universal_inbox::{integration_connection::IntegrationConnectionId, user::Use
 
 use crate::{
     configuration::Settings,
+    observability::attr,
     universal_inbox::{
         UniversalInboxError, integration_connection::service::IntegrationConnectionService,
     },
@@ -136,7 +137,7 @@ pub async fn oauth_authorize_url(
 /// log lines (CWE-117) by sending a decoded newline.
 fn log_provider_error(error: &str) {
     error!(
-        provider_error = ?error,
+        { attr::OAUTH_PROVIDER_ERROR } = ?error,
         "OAuth callback received provider error from upstream"
     );
 }

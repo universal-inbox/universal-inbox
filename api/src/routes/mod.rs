@@ -120,7 +120,7 @@ impl ResponseError for UniversalInboxError {
         let correlation_id = if self.status_code().is_server_error() {
             let correlation_id = correlation_id();
             tracing::error!(
-                error = self as &dyn std::error::Error,
+                { attr::ERROR } = self as &dyn std::error::Error,
                 { attr::ERROR_CHAIN } = %ErrorChain(self),
                 { attr::CORRELATION_ID } = correlation_id.as_deref(),
                 "Request failed with a server error"

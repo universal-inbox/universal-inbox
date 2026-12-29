@@ -321,7 +321,7 @@ pub async fn execute_tool(
                     .schedule_due_syncs(user_id, &mut job_storage)
                     .await
                 {
-                    warn!(?error, { attr::USER_ID } = %user_id, "Failed to schedule integration syncs from MCP list_notifications; serving notifications anyway");
+                    warn!({ attr::ERROR } = ?error, { attr::USER_ID } = %user_id, "Failed to schedule integration syncs from MCP list_notifications; serving notifications anyway");
                 }
             }
             let summary_page = page.map(NotificationWithTaskSummary::from);
@@ -485,7 +485,7 @@ pub async fn execute_tool(
                     .schedule_due_syncs(user_id, &mut job_storage)
                     .await
                 {
-                    warn!(?error, { attr::USER_ID } = %user_id, "Failed to schedule integration syncs from MCP list_tasks; serving tasks anyway");
+                    warn!({ attr::ERROR } = ?error, { attr::USER_ID } = %user_id, "Failed to schedule integration syncs from MCP list_tasks; serving tasks anyway");
                 }
             }
             let summary_page = page.map(TaskSummaryWithStatus::from);

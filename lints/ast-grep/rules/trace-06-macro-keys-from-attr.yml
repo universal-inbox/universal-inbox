@@ -1,0 +1,133 @@
+id: trace-06-macro-keys-from-attr
+language: rust
+severity: error
+message: "The keys of span and event macros come from the attr constants"
+note: |
+  Write info!({ attr::USER_ID } = %user_id, "..."), with the constant from the
+  attributes.rs registry; add the key there first if it is new. No shorthand
+  (?error, %user_id, user_id): it makes the variable name the key. After target:
+  or parent:, an event takes its keys in braces:
+  error!(target: "t", { { attr::USER_ID } = %user_id }, "...").
+  trace-04-span-keys-from-attr checks the keys of #[instrument].
+files:
+  - src/**
+  - api/**
+  - web/**
+utils:
+  comment:
+    any:
+      - kind: line_comment
+      - kind: block_comment
+  attr-key:
+    kind: token_tree
+    regex: '^\{(\s|//[^\n]*|/\*([^*]|\*+[^*/])*\*+/)*attr::[A-Z0-9_]+(\s|//[^\n]*|/\*([^*]|\*+[^*/])*\*+/)*\}$'
+  argument-start:
+    follows:
+      stopBy:
+        not:
+          matches: comment
+      regex: '^[(\[{,]$'
+    not:
+      any:
+        - regex: '^([,)}\]|]|>+)$'
+        - matches: comment
+        # The rest of a generic argument list or of closure parameters
+        - precedes:
+            stopBy:
+              any:
+                - regex: '^=$'
+                - kind: string_literal
+                - kind: raw_string_literal
+            regex: '^(>+|\|)$'
+  # The message of an event, the name of a span
+  text:
+    any:
+      - kind: string_literal
+      - kind: raw_string_literal
+    matches: argument-start
+    not:
+      precedes:
+        stopBy:
+          not:
+            matches: comment
+        regex: '^=$'
+  # { { attr::USER_ID } = %user_id }, the form tracing wants after target:
+  field-list:
+    kind: token_tree
+    regex: '^\{'
+    matches: argument-start
+    not:
+      precedes:
+        stopBy:
+          not:
+            matches: comment
+        regex: '^=$'
+  key-not-attr:
+    matches: argument-start
+    not:
+      any:
+        - matches: attr-key
+        - matches: text
+        - all:
+            - matches: field-list
+            - not:
+                has:
+                  matches: list-key-not-attr
+        # name:, target: and parent:, or a path such as Level::INFO
+        - kind: identifier
+          precedes:
+            regex: '^::?$'
+  list-key-not-attr:
+    matches: argument-start
+    not:
+      matches: attr-key
+  # request, or level = .., request
+  root-span-argument:
+    any:
+      - follows:
+          regex: '^\($'
+        any:
+          - regex: '^level$'
+          - precedes:
+              regex: '^[,)]$'
+      - precedes:
+          regex: '^[,)]$'
+        follows:
+          regex: '^,$'
+          follows:
+            stopBy: end
+            regex: '^level$'
+            follows:
+              regex: '^\($'
+          not:
+            follows:
+              stopBy: end
+              regex: '^,$'
+    kind: identifier
+rule:
+  kind: token_tree
+  any:
+    - follows:
+        regex: '^!$'
+        follows:
+          regex: '(^|::)(trace|debug|info|warn|error|event)$'
+      has:
+        matches: key-not-attr
+        not:
+          follows:
+            stopBy: end
+            matches: text
+    - follows:
+        regex: '^!$'
+        follows:
+          regex: '(^|::)((trace|debug|info|warn|error)_)?span$'
+      has:
+        matches: key-not-attr
+    - follows:
+        regex: '^!$'
+        follows:
+          regex: '(^|::)root_span$'
+      has:
+        matches: key-not-attr
+        not:
+          matches: root-span-argument

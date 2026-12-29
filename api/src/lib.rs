@@ -82,7 +82,7 @@ use crate::{
         },
         handle_universal_inbox_job,
     },
-    observability::AuthenticatedRootSpanBuilder,
+    observability::{AuthenticatedRootSpanBuilder, attr},
     repository::Repository,
     universal_inbox::{
         UniversalInboxError,
@@ -757,7 +757,7 @@ impl<E: Display + Debug> OnFailure<E> for WorkerOnFailure {
         event!(
             parent: span,
             Level::ERROR,
-            done_in = format!("{} ms", latency.as_millis()),
+            { { attr::JOB_DONE_IN } = format!("{} ms", latency.as_millis()) },
             "{:?}", error
         );
     }

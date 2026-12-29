@@ -104,7 +104,8 @@ pub fn check_user_rate_limit(
         let retry_after_seconds = wait_time.as_secs_f64().ceil().max(1.0) as u64;
         warn!(
             { attr::USER_ID } = %user_id,
-            retry_after_seconds, "Request rejected: per-user rate limit exceeded"
+            { attr::RATE_LIMIT_RETRY_AFTER_SECONDS } = retry_after_seconds,
+            "Request rejected: per-user rate limit exceeded"
         );
         UniversalInboxError::TooManyRequests {
             retry_after_seconds,
@@ -174,7 +175,7 @@ pub fn resolve_client_ip(req: &HttpRequest) -> Option<IpAddr> {
             // the fix without logging the (personal) addresses themselves.
             warn!(
                 { attr::HTTP_X_FORWARDED_FOR_ENTRIES } = entries,
-                trusted_proxy_hops,
+                { attr::RATE_LIMIT_TRUSTED_PROXY_HOPS } = trusted_proxy_hops,
                 { attr::HTTP_X_FORWARDED_FOR_MASKED } = %mask_forwarded_for(chain),
                 "X-Forwarded-For has fewer entries than application.security.trusted_proxy_hops: \
                  request refused; lower trusted_proxy_hops to the number of proxies in front of the API"

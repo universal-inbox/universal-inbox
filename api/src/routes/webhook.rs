@@ -109,16 +109,16 @@ pub async fn push_notion_event(
             let forwarded_for = connection_info.realip_remote_addr().unwrap_or("unknown");
             if take_first_handshake(&NOTION_HANDSHAKE_LOGGED) {
                 warn!(
-                    verification_token = verification.verification_token,
-                    peer_address,
-                    forwarded_for,
+                    { attr::NOTION_VERIFICATION_TOKEN } = verification.verification_token,
+                    { attr::NETWORK_PEER_ADDRESS } = peer_address,
+                    { attr::CLIENT_ADDRESS } = forwarded_for,
                     "Received a Notion webhook verification token: paste it in Notion's Verify \
                      dialog, then set it as UNIVERSAL_INBOX__INTEGRATIONS__NOTION__SIGNING_SECRET"
                 );
             } else {
                 warn!(
-                    peer_address,
-                    forwarded_for,
+                    { attr::NETWORK_PEER_ADDRESS } = peer_address,
+                    { attr::CLIENT_ADDRESS } = forwarded_for,
                     "Received another Notion webhook verification request; its token is not \
                      logged. If Verify fails, restart the API and click Resend token in Notion"
                 );
@@ -147,7 +147,10 @@ pub async fn push_notion_event(
         }
         current_span.set_attribute(attr::NOTION_EVENT_OUTCOME, "rejected");
         current_span.set_attribute(attr::NOTION_EVENT_REJECT_REASON, reason);
-        warn!(reason, "Rejected unsigned/invalid Notion webhook");
+        warn!(
+            { attr::NOTION_EVENT_REJECT_REASON } = reason,
+            "Rejected unsigned/invalid Notion webhook"
+        );
         return Ok(HttpResponse::Unauthorized().finish());
     }
 
@@ -271,7 +274,10 @@ pub async fn push_slack_event(
         return Ok(HttpResponse::Unauthorized().finish());
     };
     if let Err(reason) = verify_slack_signature(&req, &body, &signing_secret.expose_secret().0) {
-        warn!(reason, "Rejected unsigned/invalid Slack webhook");
+        warn!(
+            { attr::SLACK_EVENT_REJECT_REASON } = reason,
+            "Rejected unsigned/invalid Slack webhook"
+        );
         return Ok(HttpResponse::Unauthorized().finish());
     }
 
@@ -295,9 +301,9 @@ pub async fn push_slack_event(
             current_span.set_attribute(attr::SLACK_TEAM_ID, team_id.to_string());
             current_span.set_attribute(attr::SLACK_EVENT_OUTCOME, "rate_limited");
             warn!(
-                ?team_id,
-                ?api_app_id,
-                ?minute_rate_limited,
+                { attr::SLACK_TEAM_ID } = %team_id,
+                { attr::SLACK_API_APP_ID } = %api_app_id,
+                { attr::SLACK_MINUTE_RATE_LIMITED } = ?minute_rate_limited,
                 "Slack pushed events are rate limited"
             );
         }
@@ -350,8 +356,8 @@ pub async fn push_slack_event(
                     current_span.set_attribute(attr::SLACK_EVENT_OUTCOME, "discarded");
                     current_span.set_attribute(attr::SLACK_EVENT_DISCARD_REASON, "invalid_payload");
                     warn!(
-                        ?team_id,
-                        ?event_id,
+                        { attr::SLACK_TEAM_ID } = %team_id,
+                        { attr::SLACK_EVENT_ID } = %event_id,
                         "Failed to parse Slack tokens_revoked event: {err}"
                     );
                 }

@@ -22,6 +22,8 @@ pub use universal_inbox::observability::attributes::{
 
 // OpenTelemetry semantic conventions
 pub const USER_ID: &str = "user.id";
+/// Field that `sentry-tracing` and `tracing-opentelemetry` read as the error of an event
+pub const ERROR: &str = "error";
 pub const ERROR_MESSAGE: &str = "error.message";
 /// Message and causes of an error logged as an `error` value: the JSON logs and
 /// the OTLP log bridge only print the `error` value's own message.
@@ -30,6 +32,8 @@ pub const ERROR_CHAIN: &str = "error.chain";
 pub const CORRELATION_ID: &str = "correlation.id";
 pub const HTTP_REQUEST_HEADER_ORIGIN: &str = "http.request.header.origin";
 pub const URL_PATH: &str = "url.path";
+pub const CLIENT_ADDRESS: &str = "client.address";
+pub const NETWORK_PEER_ADDRESS: &str = "network.peer.address";
 /// Declared by the `tracing-actix-web` root span
 pub const HTTP_STATUS_CODE: &str = "http.status_code";
 pub const MESSAGING_SYSTEM: &str = "messaging.system";
@@ -41,9 +45,11 @@ pub const DB_OPERATION_NAME: &str = "db.operation.name";
 pub const DB_NAMESPACE: &str = "db.namespace";
 
 // HTTP request forwarding and rate limiting
+pub const HTTP_REQUEST_HAS_AUTHORIZATION: &str = "http.request.has_authorization";
 pub const HTTP_X_FORWARDED_FOR_MASKED: &str = "http.x_forwarded_for.masked";
 pub const HTTP_X_FORWARDED_FOR_ENTRIES: &str = "http.x_forwarded_for.entries";
 pub const RATE_LIMIT_TRUSTED_PROXY_HOPS: &str = "rate_limit.trusted_proxy_hops";
+pub const RATE_LIMIT_RETRY_AFTER_SECONDS: &str = "rate_limit.retry_after_seconds";
 pub const LOGIN_THROTTLE_SCOPE: &str = "login_throttle.scope";
 
 pub const PANIC_LOCATION: &str = "panic.location";
@@ -62,6 +68,7 @@ pub const AUTH_PROVIDER_USER_ID: &str = "auth.provider_user_id";
 pub const AUTH_JWT_EXPIRES_AT: &str = "auth.jwt.exp";
 pub const AUTH_JWT_ISSUED_AT: &str = "auth.jwt.iat";
 pub const AUTH_JWT_AUDIENCE: &str = "auth.jwt.aud";
+pub const AUTH_JWT_EXPECTED_AUDIENCE: &str = "auth.jwt.expected_aud";
 pub const AUTH_TOKEN_ID: &str = "auth_token.id";
 pub const AUTH_TOKEN_IS_SESSION: &str = "auth_token.is_session";
 pub const AUTH_TOKEN_EXCLUDE_SESSION: &str = "auth_token.exclude_session";
@@ -74,6 +81,8 @@ pub const OAUTH_SCOPE_GRANTED: &str = "oauth.scope.granted";
 pub const OAUTH_SCOPE_REQUIRED: &str = "oauth.scope.required";
 pub const OAUTH_MINUTES_BEFORE_EXPIRY: &str = "oauth.minutes_before_expiry";
 pub const OAUTH_REVOKED_AT: &str = "oauth.revoked_at";
+pub const OAUTH_REVOKED_TOKENS_COUNT: &str = "oauth.revoked_tokens.count";
+pub const OAUTH_PROVIDER_ERROR: &str = "oauth.provider_error";
 pub const OAUTH_GRANT_REVOCATION_ID: &str = "oauth_grant_revocation.id";
 pub const OAUTH_GRANT_REVOCATION_CANCELLED: &str = "oauth_grant_revocation.cancelled";
 pub const OAUTH_GRANT_REVOCATION_MAX_COUNT: &str = "oauth_grant_revocation.max_count";
@@ -159,6 +168,8 @@ pub const JOB_NAME: &str = "job.name";
 pub const JOB_ATTEMPT: &str = "job.attempt";
 /// How a job execution ended: `success` or `failure`
 pub const JOB_OUTCOME: &str = "job.outcome";
+/// Same name as in the job success log of `apalis`
+pub const JOB_DONE_IN: &str = "done_in";
 /// State of the jobs counted in the queue length: `pending`, `running`, `failed` or `dead`
 pub const JOB_QUEUE_STATE: &str = "job.queue.state";
 /// Dead jobs selected (listed, or to requeue or delete) by a `dead-jobs` command
@@ -178,6 +189,7 @@ pub const EMAIL_SUBJECT: &str = "email.subject";
 
 // MCP server
 pub const MCP_TOOL_NAME: &str = "mcp.tool.name";
+pub const MCP_PROTOCOL_VERSION: &str = "mcp.protocol.version";
 pub const MCP_ALLOWED_ORIGINS: &str = "mcp.allowed_origins";
 pub const MCP_SUPPORTED_PROTOCOL_VERSIONS: &str = "mcp.supported_protocol_versions";
 
@@ -197,6 +209,7 @@ pub const LINEAR_ISSUE_ID: &str = "linear.issue.id";
 pub const GOOGLE_CALENDAR_RESPONSE_STATUS: &str = "google_calendar.response_status";
 
 // Slack
+pub const SLACK_API_APP_ID: &str = "slack.api_app.id";
 pub const SLACK_TEAM_ID: &str = "slack.team.id";
 pub const SLACK_USER_ID: &str = "slack.user.id";
 pub const SLACK_CHANNEL_ID: &str = "slack.channel.id";
@@ -207,12 +220,14 @@ pub const SLACK_MESSAGE_SUBTYPE: &str = "slack.message.subtype";
 /// `subtype` of a non-message event, eg. one slack-morphism does not model
 pub const SLACK_EVENT_SUBTYPE: &str = "slack.event.subtype";
 pub const SLACK_REACTION_NAME: &str = "slack.reaction.name";
+pub const SLACK_MINUTE_RATE_LIMITED: &str = "slack.minute_rate_limited";
 pub const SLACK_SYNC_TYPE: &str = "slack.sync_type";
 pub const SLACK_MESSAGE_SYNC_ENABLED: &str = "slack.message_sync_enabled";
 pub const SLACK_EVENT_ID: &str = "slack.event.id";
 pub const SLACK_EVENT_TYPE: &str = "slack.event.type";
 pub const SLACK_EVENT_OUTCOME: &str = "slack.event.outcome";
 pub const SLACK_EVENT_DISCARD_REASON: &str = "slack.event.discard_reason";
+pub const SLACK_EVENT_REJECT_REASON: &str = "slack.event.reject_reason";
 pub const SLACK_EVENT_QUEUE_REASON: &str = "slack.event.queue_reason";
 pub const SLACK_MESSAGE_OUTCOME: &str = "slack.message.outcome";
 pub const SLACK_MESSAGE_DISCARD_REASON: &str = "slack.message.discard_reason";
@@ -234,6 +249,7 @@ pub const NOTION_EVENT_TYPE: &str = "notion.event.type";
 pub const NOTION_EVENT_OUTCOME: &str = "notion.event.outcome";
 pub const NOTION_EVENT_DISCARD_REASON: &str = "notion.event.discard_reason";
 pub const NOTION_EVENT_REJECT_REASON: &str = "notion.event.reject_reason";
+pub const NOTION_VERIFICATION_TOKEN: &str = "notion.verification_token";
 pub const NOTION_UPDATED_BLOCKS_COUNT: &str = "notion.updated_blocks.count";
 pub const NOTION_MENTION_CANDIDATES_COUNT: &str = "notion.mention_candidates.count";
 pub const NOTION_SYNC_SEARCHED_PAGES_COUNT: &str = "notion.sync.searched_pages.count";

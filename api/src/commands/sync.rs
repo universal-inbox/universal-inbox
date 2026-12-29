@@ -47,7 +47,7 @@ pub async fn sync_notifications_for_all_users(
             Ok(_) => info!("{source_kind_string} notifications successfully synced"),
             Err(err) => {
                 error!(
-                    error = err as &dyn std::error::Error,
+                    { attr::ERROR } = err as &dyn std::error::Error,
                     { attr::ERROR_CHAIN } = %ErrorChain(err),
                     "Failed to sync {source_kind_string} notifications"
                 )
@@ -92,7 +92,7 @@ pub async fn sync_tasks_for_all_users(
             Ok(_) => info!("{source_kind_string} tasks successfully synced"),
             Err(err) => {
                 error!(
-                    error = err as &dyn std::error::Error,
+                    { attr::ERROR } = err as &dyn std::error::Error,
                     { attr::ERROR_CHAIN } = %ErrorChain(err),
                     "Failed to sync {source_kind_string} tasks"
                 )

@@ -166,7 +166,8 @@ impl SlackBridgeService {
             .await?;
         if result.is_none() {
             tracing::warn!(
-                %action_id, %user_id,
+                { attr::SLACK_BRIDGE_ACTION_ID } = %action_id,
+                { attr::USER_ID } = %user_id,
                 "Slack bridge action not marked as completed: action missing or in terminal state"
             );
         }
@@ -191,7 +192,8 @@ impl SlackBridgeService {
             .await?;
         if result.is_none() {
             tracing::warn!(
-                %action_id, %user_id,
+                { attr::SLACK_BRIDGE_ACTION_ID } = %action_id,
+                { attr::USER_ID } = %user_id,
                 "Slack bridge action not marked as failed: action missing or in terminal state"
             );
         }

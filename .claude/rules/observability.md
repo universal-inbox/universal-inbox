@@ -20,11 +20,16 @@ The API traces with `tracing` + OpenTelemetry. The source of truth is the module
 - Vendor attributes under the vendor name: `slack.*`, `stripe.*`, `linear.*`.
 - New key: add a constant to `attributes.rs` first. A key the domain crate records too is defined
   in [`src/observability/attributes.rs`](../../src/observability/attributes.rs) and re-exported.
-- Two rules check the keys. The ast-grep rule `trace-04-span-keys-from-attr` wants each
+- Three rules check the keys. The ast-grep rule `trace-04-span-keys-from-attr` wants each
   `#[instrument]` field written `{ attr::NAME }`. The dylint lint `ui_lints::span_key_not_attr`
   wants the first argument of `Span::record` and `set_attribute` to be a constant defined in an
-  `attributes` module, not a local variable holding one. Keys inside `info_span!` and the event
-  macros are checked in review only.
+  `attributes` module, not a local variable holding one. The ast-grep rule
+  `trace-06-macro-keys-from-attr` wants each key of the span and event macros written
+  `{ attr::NAME }`, never as a shorthand (`?error`, `%user_id`).
+  Fields passed to a wrapper macro of ours, such as `log_slack_event!`, and the keys of a macro
+  imported under another name are checked in review only.
+- After `target:` or `parent:`, an event macro reads a leading `{ .. }` as its field list, so the
+  keys go inside one: `error!(target: "t", { { attr::ERROR } = err }, "...")`.
 - Never put PII in span fields (e.g. `provider_user_id`, the email for Google).
   The dylint lint `ui_lints::pii_in_tracing` (`just check-dylint`) fails when a value read out of a
   `Pii` reaches a tracing macro, an `#[instrument]` field, `Span::record` or `set_attribute`, even
