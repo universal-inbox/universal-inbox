@@ -394,4 +394,61 @@ fn hashed(email: &Pii<String>) {
     info!("{:?}", hasher);
 }
 
+fn iterator_moved_by_pii(age: &Pii<usize>) {
+    let mut years = 0..150;
+    years.nth(*age.expose());
+    info!("{:?}", years);
+}
+
+fn compared_through_mutable_borrow(email: &Pii<String>) {
+    let mut status = String::from("active");
+    let same = email.expose().eq(&mut status);
+    info!("{} {}", status, same);
+}
+
+// An error can quote the text it was made from.
+fn error_of_parsed_pii(email: &Pii<String>) {
+    let _ = email.expose().parse::<u64>().map_err(|err| {
+        info!("{}", err);
+        err
+    });
+}
+
+fn pointer_write(email: &Pii<String>) {
+    let mut name = String::new();
+    unsafe { std::ptr::write(&mut name, email.expose().clone()) };
+    info!("{}", name);
+}
+
+fn closure_called_in_place(email: &Pii<String>) {
+    (|id: u64, address: &String| info!("{} {}", id, address))(42, email.expose());
+}
+
+fn field_of_tuple_literal(email: &Pii<String>) {
+    let mut address = String::new();
+    let mut message = String::new();
+    (&mut address, &mut message).0.push_str(email.expose());
+    info!("{}", address);
+    info!("{}", message);
+}
+
+fn tuple_assignment(email: &Pii<String>) {
+    let (mut id, mut address) = (0, String::new());
+    (id, address) = (42, email.expose().clone());
+    info!("{}", address);
+    info!("{}", id);
+}
+
+// The total can be made of the items: skipping it would miss a joined list of addresses.
+fn fold_over_pii(email: &Pii<String>) {
+    email
+        .expose()
+        .chars()
+        .fold(String::new(), |mut all, initial| {
+            all.push(initial);
+            info!("{}", all);
+            all
+        });
+}
+
 fn main() {}

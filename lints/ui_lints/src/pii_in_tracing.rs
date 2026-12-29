@@ -166,12 +166,19 @@ fn taint_from<'tcx>(cx: &LateContext<'tcx>, expr: &'tcx Expr<'tcx>, tainted: &mu
             }
             taint_filled_arguments(cx, expr, Some(receiver), args, tainted);
         }
-        ExprKind::Call(_, args) => taint_filled_arguments(cx, expr, None, args, tainted),
+        ExprKind::Call(called, args) => {
+            if let ExprKind::Closure(closure) = called.kind {
+                for (param, arg) in cx.tcx.hir_body(closure.body).params.iter().zip(args) {
+                    bind(cx, param.pat, arg, tainted);
+                }
+            }
+            taint_filled_arguments(cx, expr, None, args, tainted);
+        }
         _ => {}
     }
 }
 
-/// `mem::replace(&mut name, address)`, `address.clone_into(&mut copy)`: a standard library function
+/// `mem::replace(&mut name, address)`, `ptr::write(&mut name, address)`: a standard library function
 /// writes what it is given into its `&mut` arguments. A project function may take one for another
 /// reason, such as a database transaction.
 fn taint_filled_arguments<'tcx>(
@@ -189,7 +196,8 @@ fn taint_filled_arguments<'tcx>(
             .into_iter()
             .chain(args)
             .any(|source| source.hir_id != filled.hir_id && carries_pii(cx, source, tainted));
-        if filled_with_pii && is_mutable_ref(cx.typeck_results().expr_ty(filled)) {
+        let filled_ty = cx.typeck_results().expr_ty_adjusted(filled);
+        if filled_with_pii && (is_mutable_ref(filled_ty) || is_mutable_pointer(filled_ty)) {
             taint_written(cx, filled, tainted);
         }
     }
@@ -208,13 +216,15 @@ fn stores_arguments(cx: &LateContext<'_>, call: &Expr<'_>) -> bool {
     })
 }
 
-/// The methods of `Iterator` only read their arguments too: `names.iter_mut().any(|name| ..)`.
+/// The methods of `Iterator` only read their arguments too: `names.iter_mut().any(|name| ..)`. Not
+/// `nth`, whose argument decides where the iterator stops.
 fn is_std_lookup(cx: &LateContext<'_>, def_id: DefId) -> bool {
     is_std_named(cx, def_id, &LOOKUP_METHODS)
         || cx
             .tcx
             .trait_of_assoc(def_id)
             .is_some_and(|trait_id| cx.tcx.is_diagnostic_item(sym::Iterator, trait_id))
+            && !is_std_named(cx, def_id, &["nth"])
 }
 
 fn is_std_named(cx: &LateContext<'_>, def_id: DefId, names: &[&str]) -> bool {
@@ -365,20 +375,22 @@ fn taint_borrowed<'tcx>(cx: &LateContext<'tcx>, value: &Expr<'tcx>, tainted: &mu
     }
 }
 
-/// `&mut address` for `pair.0` after `let pair = (&mut address, 1)`, or for the field of a struct
-/// literal. Any other field is left out: marking `user` for `user.name` would report `user.id`.
+/// `&mut address` for `pair.0` after `let pair = (&mut address, 1)`, for `(&mut address, 1).0`, or
+/// for the field of a struct literal. Any other field is left out: marking `user` for `user.name`
+/// would report `user.id`.
 fn literal_field<'tcx>(
     cx: &LateContext<'tcx>,
-    base: &Expr<'tcx>,
+    base: &'tcx Expr<'tcx>,
     field: Ident,
 ) -> Option<&'tcx Expr<'tcx>> {
-    let Node::LetStmt(LetStmt {
-        init: Some(init), ..
-    }) = cx.tcx.parent_hir_node(local_of(base)?)
-    else {
-        return None;
+    let literal = match local_of(base) {
+        Some(local) => match cx.tcx.parent_hir_node(local) {
+            Node::LetStmt(LetStmt { init, .. }) => (*init)?,
+            _ => return None,
+        },
+        None => base,
     };
-    match init.kind {
+    match literal.kind {
         ExprKind::Tup(values) => values.get(field.as_str().parse::<usize>().ok()?),
         ExprKind::Struct(_, fields, _) => fields
             .iter()
@@ -428,6 +440,10 @@ fn holds_guard<'tcx>(cx: &LateContext<'tcx>, ty: ty::Ty<'tcx>) -> bool {
 
 fn is_mutable_ref(ty: ty::Ty<'_>) -> bool {
     matches!(ty.kind(), ty::Ref(_, _, Mutability::Mut))
+}
+
+fn is_mutable_pointer(ty: ty::Ty<'_>) -> bool {
+    matches!(ty.kind(), ty::RawPtr(_, Mutability::Mut))
 }
 
 fn local_of(expr: &Expr<'_>) -> Option<HirId> {
