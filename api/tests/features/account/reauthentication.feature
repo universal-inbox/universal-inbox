@@ -7,11 +7,11 @@ Feature: Confirming your identity before sensitive changes
 
     Background:
       Given the app lets users sign in with a password or a passkey
-      And a sign-in only counts as recent for a short time
-      And I have signed up with a password
+      And I have an account with a password
+      And I signed in with my password
 
     Scenario: Once the sign-in is no longer recent, sensitive operations ask for a new confirmation
-      When I wait until my sign-in is no longer recent
+      When 16 minutes pass after I signed in
       And I ask to change my email address
       Then the app asks me to sign in again
       When I ask to add a password
@@ -26,12 +26,12 @@ Feature: Confirming your identity before sensitive changes
       Then the app asks me to sign in again
 
     Scenario: Changing a name does not need a recent sign-in
-      When I wait until my sign-in is no longer recent
+      When 16 minutes pass after I signed in
       And I change my first name to "John" and keep my email address
       Then the app answers 200
 
     Scenario: Confirming with the password unlocks sensitive operations again
-      When I wait until my sign-in is no longer recent
+      When 16 minutes pass after I signed in
       And I confirm my identity with the password "Wrong-pasSword-5"
       Then the app answers 400
       When I ask to create an API token
@@ -48,7 +48,7 @@ Feature: Confirming your identity before sensitive changes
 
     Scenario: Confirming with a passkey unlocks sensitive operations again
       Given I have registered a passkey
-      When I wait until my sign-in is no longer recent
+      When 16 minutes pass after I signed in
       And I ask to create an API token
       Then the app asks me to sign in again
       When I start confirming my identity with a passkey
@@ -65,7 +65,7 @@ Feature: Confirming your identity before sensitive changes
       When I remove my passkey
       Then the app answers 200
       When I register another passkey on a new device
-      And I wait until my sign-in is no longer recent
+      And 16 minutes pass after I signed in
       And I finish confirming my identity with my first device
       Then the app answers a client error
       When I ask to create an API token
@@ -84,8 +84,8 @@ Feature: Confirming your identity before sensitive changes
 
     Background:
       Given the app lets users sign in with a password or a passkey
-      And a sign-in only counts as recent for a short time
-      And I have signed up with a password
+      And I have an account with a password
+      And I signed in with my password
 
     Scenario: A token created a moment ago still cannot create tokens, change the email or remove a method
       Given I have an API token

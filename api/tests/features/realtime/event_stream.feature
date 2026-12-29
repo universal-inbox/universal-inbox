@@ -87,5 +87,13 @@ Feature: The realtime event stream
       And my GitHub connection was scheduled for a sync
 
     Scenario: The syncs of a user without an open stream are not scheduled
-      When I wait two seconds, as long as two scheduling intervals
-      Then my GitHub connection was never scheduled for a sync
+      The app goes through the users one after the other. Once it announced a
+      second connection of the other user, it has finished a whole round.
+
+      Given another user is signed in
+      And that other user is connected to GitHub
+      And that other user has the event stream open
+      Then the syncs of the GitHub connection of that other user are announced on their stream
+      Given that other user is connected to Linear, syncing its tasks into the project Project2, due today
+      Then the syncs of the Linear connection of that other user are announced on their stream
+      And my GitHub connection was never scheduled for a sync

@@ -2,7 +2,6 @@ use std::str::FromStr;
 
 use cucumber::{Parameter, given, then, when};
 use pretty_assertions::{assert_eq, assert_ne};
-use tokio::time::{Duration, sleep};
 use wiremock::{Mock, ResponseTemplate, matchers::method, matchers::path};
 
 use universal_inbox::{
@@ -314,11 +313,6 @@ async fn i_renamed_the_task(world: &mut ApiWorld, title: String) {
         .unwrap();
     transaction.commit().await.unwrap();
     world.linear_tasks.task.as_mut().unwrap().title = title;
-}
-
-#[given("a second passes, so that what follows is dated after what exists")]
-async fn a_second_passes(_world: &mut ApiWorld) {
-    sleep(Duration::from_secs(1)).await;
 }
 
 #[given("Todoist accepts no call from the sync")]

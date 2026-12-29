@@ -30,7 +30,7 @@ use universal_inbox_api::{
     utils::cache::Cache,
 };
 
-use crate::common::{LazyMockServer, build_and_spawn, setup_test_env};
+use crate::common::{LazyMockServer, build_and_spawn, setup_test_env, wait::wait_for};
 
 // Re-export shared fixtures so rstest can resolve them by name in this module's fixtures
 pub use crate::common::test_db::TestDb;
@@ -514,8 +514,7 @@ pub async fn wait_for_notification(
     predicate: impl Fn(&Notification) -> bool,
     what: &str,
 ) {
-    let deadline = tokio::time::Instant::now() + EXPECT_TIMEOUT;
-    loop {
+    wait_for(EXPECT_TIMEOUT, async || {
         let mut transaction = app
             .repository
             .begin()
@@ -527,14 +526,12 @@ pub async fn wait_for_notification(
             .await
             .expect("Failed to read notification");
         if notification.as_ref().is_some_and(&predicate) {
-            return;
+            Ok(())
+        } else {
+            Err(format!("notification {notification_id} is not {what}"))
         }
-        assert!(
-            tokio::time::Instant::now() < deadline,
-            "Timed out waiting for notification {notification_id} to be {what}"
-        );
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
+    })
+    .await;
 }
 
 /// Navigate within the SPA by clicking an `<a>` link and assert an element is visible.

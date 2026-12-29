@@ -45,6 +45,7 @@ use crate::common::mailer::MailerStub;
 pub mod mailer;
 pub mod scenarios;
 pub mod test_db;
+pub mod wait;
 
 // ---------------------------------------------------------------------------
 // rstest fixtures (shared between API and browser tests)

@@ -1,7 +1,8 @@
+use std::time::Duration;
+
 use chrono::{DateTime, TimeDelta, Utc};
 use cucumber::{given, then, when};
 use pretty_assertions::assert_eq;
-use tokio::time::{Duration, sleep};
 use wiremock::{Mock, ResponseTemplate};
 
 use universal_inbox::{
@@ -23,7 +24,7 @@ use universal_inbox_api::repository::integration_connection::{
 };
 
 use crate::{
-    common::settings,
+    common::{settings, wait::wait_for},
     helpers::{
         integration_connection::{
             create_and_mock_integration_connection,
@@ -518,13 +519,14 @@ async fn i_ask_for_a_synchronous_sync(world: &mut ApiWorld) {
 }
 
 async fn wait_for_a_read_notification(world: &mut ApiWorld, request: SyncRequest) {
-    for _ in 0..=20 {
-        if list_read_notifications(world, request).await == 1 {
-            return;
-        }
-        sleep(Duration::from_millis(100)).await;
-    }
-    panic!("None of the notifications became read within two seconds");
+    wait_for(
+        Duration::from_secs(2),
+        async || match list_read_notifications(world, request).await {
+            1 => Ok(()),
+            count => Err(format!("{count} notifications are read, not 1")),
+        },
+    )
+    .await;
 }
 
 #[then("none of my notifications is read yet")]

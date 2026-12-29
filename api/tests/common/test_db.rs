@@ -20,6 +20,8 @@ use sqlx::{Connection, Executor, PgConnection, PgPool};
 
 use universal_inbox_api::configuration::DatabaseSettings;
 
+use super::wait::wait_for;
+
 static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 
 const DB_PREFIX: &str = "ui_test";
@@ -31,8 +33,8 @@ const TEMPLATE_LOCK_KEY: i64 = 0x5549_5F54_4D50_4C00;
 /// Advisory lock namespace for slot leases (two-argument form).
 const SLOT_LOCK_NAMESPACE: i32 = 0x5549_5F53;
 
-/// Attempts at `CREATE DATABASE ... TEMPLATE`, which can lose a race against autovacuum.
-const CREATE_ATTEMPTS: u32 = 3;
+/// How long to retry `CREATE DATABASE ... TEMPLATE`, which can lose a race against autovacuum.
+const CREATE_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// A leased test database. Dropping it releases the slot.
 pub struct TestDb {
@@ -303,21 +305,22 @@ async fn create_from_template(connection: &mut PgConnection, database: &str, tem
     // database, while `FILE_COPY` forces two cluster-wide immediate checkpoints per clone.
     let statement = format!(r#"CREATE DATABASE "{database}" TEMPLATE "{template}";"#);
 
-    for attempt in 1..=CREATE_ATTEMPTS {
+    wait_for(CREATE_TIMEOUT, async || {
         match connection
             .execute(sqlx::AssertSqlSafe(statement.as_str()))
             .await
         {
-            Ok(_) => return,
+            Ok(_) => Ok(()),
             // 55006 object_in_use: an autovacuum worker beat us to the template.
-            Err(error) if attempt < CREATE_ATTEMPTS && is_object_in_use(&error) => {
-                tokio::time::sleep(Duration::from_millis(200 * attempt as u64)).await;
-            }
+            Err(error) if is_object_in_use(&error) => Err(format!(
+                "cannot create {database} from template {template}: {error}"
+            )),
             Err(error) => {
                 panic!("Failed to create {database} from template {template}: {error}")
             }
         }
-    }
+    })
+    .await;
 }
 
 /// Records which template the slot was cloned from, so the next lease can skip recreating it.

@@ -1,5 +1,6 @@
 use std::time::SystemTime;
 
+use chrono::TimeDelta;
 use cucumber::{given, then, when};
 use email_address::EmailAddress;
 use openidconnect::AccessToken;
@@ -122,6 +123,27 @@ async fn sign_in_with_my_password(world: &mut ApiWorld) {
         });
     }
     world.sessions.open(copied);
+}
+
+fn grow_the_sessions_older(world: &mut ApiWorld, by: TimeDelta) {
+    let sessions = world.sessions.all_mut();
+    assert!(
+        !sessions.is_empty(),
+        "No session was opened in this scenario"
+    );
+    for session in sessions {
+        session.grow_older(by);
+    }
+}
+
+#[when("a second passes after I signed in")]
+fn a_second_passes_after_i_signed_in(world: &mut ApiWorld) {
+    grow_the_sessions_older(world, TimeDelta::seconds(1));
+}
+
+#[when(expr = "{int} minutes pass after I signed in")]
+fn minutes_pass_after_i_signed_in(world: &mut ApiWorld, minutes: i64) {
+    grow_the_sessions_older(world, TimeDelta::minutes(minutes));
 }
 
 #[given("I signed in with my password")]

@@ -62,6 +62,9 @@ align is tracked in `universal-inbox-y9bs`.
 - Wait for jobs, don't sleep. `the background jobs are all done` (fails on a dead or retrying
   job) or `the background jobs have all ended` plus the exact counts when a job is expected to
   fail (`api/tests/common/helpers/jobs.rs`). The test queue does not re-run waiting retries.
+  For any other state, `wait_for` (`api/tests/common/wait.rs`) polls until it holds; to make time
+  pass, backdate what is stored (`a second passes after I signed in`). TEST-05 (`just check-sg`)
+  refuses `sleep`, its variants and Playwright's `wait_for_timeout` in `api/tests/**`.
 - Exact errors. Assert the status and the message, never "any 4xx".
 - Mutate before reporting. Break the code the scenario covers, see the scenario go red on the
   assertion meant for it, restore, and check `git diff -- src` is empty. SQL in `sqlx::query!`
