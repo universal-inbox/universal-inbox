@@ -65,6 +65,7 @@ config = { version = "0.15.27", default-features = false, features = [
   "async",
 ] }
 csp = "3.0.0"
+css-inline = { version = "0.20.2", default-features = false }
 email_address = { workspace = true }
 enum-display = "0.2.1"
 format_serde_error = { version = "0.3.0", default-features = false, features = [
@@ -94,7 +95,8 @@ lettre = { version = "0.11.26", default-features = false, features = [
   "smtp-transport",
 ] }
 log = { workspace = true }
-mailgen = "0.4.2"
+mailgen = { version = "0.4.2", default-features = false }
+minijinja = "2.24.0"
 oauth2 = "5.0.0"
 once_cell = "1.21.4"
 openidconnect = { workspace = true }
