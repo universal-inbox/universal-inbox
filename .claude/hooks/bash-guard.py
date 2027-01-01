@@ -86,9 +86,9 @@ TAR_DIRECTORY_OPTIONS = {"-C", "--directory"}
 UNRESOLVED_NAME = re.compile(r"[*?\[\]{}$`~]")
 IN_PLACE_EDITORS = {"sed", "perl"}
 GIT_REMOVING_SUBCOMMANDS = {"rm", "mv"}
-PATCH_PATH = re.compile(r"^(?:\+\+\+|---) (?P<path>\S+)")
-PATCH_RENAME = re.compile(r"^(?:rename|copy) (?:from|to) (?P<path>\S+)")
-PATCH_HEADER = re.compile(r"^diff --git (?P<old>\S+) (?P<new>\S+)$")
+PATCH_NAMES = re.compile(r"^(?:\+\+\+|---|diff --git) \s*(?P<names>\S.*)")
+PATCH_RENAME = re.compile(r"^(?:rename|copy) (?:from|to|old|new) \s*(?P<names>\S.*)")
+QUOTED_NAME = re.compile(r'"(?:[^"\\]|\\(?:[abfnrtv"\\]|[0-3][0-7]{2}))*"')
 
 NO_VERIFY_FIX = (
     "Blocked: the pre-commit hook is a required gate, so `git commit --no-verify` / `-n` is refused. "
@@ -330,20 +330,28 @@ def redirect_targets(argv):
 def patched_paths(patch_files, cwd, strip):
     for patch_file in patch_files:
         try:
-            lines = (Path(cwd or PROJECT_DIR) / patch_file).read_text().splitlines()
+            lines = (Path(cwd or PROJECT_DIR) / patch_file).read_bytes().decode().split("\n")
         except (OSError, UnicodeDecodeError):
             continue
         for line in lines:
-            match = PATCH_PATH.match(line)
-            if match and match["path"] != "/dev/null":
-                yield from stripped(match["path"], strip)
+            match = PATCH_NAMES.match(line)
+            if match:
+                for path in patch_names(match["names"]):
+                    yield from stripped(path, strip)
             match = PATCH_RENAME.match(line)
             if match:
-                yield match["path"]
-            match = PATCH_HEADER.match(line)
-            if match:
-                for path in (match["old"], match["new"]):
-                    yield from stripped(path, strip)
+                # git strips one component less here: these names have no `a/` or `b/` prefix.
+                for path in patch_names(match["names"]):
+                    yield from stripped(path, max(strip - 1, 0))
+
+
+def patch_names(text):
+    """Every name `git apply` may read in the text after a patch line's keyword: quoted names
+    unquoted, and for a bare name, which may hold spaces, the text up to each blank."""
+    for quoted in QUOTED_NAME.findall(text):
+        yield quoted[1:-1].encode().decode("unicode_escape")
+    for blank in re.finditer(r"\s|$", text):
+        yield text[: blank.start()]
 
 
 def stripped(path, strip):
