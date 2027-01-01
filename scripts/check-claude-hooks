@@ -260,6 +260,46 @@ printf -- '--- deny.toml\n+++ deny.toml\n@@ -1 +1 @@\n-a\n+b\n' > "$fixtures/nop
 deny protected "git apply $fixtures/noprefix.patch"
 deny protected 'git -c user.name=x -C .claude rm settings.json'
 deny protected "git -C api apply $fixtures/protected.patch"
+allow "git apply --check $fixtures/protected.patch"
+allow "git apply --stat $fixtures/protected.patch"
+allow "git apply --numstat $fixtures/protected.patch"
+allow "git apply --summary $fixtures/protected.patch"
+allow "git apply $fixtures/protected.patch --check"
+allow "git apply --check --index -p1 $fixtures/protected.patch"
+allow "git -C api apply --check --directory=.. $fixtures/protected.patch"
+allow "devenv shell -- git apply --check $fixtures/protected.patch"
+allow 'git diff | git apply --check'
+allow 'git diff | git apply --check -'
+deny protected "git apply --check --apply $fixtures/protected.patch"
+deny protected "git apply --apply --check $fixtures/protected.patch"
+deny protected "git apply --stat --apply $fixtures/protected.patch"
+deny protected "git apply --numstat --apply $fixtures/protected.patch"
+deny protected "git apply --summary --apply $fixtures/protected.patch"
+deny protected "git apply --check --ap $fixtures/protected.patch"
+deny protected "git apply --check --no-check $fixtures/protected.patch"
+deny protected "git apply --exclude --check $fixtures/protected.patch"
+deny protected "git apply -- $fixtures/protected.patch --check"
+deny protected "git apply --check --build-fake-ancestor=.github/x $fixtures/protected.patch"
+deny protected "git apply $fixtures/protected.patch > --check"
+deny protected "git apply --check $fixtures/protected.patch 2>&1 --apply"
+deny protected "git apply --check $fixtures/protected.patch &>/dev/null --apply"
+deny protected "git apply --check \$flag $fixtures/protected.patch"
+deny protected "git apply --check $fixtures/protected.patch#x --apply"
+deny protected "git apply --check $fixtures/protected.patch && git apply $fixtures/protected.patch"
+deny protected "git apply --check $fixtures/protected.patch > clippy.toml"
+deny protected "git apply --check $fixtures/protected.patch ';' --apply"
+deny protected "git apply --stat $fixtures/protected.patch '&&' --apply"
+deny protected "git --no-pager>deny.toml apply --stat $fixtures/protected.patch"
+deny protected "env -i>clippy.toml git apply --check $fixtures/protected.patch"
+deny protected "X=1>clippy.toml git apply --check $fixtures/protected.patch"
+deny protected "env -S 'git apply --apply $fixtures/protected.patch' git apply --check $fixtures/protected.patch"
+deny protected "env -S perl -ni -e git apply --check $fixtures/protected.patch deny.toml"
+deny protected "GIT_TRACE=$root/clippy.toml git apply --check $fixtures/protected.patch"
+deny protected "git apply --check $fixtures/protected.patch '--apply'
+cat <<END
+don't
+END"
+deny protected "git apply $fixtures/protected.patch "$'\r'"--check"
 
 # A PreToolUse hook that is missing, crashes or times out lets the command through unless
 # the hook says otherwise, so every one of them must set onFailure to block.
