@@ -111,6 +111,8 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path-to-lcov: "./lcov.info"
+      - name: Check that line coverage does not drop
+        run: cargo llvm-cov report --fail-under-lines 50.4
 
   test-ui-web:
     name: Test web frontend
@@ -185,6 +187,8 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path-to-lcov: "./api/lcov.info"
+      - name: Check that line coverage does not drop
+        run: cd api && cargo llvm-cov report --fail-under-lines 78.9
 
   # build-docker-image:
   #   runs-on: ubuntu-latest
