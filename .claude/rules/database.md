@@ -97,7 +97,7 @@ is non-NULL, so run `data-encryption encrypt-plaintext` first.
 
 ## Cached values
 
-`TracedRedisCache` (`api/src/utils/cache.rs`) stores values as JSON, not the `cached` crate's
+`TracedRedisCache` (`crates/core/src/utils/cache.rs`) stores values as JSON, not the `cached` crate's
 default msgpack, which mis-decodes tagged serde enums (e.g. Slack blocks). Keep new cached types
 JSON-safe.
 

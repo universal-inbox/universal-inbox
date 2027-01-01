@@ -16,39 +16,48 @@ use universal_inbox::integration_connection::provider::{
 use url::Url;
 
 use crate::{
-    integrations::{
-        APP_USER_AGENT,
-        oauth2::{AccessToken, AuthorizationCode, ClientSecret, PkceVerifier, RefreshToken},
-    },
-    universal_inbox::UniversalInboxError,
+    error::IntegrationError,
+    oauth2::{AccessToken, AuthorizationCode, ClientSecret, PkceVerifier, RefreshToken},
+    utils::api::APP_USER_AGENT,
 };
 
+/// Token response without the tokens themselves.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SafeOAuthTokenResponse {
+    /// Token type, usually `Bearer`.
     pub token_type: Option<String>,
+    /// Lifetime of the access token, in seconds.
     pub expires_in: Option<i64>,
     #[serde(flatten)]
+    /// Every other field of the response.
     pub extra: Value,
 }
 
 /// Response from a token exchange or refresh operation.
 #[derive(Debug, Clone, Deserialize)]
 pub struct OAuthTokenResponse {
+    /// The access token.
     pub access_token: SecretBox<AccessToken>,
+    /// The refresh token, when the provider gives one.
     pub refresh_token: Option<SecretBox<RefreshToken>>,
+    /// Token type, usually `Bearer`.
     pub token_type: Option<String>,
+    /// Lifetime of the access token, in seconds.
     pub expires_in: Option<i64>,
     #[serde(flatten)]
+    /// Every other field of the response.
     pub extra: Value,
 }
 
 impl OAuthTokenResponse {
+    /// When the access token expires, counted from now.
     pub fn expires_at(&self) -> Option<DateTime<Utc>> {
         self.expires_in
             .and_then(TimeDelta::try_seconds)
             .map(|delta| Utc::now() + delta)
     }
 
+    /// The response without its tokens.
     pub fn as_safe_token_response(&self) -> SafeOAuthTokenResponse {
         SafeOAuthTokenResponse {
             token_type: self.token_type.clone(),
@@ -67,7 +76,7 @@ pub enum TokenRevocationError {
     /// The access token expired: refresh it, then revoke again.
     AccessTokenExpired(String),
     /// Any other failure (network, provider outage): retry later.
-    Failed(UniversalInboxError),
+    Failed(IntegrationError),
 }
 
 impl std::fmt::Display for TokenRevocationError {
@@ -82,19 +91,26 @@ impl std::fmt::Display for TokenRevocationError {
 
 /// Configuration for an OAuth2 provider that manages its own token lifecycle.
 pub trait OAuth2Provider: Send + Sync + std::fmt::Debug {
+    /// The integration this provider belongs to.
     fn provider_kind(&self) -> IntegrationProviderKind;
+    /// Page where the user agrees to the connection.
     fn authorize_url(&self) -> &Url;
+    /// Endpoint exchanging and refreshing tokens.
     fn token_url(&self) -> &Url;
+    /// Id of our OAuth2 application.
     fn client_id(&self) -> &str;
+    /// Secret of our OAuth2 application.
     fn client_secret(&self) -> &SecretBox<ClientSecret>;
+    /// Scopes asked to the user.
     fn required_scopes(&self) -> &[String];
+    /// Whether the provider accepts PKCE.
     fn supports_pkce(&self) -> bool;
 
     /// Parse the token response and extract registered scopes.
     fn extract_registered_scopes(
         &self,
         raw_response: &Value,
-    ) -> Result<Vec<String>, UniversalInboxError>;
+    ) -> Result<Vec<String>, IntegrationError>;
 
     /// Parse the token response and extract the provider user ID (if available).
     fn extract_provider_user_id(&self, raw_response: &Value) -> Option<String>;
@@ -146,9 +162,9 @@ pub trait OAuth2Provider: Send + Sync + std::fmt::Debug {
     /// Parse the raw token endpoint response body into an `OAuthTokenResponse`.
     /// Default implementation parses standard OAuth2 JSON; providers with
     /// non-standard response shapes (e.g. Slack v2) can override.
-    fn parse_token_response(&self, body: &str) -> Result<OAuthTokenResponse, UniversalInboxError> {
+    fn parse_token_response(&self, body: &str) -> Result<OAuthTokenResponse, IntegrationError> {
         serde_json::from_str(body)
-            .map_err(|err| UniversalInboxError::from_json_serde_error(err, body.to_string()))
+            .map_err(|err| IntegrationError::from_json_serde_error(err, body.to_string()))
     }
 
     /// Endpoint revoking a grant at the provider, called when a user
@@ -196,11 +212,9 @@ pub trait OAuth2Provider: Send + Sync + std::fmt::Debug {
                 "Token revocation answered with status {status}: {body}"
             )));
         }
-        Err(TokenRevocationError::Failed(
-            UniversalInboxError::Unexpected(anyhow::anyhow!(
-                "Token revocation failed with status {status}: {body}"
-            )),
-        ))
+        Err(TokenRevocationError::Failed(IntegrationError::Unexpected(
+            anyhow::anyhow!("Token revocation failed with status {status}: {body}"),
+        )))
     }
 
     /// Return a copy of the raw provider response with secret material stripped
@@ -230,11 +244,13 @@ pub struct OAuth2FlowService {
 }
 
 impl OAuth2FlowService {
+    /// Where the provider sends the user back.
     pub fn redirect_uri(&self) -> &Url {
         &self.redirect_uri
     }
 
-    pub fn new(redirect_uri: Url) -> Result<OAuth2FlowService, UniversalInboxError> {
+    /// Builds the service, with its own HTTP client.
+    pub fn new(redirect_uri: Url) -> Result<OAuth2FlowService, IntegrationError> {
         let reqwest_client = reqwest_middleware::reqwest::Client::builder()
             .user_agent(APP_USER_AGENT)
             .connect_timeout(Duration::from_secs(5))
@@ -251,12 +267,13 @@ impl OAuth2FlowService {
         })
     }
 
+    /// Exchanges the authorization code for the tokens.
     pub async fn exchange_code_for_token(
         &self,
         provider: &dyn OAuth2Provider,
         code: &SecretBox<AuthorizationCode>,
         pkce_verifier: Option<&SecretBox<PkceVerifier>>,
-    ) -> Result<OAuthTokenResponse, UniversalInboxError> {
+    ) -> Result<OAuthTokenResponse, IntegrationError> {
         let client_secret = provider.client_secret().expose_secret().as_str();
         let mut params = HashMap::new();
         params.insert("grant_type", "authorization_code");
@@ -294,7 +311,7 @@ impl OAuth2FlowService {
             .context("Failed to read token exchange response body")?;
 
         if !status.is_success() {
-            return Err(UniversalInboxError::Unexpected(anyhow::anyhow!(
+            return Err(IntegrationError::Unexpected(anyhow::anyhow!(
                 "Token exchange failed with status {status}: {body}"
             )));
         }
@@ -308,7 +325,7 @@ impl OAuth2FlowService {
         &self,
         provider: &dyn OAuth2Provider,
         access_token: &AccessToken,
-    ) -> Result<Option<String>, UniversalInboxError> {
+    ) -> Result<Option<String>, IntegrationError> {
         let Some(provider_user_id_url) = provider.provider_user_id_url() else {
             return Ok(None);
         };
@@ -334,18 +351,18 @@ impl OAuth2FlowService {
             .context("Failed to read provider user ID response body")?;
 
         if !status.is_success() {
-            return Err(UniversalInboxError::Unexpected(anyhow::anyhow!(
+            return Err(IntegrationError::Unexpected(anyhow::anyhow!(
                 "Provider user ID request failed with status {status}: {body}"
             )));
         }
 
         let response: Value = serde_json::from_str(&body)
-            .map_err(|err| UniversalInboxError::from_json_serde_error(err, body.clone()))?;
+            .map_err(|err| IntegrationError::from_json_serde_error(err, body.clone()))?;
         provider
             .parse_provider_user_id_response(&response)
             .map(Some)
             .ok_or_else(|| {
-                UniversalInboxError::Unexpected(anyhow::anyhow!(
+                IntegrationError::Unexpected(anyhow::anyhow!(
                     "No provider user ID in the response of {provider_user_id_url}"
                 ))
             })
@@ -382,11 +399,13 @@ impl OAuth2FlowService {
         provider.check_revocation_response(status, &body)
     }
 
+    /// Gets a new access token. A refresh token the provider rejects for good is an
+    /// [`OAuth2InvalidGrant`](IntegrationError::OAuth2InvalidGrant) error.
     pub async fn refresh_access_token(
         &self,
         provider: &dyn OAuth2Provider,
         refresh_token: &RefreshToken,
-    ) -> Result<OAuthTokenResponse, UniversalInboxError> {
+    ) -> Result<OAuthTokenResponse, IntegrationError> {
         let client_secret = provider.client_secret().expose_secret().as_str();
         let params = HashMap::from([
             ("grant_type", "refresh_token"),
@@ -428,9 +447,9 @@ impl OAuth2FlowService {
                 && error_body.is_terminal_refresh_error()
             {
                 let detail = error_body.error_description.unwrap_or_default();
-                return Err(UniversalInboxError::OAuth2InvalidGrant(detail));
+                return Err(IntegrationError::OAuth2InvalidGrant(detail));
             }
-            return Err(UniversalInboxError::Unexpected(anyhow::anyhow!(
+            return Err(IntegrationError::Unexpected(anyhow::anyhow!(
                 "Token refresh failed with status {status}: {body}"
             )));
         }
@@ -511,7 +530,7 @@ mod tests {
         fn extract_registered_scopes(
             &self,
             _raw_response: &Value,
-        ) -> Result<Vec<String>, UniversalInboxError> {
+        ) -> Result<Vec<String>, IntegrationError> {
             Ok(vec![])
         }
         fn extract_provider_user_id(&self, _raw_response: &Value) -> Option<String> {
@@ -525,7 +544,7 @@ mod tests {
         }
     }
 
-    async fn refresh_with_response(template: ResponseTemplate) -> UniversalInboxError {
+    async fn refresh_with_response(template: ResponseTemplate) -> IntegrationError {
         let server = MockServer::start().await;
         Mock::given(method("POST"))
             .and(path("/token"))
@@ -552,7 +571,7 @@ mod tests {
         });
         let err = refresh_with_response(ResponseTemplate::new(400).set_body_json(body)).await;
         match err {
-            UniversalInboxError::OAuth2InvalidGrant(detail) => {
+            IntegrationError::OAuth2InvalidGrant(detail) => {
                 assert_eq!(detail, "Token has been revoked");
             }
             other => panic!("expected OAuth2InvalidGrant, got {other:?}"),
@@ -563,7 +582,7 @@ mod tests {
     async fn test_refresh_invalid_grant_without_description() {
         let body = serde_json::json!({ "error": "invalid_grant" });
         let err = refresh_with_response(ResponseTemplate::new(400).set_body_json(body)).await;
-        assert!(matches!(err, UniversalInboxError::OAuth2InvalidGrant(s) if s.is_empty()));
+        assert!(matches!(err, IntegrationError::OAuth2InvalidGrant(s) if s.is_empty()));
     }
 
     #[tokio::test]
@@ -574,7 +593,7 @@ mod tests {
         });
         let err = refresh_with_response(ResponseTemplate::new(400).set_body_json(body)).await;
         assert!(
-            matches!(&err, UniversalInboxError::OAuth2InvalidGrant(s) if s == "Refresh token revoked"),
+            matches!(&err, IntegrationError::OAuth2InvalidGrant(s) if s == "Refresh token revoked"),
             "Linear's revoked refresh token must be terminal, got {err:?}"
         );
     }
@@ -587,7 +606,7 @@ mod tests {
         });
         let err = refresh_with_response(ResponseTemplate::new(400).set_body_json(body)).await;
         assert!(
-            matches!(err, UniversalInboxError::Unexpected(_)),
+            matches!(err, IntegrationError::Unexpected(_)),
             "non-invalid_grant 4xx must not flip to OAuth2InvalidGrant, got {err:?}"
         );
     }
@@ -597,7 +616,7 @@ mod tests {
         let body = serde_json::json!({ "error": "server_error" });
         let err = refresh_with_response(ResponseTemplate::new(500).set_body_json(body)).await;
         assert!(
-            matches!(err, UniversalInboxError::Unexpected(_)),
+            matches!(err, IntegrationError::Unexpected(_)),
             "5xx must not flip to OAuth2InvalidGrant, got {err:?}"
         );
     }

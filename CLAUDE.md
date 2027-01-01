@@ -2,13 +2,14 @@
 
 Universal Inbox centralizes notifications and tasks from GitHub, Linear, Slack, Notion, Todoist,
 TickTick and Google Mail/Calendar/Drive into one inbox. All-Rust cargo workspace: shared domain
-crate (`src/`), Actix-web API (`api/`), Dioxus WASM frontend (`web/`).
+crate (`src/`), core crate the integrations build on (`crates/core/`), Actix-web API (`api/`), Dioxus
+WASM frontend (`web/`).
 
 ## Commands
 
 ```bash
-just check-all                    # lint + compile api, web and the domain crate (`just check`: domain crate only)
-just test "<filter>" [RUST_LOG]   # domain crate tests; `cd api && just test` / `cd web && just test` for the others
+just check-all                    # lint + compile api, web and the domain crate (`just check`: domain and core crates only)
+just test "<filter>" [RUST_LOG]   # domain and core crate tests; `cd api && just test` / `cd web && just test` for the others
 just api test-browser [filter]    # Playwright scenarios; rebuilds web/public first
 just run-detached                 # start Postgres + Redis headless (`just run` needs a TTY)
 just start <process>              # ui-api, ui-workers, ui-web, ...; also `just stop`, `just logs`, `just status`
@@ -57,8 +58,8 @@ matches the files they change:
 - [`api.md`](.claude/rules/api.md): `api/src/routes/`, `api/src/universal_inbox/`, `api/src/mcp/`, `api/src/billing/`
 - [`database.md`](.claude/rules/database.md): `api/src/repository/`, `api/migrations/`, `api/.sqlx/`
 - [`frontend.md`](.claude/rules/frontend.md): `web/`
-- [`integrations.md`](.claude/rules/integrations.md): `api/src/integrations/`, `api/src/jobs/`, `src/third_party/`, `web/src/components/integrations/`
-- [`observability.md`](.claude/rules/observability.md): `api/src/`
+- [`integrations.md`](.claude/rules/integrations.md): `api/src/integrations/`, `api/src/jobs/`, `crates/core/`, `src/third_party/`, `web/src/components/integrations/`
+- [`observability.md`](.claude/rules/observability.md): `api/src/`, `crates/core/`
 - [`testing.md`](.claude/rules/testing.md): `api/tests/`
 
 Put a new convention in the rule of its area. `.claude/sessions/` and `.claude/docs/archive/`

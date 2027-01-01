@@ -14,20 +14,14 @@
 //! tracing event macros, `span.set_attribute(attr::SLACK_TEAM_ID, ...)` and
 //! `span.record(attr::SYNC_ITEMS_COUNT, ...)` elsewhere.
 
-/// Defined in the domain crate, which records them too
-pub use universal_inbox::observability::attributes::{
-    ERROR_TYPE, HTTP_REQUEST_METHOD, HTTP_RESPONSE_STATUS_CODE, OTEL_KIND, OTEL_NAME,
-    OTEL_STATUS_CODE, SERVER_ADDRESS, URL_TEMPLATE,
+/// Defined in the core crate, which shares them with the integrations
+pub use universal_inbox_core::observability::attributes::{
+    DB_NAMESPACE, DB_OPERATION_NAME, DB_SYSTEM_NAME, ERROR, ERROR_CHAIN, ERROR_MESSAGE, ERROR_TYPE,
+    HTTP_REQUEST_METHOD, HTTP_RESPONSE_STATUS_CODE, OTEL_KIND, OTEL_NAME, OTEL_STATUS_CODE,
+    SERVER_ADDRESS, URL_TEMPLATE, USER_ID,
 };
 
 // OpenTelemetry semantic conventions
-pub const USER_ID: &str = "user.id";
-/// Field that `sentry-tracing` and `tracing-opentelemetry` read as the error of an event
-pub const ERROR: &str = "error";
-pub const ERROR_MESSAGE: &str = "error.message";
-/// Message and causes of an error logged as an `error` value: the JSON logs and
-/// the OTLP log bridge only print the `error` value's own message.
-pub const ERROR_CHAIN: &str = "error.chain";
 // Trace id handed to clients on server errors to match a report with logs
 pub const CORRELATION_ID: &str = "correlation.id";
 pub const HTTP_REQUEST_HEADER_ORIGIN: &str = "http.request.header.origin";
@@ -40,9 +34,6 @@ pub const MESSAGING_SYSTEM: &str = "messaging.system";
 pub const MESSAGING_DESTINATION_NAME: &str = "messaging.destination.name";
 pub const MESSAGING_OPERATION_TYPE: &str = "messaging.operation.type";
 pub const MESSAGING_MESSAGE_ID: &str = "messaging.message.id";
-pub const DB_SYSTEM_NAME: &str = "db.system.name";
-pub const DB_OPERATION_NAME: &str = "db.operation.name";
-pub const DB_NAMESPACE: &str = "db.namespace";
 
 // HTTP request forwarding and rate limiting
 pub const HTTP_REQUEST_HAS_AUTHORIZATION: &str = "http.request.has_authorization";

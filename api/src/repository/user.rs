@@ -1842,10 +1842,10 @@ fn encrypt_user_email(
     email: &Pii<EmailAddress>,
     user_id: Uuid,
 ) -> Result<Vec<u8>, UniversalInboxError> {
-    data_keyring()?.encrypt(
+    Ok(data_keyring()?.encrypt(
         email.expose().as_str().as_bytes(),
         &aad(USER_EMAIL_AAD, user_id),
-    )
+    )?)
 }
 
 fn decrypt_user_email(
@@ -1861,7 +1861,7 @@ fn decrypt_user_email(
 /// Blind index of an email address, stored in `"user".email_hash` to look users up by
 /// email and keep emails unique (case-insensitive)
 pub fn user_email_hash(email: &Pii<EmailAddress>) -> Result<String, UniversalInboxError> {
-    data_keyring()?.email_blind_index(email.expose().as_str())
+    Ok(data_keyring()?.email_blind_index(email.expose().as_str())?)
 }
 
 const AUTH_ID_TOKEN_AAD: &str = "user_auth.auth_id_token";
@@ -1870,10 +1870,10 @@ fn encrypt_auth_id_token(
     auth_id_token: &AuthIdToken,
     user_auth_id: Uuid,
 ) -> Result<Vec<u8>, UniversalInboxError> {
-    data_keyring()?.encrypt(
+    Ok(data_keyring()?.encrypt(
         auth_id_token.expose_secret().as_bytes(),
         &aad(AUTH_ID_TOKEN_AAD, user_auth_id),
-    )
+    )?)
 }
 
 /// Decrypt `user_auth.auth_id_token_enc`, failing when it is missing

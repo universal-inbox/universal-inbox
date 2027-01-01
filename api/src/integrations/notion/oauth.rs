@@ -15,9 +15,10 @@ use universal_inbox::{
 };
 use url::Url;
 
-use crate::{
-    integrations::oauth2::{AccessToken, ClientSecret, RefreshToken, provider::OAuth2Provider},
-    universal_inbox::UniversalInboxError,
+use universal_inbox_core::error::IntegrationError;
+
+use crate::integrations::oauth2::{
+    AccessToken, ClientSecret, RefreshToken, provider::OAuth2Provider,
 };
 
 pub struct NotionOAuth2Provider {
@@ -146,7 +147,7 @@ impl OAuth2Provider for NotionOAuth2Provider {
     fn extract_registered_scopes(
         &self,
         _raw_response: &Value,
-    ) -> Result<Vec<String>, UniversalInboxError> {
+    ) -> Result<Vec<String>, IntegrationError> {
         Ok(vec![])
     }
 

@@ -46,6 +46,9 @@ clean-test-db:
 test test-filter="" $RUST_LOG="info":
     cargo nextest run -E 'not binary(browser_features)' --color always {{test-filter}}
 
+test-coverage:
+    cargo llvm-cov nextest -p universal-inbox-api -p universal-inbox-core --all-features --lcov --output-path lcov.info --profile ci
+
 test-browser test-filter="" $RUST_LOG="info":
     #!/usr/bin/env bash
 

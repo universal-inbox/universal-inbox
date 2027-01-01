@@ -1,5 +1,4 @@
-use anyhow::{Error, anyhow};
-use format_serde_error::SerdeError;
+use universal_inbox_core::error::{IntegrationError, fmt_error_chain};
 use url::ParseError;
 use uuid::Uuid;
 use validator::ValidationErrors;
@@ -16,22 +15,9 @@ pub mod task;
 pub mod third_party;
 pub mod user;
 
-fn error_chain_fmt(
-    e: &impl std::error::Error,
-    f: &mut std::fmt::Formatter<'_>,
-) -> std::fmt::Result {
-    writeln!(f, "{e}\n")?;
-    let mut current = e.source();
-    while let Some(cause) = current {
-        writeln!(f, "Caused by:\n\t{cause}")?;
-        current = cause.source();
-    }
-    Ok(())
-}
-
 impl std::fmt::Debug for UniversalInboxError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        error_chain_fmt(self, f)
+        fmt_error_chain(self, f)
     }
 }
 
@@ -170,6 +156,24 @@ impl UniversalInboxError {
     }
 }
 
+impl From<IntegrationError> for UniversalInboxError {
+    fn from(error: IntegrationError) -> Self {
+        match error {
+            IntegrationError::InvalidInputData { user_error } => Self::InvalidInputData {
+                source: None,
+                user_error,
+            },
+            IntegrationError::UnsupportedAction(action) => Self::UnsupportedAction(action),
+            IntegrationError::ItemNotFound(item) => Self::ItemNotFound(item),
+            IntegrationError::Forbidden(reason) => Self::Forbidden(reason),
+            IntegrationError::Recoverable(error) => Self::Recoverable(error),
+            IntegrationError::OAuth2InvalidGrant(detail) => Self::OAuth2InvalidGrant(detail),
+            IntegrationError::Host(error) => error.downcast().unwrap_or_else(Self::Unexpected),
+            IntegrationError::Unexpected(error) => Self::Unexpected(error),
+        }
+    }
+}
+
 /// HTTP-status class for [`UniversalInboxError::UpstreamServiceError`]. Keeps
 /// the status decision in the producing subsystem while the core type stays
 /// free of `actix` / `http` imports.
@@ -215,17 +219,6 @@ impl UniversalInboxError {
             | UniversalInboxError::OAuth2InvalidGrant(_)
             | UniversalInboxError::EmailDisabled
             | UniversalInboxError::Unexpected(_) => false,
-        }
-    }
-
-    pub fn from_json_serde_error(serde_error: serde_json::Error, input: String) -> Self {
-        if serde_error.to_string().starts_with("missing field") {
-            UniversalInboxError::Unexpected(anyhow!("{serde_error}: {input}"))
-        } else {
-            UniversalInboxError::Unexpected(<SerdeError as Into<Error>>::into(SerdeError::new(
-                input,
-                serde_error,
-            )))
         }
     }
 

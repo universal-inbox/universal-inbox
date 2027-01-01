@@ -1,3 +1,5 @@
+//! HTTP client of the integrations.
+
 use std::{sync::Arc, time::Duration};
 
 use anyhow::Context;
@@ -21,21 +23,30 @@ use reqwest_tracing::{
 use serde::{Serialize, de::DeserializeOwned};
 use thiserror::Error;
 
-use crate::universal_inbox::UniversalInboxError;
+use crate::error::IntegrationError;
 
-pub static APP_USER_AGENT: &str = concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"),);
+/// User agent of every outbound request. It names the service, not this crate.
+pub static APP_USER_AGENT: &str = concat!("universal-inbox-api/", env!("CARGO_PKG_VERSION"));
 
+/// Why an HTTP call failed.
 #[derive(Error, Debug)]
 pub enum ApiClientError {
+    /// The request could not be sent, or the server answered with an error status.
     #[error("Network error: {0}")]
     NetworkError(#[from] reqwest_middleware::reqwest::Error),
 
+    /// The server asked to slow down.
     #[error("Rate limit exceeded: {message}")]
-    RateLimitError { message: String },
+    RateLimitError {
+        /// What the server answered.
+        message: String,
+    },
 
+    /// A middleware of the client failed.
     #[error("Middleware error: {0}")]
     MiddlewareError(#[from] MiddlewareError),
 
+    /// The response is not the expected JSON.
     #[error("Json parsing error: {0}")]
     JsonParsingError(#[from] SerdeError),
 
@@ -43,33 +54,40 @@ pub enum ApiClientError {
         "Upstream returned non-JSON response ({content_type}, status {status}). \
          The service may be temporarily unavailable. First bytes: {body_preview}"
     )]
+    /// The response is not JSON at all, typically an HTML error page.
     NonJsonResponse {
+        /// HTTP status of the response.
         status: u16,
+        /// Content type of the response, `<missing>` without one.
         content_type: String,
+        /// First characters of the body.
         body_preview: String,
     },
 
+    /// Any other failure.
     #[error(transparent)]
     Unexpected(#[from] anyhow::Error),
 }
 
 impl ApiClientError {
+    /// A [`RateLimitError`](Self::RateLimitError) with this message.
     pub fn rate_limit_error(message: String) -> Self {
         Self::RateLimitError { message }
     }
 
+    /// The error of a response `input` that is not the expected JSON.
     pub fn from_json_serde_error(serde_error: serde_json::Error, input: String) -> Self {
         ApiClientError::JsonParsingError(SerdeError::new(input.clone(), serde_error))
     }
 }
 
-// Trait for detecting rate limits from HTTP responses
+/// Detects rate limits from HTTP responses.
 pub trait RateLimitDetector: Send + Sync {
     /// Check if the response indicates a rate limit
     fn is_rate_limit_response(&self, response: &Response) -> bool;
 }
 
-// Default implementation that checks for 429 status code
+/// Reads a 429 status as a rate limit.
 #[derive(Debug, Clone)]
 pub struct DefaultRateLimitDetector;
 
@@ -97,9 +115,11 @@ impl RetryableStrategy for RateLimitRetryableStrategy {
     }
 }
 
+/// Client whose connections several [`ApiClient`]s can share.
 pub type HttpClient = reqwest_middleware::reqwest::Client;
 
-pub fn build_http_client(default_headers: HeaderMap) -> Result<HttpClient, UniversalInboxError> {
+/// Builds a client sending `default_headers` and [`APP_USER_AGENT`] with each request.
+pub fn build_http_client(default_headers: HeaderMap) -> Result<HttpClient, IntegrationError> {
     Ok(HttpClient::builder()
         .default_headers(default_headers)
         .user_agent(APP_USER_AGENT)
@@ -122,6 +142,7 @@ impl Middleware for RequestHeadersMiddleware {
     }
 }
 
+/// JSON client that traces each call and retries the transient failures.
 pub struct ApiClient {
     rate_limit_detector: Arc<dyn RateLimitDetector>,
     client: ClientWithMiddleware,
@@ -159,11 +180,13 @@ impl JsonBody {
 }
 
 impl ApiClient {
+    /// Builds a client that reads a 429 status as a rate limit. `known_paths` are the URL templates
+    /// naming the spans; retries stop after `max_retry_duration` (none when it is zero).
     pub fn build<Paths, Path>(
         default_headers: HeaderMap,
         known_paths: Paths,
         max_retry_duration: Duration,
-    ) -> Result<Self, UniversalInboxError>
+    ) -> Result<Self, IntegrationError>
     where
         Paths: IntoIterator<Item = Path>,
         Path: Into<String>,
@@ -176,12 +199,13 @@ impl ApiClient {
         )
     }
 
+    /// Same as [`build`](Self::build), with another way to detect rate limits.
     pub fn with_rate_limit_detector<Paths, Path>(
         default_headers: HeaderMap,
         known_paths: Paths,
         max_retry_duration: Duration,
         rate_limit_detector: Arc<dyn RateLimitDetector>,
-    ) -> Result<Self, UniversalInboxError>
+    ) -> Result<Self, IntegrationError>
     where
         Paths: IntoIterator<Item = Path>,
         Path: Into<String>,
@@ -202,7 +226,7 @@ impl ApiClient {
         request_headers: HeaderMap,
         known_paths: Paths,
         max_retry_duration: Duration,
-    ) -> Result<Self, UniversalInboxError>
+    ) -> Result<Self, IntegrationError>
     where
         Paths: IntoIterator<Item = Path>,
         Path: Into<String>,
@@ -222,7 +246,7 @@ impl ApiClient {
         known_paths: Paths,
         max_retry_duration: Duration,
         rate_limit_detector: Arc<dyn RateLimitDetector>,
-    ) -> Result<Self, UniversalInboxError>
+    ) -> Result<Self, IntegrationError>
     where
         Paths: IntoIterator<Item = Path>,
         Path: Into<String>,
@@ -297,6 +321,7 @@ impl ApiClient {
         })
     }
 
+    /// Sends a GET request and parses the JSON response.
     pub async fn get<R: DeserializeOwned, U: IntoUrl>(&self, url: U) -> Result<R, ApiClientError> {
         let response = self
             .handle_response(self.client.get(url).send().await)
@@ -304,6 +329,7 @@ impl ApiClient {
         response.parse_json()
     }
 
+    /// Sends a POST request and parses the JSON response.
     pub async fn post<R: DeserializeOwned, U: IntoUrl, T: Serialize + ?Sized>(
         &self,
         url: U,
@@ -317,6 +343,7 @@ impl ApiClient {
         self.handle_response(response).await?.parse_json()
     }
 
+    /// Sends a POST request and ignores the response body.
     pub async fn post_no_response<U: IntoUrl, T: Serialize + ?Sized>(
         &self,
         url: U,
@@ -333,6 +360,7 @@ impl ApiClient {
         Ok(())
     }
 
+    /// Sends a form as a POST request and parses the JSON response.
     pub async fn post_form<R: DeserializeOwned, U: IntoUrl, T: Serialize + ?Sized>(
         &self,
         url: U,
@@ -343,6 +371,7 @@ impl ApiClient {
             .parse_json()
     }
 
+    /// Sends a PATCH request and parses the JSON response.
     pub async fn patch<R: DeserializeOwned, U: IntoUrl, T: Serialize + ?Sized>(
         &self,
         url: U,
@@ -356,6 +385,7 @@ impl ApiClient {
         self.handle_response(response).await?.parse_json()
     }
 
+    /// Sends a PATCH request and ignores the response body.
     pub async fn patch_no_response<U: IntoUrl, T: Serialize + ?Sized>(
         &self,
         url: U,
@@ -372,6 +402,7 @@ impl ApiClient {
         Ok(())
     }
 
+    /// Sends a PUT request and parses the JSON response.
     pub async fn put<R: DeserializeOwned, U: IntoUrl, T: Serialize + ?Sized>(
         &self,
         url: U,
@@ -385,6 +416,7 @@ impl ApiClient {
         self.handle_response(response).await?.parse_json()
     }
 
+    /// Sends a PUT request and ignores the response body.
     pub async fn put_no_response<U: IntoUrl, T: Serialize + ?Sized>(
         &self,
         url: U,
@@ -401,6 +433,7 @@ impl ApiClient {
         Ok(())
     }
 
+    /// Sends a DELETE request and ignores the response body.
     pub async fn delete_no_response<U: IntoUrl>(&self, url: U) -> Result<(), ApiClientError> {
         let response = self.client.delete(url).send().await;
 

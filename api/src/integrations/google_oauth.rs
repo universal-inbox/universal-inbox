@@ -6,10 +6,9 @@ use universal_inbox::integration_connection::provider::{
 };
 use url::Url;
 
-use crate::{
-    integrations::oauth2::{ClientSecret, provider::OAuth2Provider},
-    universal_inbox::UniversalInboxError,
-};
+use universal_inbox_core::error::IntegrationError;
+
+use crate::integrations::oauth2::{ClientSecret, provider::OAuth2Provider};
 
 /// Shared OAuth2 provider for Google Mail, Calendar, and Drive.
 /// Google uses the same OAuth2 endpoints across all its APIs; only the
@@ -79,7 +78,7 @@ impl GoogleOAuth2Provider {
 
     /// Override the base URL of the Google API the provider user ID is read
     /// from (tests point it at a mock).
-    pub fn with_api_base_url(mut self, api_base_url: &str) -> Result<Self, UniversalInboxError> {
+    pub fn with_api_base_url(mut self, api_base_url: &str) -> Result<Self, IntegrationError> {
         self.provider_user_id_url = build_provider_user_id_url(self.provider_kind, api_base_url)?;
         Ok(self)
     }
@@ -109,7 +108,7 @@ fn default_api_base_url(provider_kind: IntegrationProviderKind) -> &'static str 
 fn build_provider_user_id_url(
     provider_kind: IntegrationProviderKind,
     api_base_url: &str,
-) -> Result<Url, UniversalInboxError> {
+) -> Result<Url, IntegrationError> {
     let api_base_url = api_base_url.trim_end_matches('/');
     let url = match provider_kind {
         IntegrationProviderKind::GoogleCalendar => format!("{api_base_url}/calendars/primary"),
@@ -173,7 +172,7 @@ impl OAuth2Provider for GoogleOAuth2Provider {
     fn extract_registered_scopes(
         &self,
         raw_response: &Value,
-    ) -> Result<Vec<String>, UniversalInboxError> {
+    ) -> Result<Vec<String>, IntegrationError> {
         Ok(raw_response
             .get("scope")
             .and_then(|s| s.as_str())

@@ -206,7 +206,7 @@ impl GithubService {
         auth_header_value.set_sensitive(true);
         headers.insert("Authorization", auth_header_value);
 
-        ApiClient::build(
+        Ok(ApiClient::build(
             headers,
             [
                 format!("{}/notifications", self.github_base_path),
@@ -221,7 +221,7 @@ impl GithubService {
                 format!("{}/graphql", self.github_base_path),
             ],
             self.max_retry_duration,
-        )
+        )?)
     }
 
     pub async fn fetch_notifications(

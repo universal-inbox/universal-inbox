@@ -1,3 +1,6 @@
+//! Data of the offline mode.
+
+/// Projects offered when the integrations are mocked.
 pub const MOCK_PROJECT_NAMES: &[&str] = &[
     "Inbox",
     "Personal",

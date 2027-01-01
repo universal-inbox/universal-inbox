@@ -382,12 +382,12 @@ impl NotionService {
         auth_header_value.set_sensitive(true);
         headers.insert("Authorization", auth_header_value);
 
-        ApiClient::with_http_client(
+        Ok(ApiClient::with_http_client(
             self.http_client.clone(),
             headers,
             otel_known_paths(&self.notion_base_path),
             self.max_retry_duration,
-        )
+        )?)
     }
 
     /// Every comment attached to `block_id` (a page or a block), oldest

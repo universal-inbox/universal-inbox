@@ -260,11 +260,11 @@ impl LinearService {
         auth_header_value.set_sensitive(true);
         headers.insert("Authorization", auth_header_value);
 
-        ApiClient::build(
+        Ok(ApiClient::build(
             headers,
             [&self.linear_graphql_path],
             self.max_retry_duration,
-        )
+        )?)
     }
 
     pub async fn query_notifications(

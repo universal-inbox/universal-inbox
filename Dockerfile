@@ -24,6 +24,7 @@ COPY web/.cargo web/.cargo
 COPY Cargo.toml Cargo.lock ./
 COPY api/Cargo.toml api/Cargo.toml
 COPY web/Cargo.toml web/Cargo.toml
+COPY crates/core/Cargo.toml crates/core/Cargo.toml
 RUN devenv --profile release shell --no-tui -- cargo chef prepare --recipe-path recipe.json
 
 FROM rust:1.99.1-bookworm as tools
@@ -79,6 +80,7 @@ ENV VERSION=${VERSION}
 COPY Cargo.toml Cargo.lock ./
 COPY api/Cargo.toml api/Cargo.toml
 COPY src src
+COPY crates crates
 COPY api api
 RUN devenv --profile release shell --no-tui -- just api build-release
 

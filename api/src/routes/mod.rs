@@ -199,6 +199,7 @@ mod tests {
     use super::*;
     use actix_web::body::MessageBody;
     use universal_inbox::billing::FREE_PLAN_INTEGRATION_LIMIT_CODE;
+    use universal_inbox_core::error::IntegrationError;
 
     #[test]
     fn payment_required_response_uses_402_and_structured_body() {
@@ -418,5 +419,66 @@ mod tests {
         let body = response_body(res);
         assert_eq!(body["message"], "Invalid input data: Name is required");
         assert!(body.get("correlation_id").is_none());
+    }
+
+    #[rstest::rstest]
+    #[case::invalid_input_data(
+        IntegrationError::InvalidInputData { user_error: "No project".to_string() },
+        UniversalInboxError::InvalidInputData { source: None, user_error: "No project".to_string() }
+    )]
+    #[case::unsupported_action(
+        IntegrationError::UnsupportedAction("snooze".to_string()),
+        UniversalInboxError::UnsupportedAction("snooze".to_string())
+    )]
+    #[case::item_not_found(
+        IntegrationError::ItemNotFound("issue 1".to_string()),
+        UniversalInboxError::ItemNotFound("issue 1".to_string())
+    )]
+    #[case::forbidden(
+        IntegrationError::Forbidden("not a member".to_string()),
+        UniversalInboxError::Forbidden("not a member".to_string())
+    )]
+    #[case::recoverable(
+        IntegrationError::Recoverable(anyhow::anyhow!("timeout").context("Cannot fetch")),
+        UniversalInboxError::Recoverable(anyhow::anyhow!("timeout").context("Cannot fetch"))
+    )]
+    #[case::oauth2_invalid_grant(
+        IntegrationError::OAuth2InvalidGrant("revoked".to_string()),
+        UniversalInboxError::OAuth2InvalidGrant("revoked".to_string())
+    )]
+    #[case::unexpected(
+        IntegrationError::Unexpected(anyhow::anyhow!("timeout").context("Cannot fetch")),
+        UniversalInboxError::Unexpected(anyhow::anyhow!("timeout").context("Cannot fetch"))
+    )]
+    #[case::host_error_of_the_api(
+        IntegrationError::Host(
+            UniversalInboxError::DatabaseUnavailable {
+                source: sqlx::Error::PoolTimedOut,
+                message: "Failed to begin database transaction".to_string(),
+            }
+            .into()
+        ),
+        UniversalInboxError::DatabaseUnavailable {
+            source: sqlx::Error::PoolTimedOut,
+            message: "Failed to begin database transaction".to_string(),
+        }
+    )]
+    #[case::other_host_error(
+        IntegrationError::Host(anyhow::anyhow!("timeout").context("Cannot fetch")),
+        UniversalInboxError::Unexpected(anyhow::anyhow!("timeout").context("Cannot fetch"))
+    )]
+    fn integration_error_keeps_its_message_status_and_type(
+        #[case] integration_error: IntegrationError,
+        #[case] expected: UniversalInboxError,
+    ) {
+        assert_eq!(integration_error.to_string(), expected.to_string());
+        assert_eq!(format!("{integration_error:?}"), format!("{expected:?}"));
+
+        let converted = UniversalInboxError::from(integration_error);
+
+        assert_eq!(converted.to_string(), expected.to_string());
+        assert_eq!(format!("{converted:?}"), format!("{expected:?}"));
+        assert_eq!(converted.error_type(), expected.error_type());
+        assert_eq!(converted.status_code(), expected.status_code());
     }
 }

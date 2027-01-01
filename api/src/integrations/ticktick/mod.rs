@@ -318,11 +318,11 @@ impl TickTickService {
         // (including JSON error bodies).
         headers.insert("Accept", HeaderValue::from_static("application/json"));
 
-        ApiClient::build(
+        Ok(ApiClient::build(
             headers,
             otel_known_paths(&self.ticktick_base_path),
             self.max_retry_duration,
-        )
+        )?)
     }
 
     /// List all projects for the authenticated user

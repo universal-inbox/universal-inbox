@@ -1,8 +1,14 @@
-use std::{future::Future, marker::PhantomData, sync::Arc, time::Duration};
+//! Redis cache shared by the integrations.
+
+use std::{
+    future::Future,
+    marker::PhantomData,
+    sync::{LazyLock, OnceLock},
+    time::Duration,
+};
 
 use anyhow::Context;
 use cached::{AsyncRedisCache, ConcurrentCacheBase, ConcurrentCachedAsync, RedisCacheError};
-use once_cell::sync::Lazy;
 use redis::{
     Client, Script,
     aio::{ConnectionManager, ConnectionManagerConfig},
@@ -12,42 +18,27 @@ use tokio::sync::RwLock;
 use tracing::{debug, info, warn};
 
 use crate::{
-    configuration::{RedisSettings, Settings},
-    observability::{instrument_client_call, redis_client_span, spans::OTHER_ERROR_TYPE},
-    universal_inbox::UniversalInboxError,
+    configuration::RedisSettings,
+    error::IntegrationError,
+    observability::spans::{OTHER_ERROR_TYPE, instrument_client_call, redis_client_span},
 };
 
-pub struct Config {
-    settings: Settings,
-    namespace: Arc<RwLock<String>>,
-}
+static REDIS_SETTINGS: OnceLock<RedisSettings> = OnceLock::new();
 
-impl Config {
-    fn load() -> Self {
-        Self {
-            settings: Settings::new().unwrap(),
-            namespace: Arc::new(RwLock::new("universal-inbox:cache:".to_string())),
-        }
-    }
+static NAMESPACE: LazyLock<RwLock<String>> =
+    LazyLock::new(|| RwLock::new("universal-inbox:cache:".to_string()));
 
-    async fn namespace(&self) -> String {
-        self.namespace.read().await.clone()
-    }
-
-    async fn set_namespace(&self, namespace: String) {
-        *(self.namespace.write().await) = namespace;
-    }
-}
-
-static CACHE_CONFIG: Lazy<Config> = Lazy::new(Config::load);
-
+/// Connection to the Redis server holding the caches.
 #[derive(Clone)]
 pub struct Cache {
+    /// Multiplexed connection, cheap to clone.
     pub connection_manager: ConnectionManager,
 }
 
 impl Cache {
-    pub async fn new(redis_settings: &RedisSettings) -> Result<Self, UniversalInboxError> {
+    /// Connects to Redis. The first call also sets the server [`build_redis_cache`] connects to: the
+    /// `cached` macros build their caches without any argument, hence a process-wide setting.
+    pub async fn new(redis_settings: &RedisSettings) -> Result<Self, IntegrationError> {
         let client = Client::open(redis_settings.connection_string()).with_context(|| {
             format!(
                 "Failed to open setup Redis client for {}",
@@ -62,12 +53,14 @@ impl Cache {
             .get_connection_manager_with_config(config)
             .await
             .context("Failed to get connection manager for Redis client")?;
+        REDIS_SETTINGS.get_or_init(|| redis_settings.clone());
         Ok(Cache { connection_manager })
     }
 
-    pub async fn clear(&self, prefix: &Option<String>) -> Result<(), UniversalInboxError> {
+    /// Deletes the entries of the current namespace, only those under `prefix` when there is one.
+    pub async fn clear(&self, prefix: &Option<String>) -> Result<(), IntegrationError> {
         let mut connection = self.connection_manager.clone();
-        let namespace = CACHE_CONFIG.namespace().await;
+        let namespace = NAMESPACE.read().await.clone();
         let full_prefix = prefix
             .as_ref()
             .map(|p| format!("{namespace}{p}"))
@@ -85,8 +78,9 @@ impl Cache {
         Ok(())
     }
 
+    /// Changes the namespace of the caches built from now on. Tests use it to stay isolated.
     pub async fn set_namespace(namespace: String) {
-        CACHE_CONFIG.set_namespace(namespace).await;
+        *NAMESPACE.write().await = namespace;
     }
 }
 
@@ -95,6 +89,11 @@ impl Cache {
 /// read, they expire with their TTL.
 const VALUE_FORMAT_SUFFIX: &str = ".json";
 
+/// Builds the cache of the values stored under `prefix`. `refresh` restarts the TTL on each hit.
+///
+/// # Panics
+///
+/// When no [`Cache`] was created before, or when Redis cannot be reached.
 pub async fn build_redis_cache<T>(
     prefix: &str,
     ttl_in_seconds: Duration,
@@ -103,11 +102,13 @@ pub async fn build_redis_cache<T>(
 where
     T: Serialize + DeserializeOwned + Send + Sync,
 {
-    let settings = &CACHE_CONFIG.settings;
-    let namespace = CACHE_CONFIG.namespace().await;
+    let redis_settings = REDIS_SETTINGS
+        .get()
+        .expect("Cache::new must run before the first cache is built");
+    let namespace = NAMESPACE.read().await.clone();
     info!(
         "Connecting to Redis server for caching on {} with namespace: {}:{}",
-        &settings.redis.safe_connection_string(),
+        &redis_settings.safe_connection_string(),
         &namespace,
         &prefix
     );
@@ -115,7 +116,7 @@ where
         .ttl(ttl_in_seconds)
         .refresh_on_hit(refresh)
         .namespace(&namespace)
-        .connection_string(&settings.redis.connection_string())
+        .connection_string(&redis_settings.connection_string())
         .connection_manager(true)
         .build()
         .await
@@ -127,10 +128,13 @@ where
     }
 }
 
+/// Why a cache operation failed.
 #[derive(Debug, thiserror::Error)]
 pub enum CacheError {
+    /// Redis could not be reached, or refused the command.
     #[error(transparent)]
     Redis(#[from] RedisCacheError),
+    /// The value to cache cannot be written as JSON.
     #[error("Failed to encode the cached value as JSON: {0}")]
     Json(#[from] serde_json::Error),
 }

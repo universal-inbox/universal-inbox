@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Checks the library crates, those under crates/ and integrations/:
+#   ARCH-04: in the resolved graph, without the dev-dependencies, none reaches the API crate or an
+#            actix crate. Among the workspace crates, core depends on the domain crate only, and an
+#            integration on core and the domain crate only.
+#   DOC-05: the core crate denies missing_docs and unreachable_pub.
+# Then runs the same checks on throwaway workspaces, one per way to break them.
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+
+violations='
+.workspace_root as $root
+| (.packages | map({key: .id, value: .}) | from_entries) as $packages
+| (.resolve.nodes | map({
+      key: .id,
+      value: [.deps[] | select(any(.dep_kinds[]; .kind != "dev")) | .pkg]
+  }) | from_entries) as $edges
+| (.workspace_members | map({key: ., value: true}) | from_entries) as $members
+| [.workspace_members[] | $packages[.] | select(.manifest_path | ltrimstr($root + "/") | test("^(crates|integrations)/"))] as $libraries
+| (if any($libraries[]; .name == "universal-inbox-core") then empty
+   else "ARCH-04: no universal-inbox-core crate under crates/" end),
+  ($libraries[]
+   | . as $library
+   | (if .name == "universal-inbox-core" then ["universal-inbox"]
+      else ["universal-inbox", "universal-inbox-core"] end) as $allowed
+   | ($edges[.id][] | select($members[.]) | $packages[.].name
+      | select(IN($allowed[]) | not)
+      | "ARCH-04: \($library.name) depends on the workspace crate \(.)"),
+     ({seen: {}, next: $edges[.id]}
+      | until(.next == [];
+          .seen += (.next | map({key: ., value: true}) | from_entries)
+          | .seen as $seen
+          | .next = ([.next[] | $edges[.][]] | unique | map(select($seen[.] | not))))
+      | .seen | keys[] | $packages[.].name
+      | select(. == "universal-inbox-api" or test("^actix(-|$)"))
+      | "ARCH-04: \($library.name) reaches \(.) (cargo tree -p \($library.name) -e no-dev -i \(.))"))
+'
+
+# check <workspace>: prints the violations
+check() {
+    local metadata
+    metadata=$(cargo metadata --format-version 1 --all-features --manifest-path "$1/Cargo.toml" --quiet "${@:2}") || return
+    jq -r "$violations" <<< "$metadata" || return
+    grep -qxF '#![deny(missing_docs, unreachable_pub)]' "$1/crates/core/src/lib.rs" \
+        || echo "DOC-05: crates/core/src/lib.rs must hold #![deny(missing_docs, unreachable_pub)]"
+}
+
+failures=0
+found=$(check "$root" --locked)
+if [[ -n "$found" ]]; then
+    echo "$found" >&2
+    failures=1
+fi
+
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+
+if check "$scratch" > /dev/null 2>&1; then
+    echo "check-crate-graph: passed on a folder without a workspace" >&2
+    failures=1
+fi
+
+# crate <workspace> <folder> <package name> [<Cargo.toml lines>]
+crate() {
+    mkdir -p "$1/$2/src"
+    printf '[package]\nname = "%s"\nversion = "0.1.0"\nedition = "2024"\n%b' "$3" "${4:-}" > "$1/$2/Cargo.toml"
+    echo '#![deny(missing_docs, unreachable_pub)]' > "$1/$2/src/lib.rs"
+}
+
+# case_ <name> <expected text, empty for no violation> <core manifest lines> <integration manifest lines> [<shell edit>]
+case_() {
+    local name=$1 expected=$2 workspace output
+    workspace=$(cd "$scratch" && mkdir "$name" && cd "$name" && pwd -P)
+    crate "$workspace" domain universal-inbox
+    crate "$workspace" api universal-inbox-api '[dependencies]\nactix-web.path = "../vendor/actix-web"\n'
+    crate "$workspace" vendor/actix-web actix-web
+    crate "$workspace" vendor/wrapper wrapper '[dependencies]\nactix-web.path = "../actix-web"\n'
+    crate "$workspace" crates/core universal-inbox-core "$3"
+    crate "$workspace" integrations/one one "$4"
+    crate "$workspace" integrations/two two
+    printf '[workspace]\nresolver = "3"\nmembers = ["domain", "api", "crates/*", "integrations/*"]\nexclude = ["vendor"]\n' \
+        > "$workspace/Cargo.toml"
+    (cd "$workspace" && eval "${5:-}")
+    output=$(check "$workspace" --offline 2>&1) || true
+    if [[ -z "$expected" && -n "$output" ]] || [[ -n "$expected" && "$output" != *"$expected"* ]]; then
+        echo "check-crate-graph: case $name: expected '${expected:-no violation}', got: ${output:-no violation}" >&2
+        failures=1
+    fi
+}
+
+domain='[dependencies]\nuniversal-inbox.path = "../../domain"\n'
+both="${domain}universal-inbox-core.path = \"../../crates/core\"\n"
+
+case_ allowed "" "$domain" "$both"
+case_ dev-dependency "" "${domain}[dev-dependencies]\nactix-web.path = \"../../vendor/actix-web\"\n" "$both"
+case_ core-to-api "universal-inbox-core depends on the workspace crate universal-inbox-api" \
+    "${domain}universal-inbox-api.path = \"../../api\"\n" ""
+case_ core-to-actix "universal-inbox-core reaches actix-web" \
+    "${domain}actix-web.path = \"../../vendor/actix-web\"\n" "$both"
+case_ core-to-actix-transitive "universal-inbox-core reaches actix-web" \
+    "${domain}wrapper.path = \"../../vendor/wrapper\"\n" "$both"
+case_ core-to-actix-renamed "universal-inbox-core reaches actix-web" \
+    "${domain}web = { package = \"actix-web\", path = \"../../vendor/actix-web\" }\n" "$both"
+case_ core-to-actix-build "universal-inbox-core reaches actix-web" \
+    "${domain}[build-dependencies]\nactix-web.path = \"../../vendor/actix-web\"\n" "$both"
+case_ core-to-actix-optional "universal-inbox-core reaches actix-web" \
+    "${domain}actix-web = { path = \"../../vendor/actix-web\", optional = true }\n" "$both"
+case_ core-to-integration "universal-inbox-core depends on the workspace crate two" \
+    "${domain}two.path = \"../../integrations/two\"\n" ""
+case_ integration-to-api "one reaches universal-inbox-api" \
+    "$domain" "${both}universal-inbox-api.path = \"../../api\"\n"
+case_ integration-to-integration "one depends on the workspace crate two" \
+    "$domain" "${both}two.path = \"../two\"\n"
+case_ core-missing "no universal-inbox-core crate" "$domain" "$domain" \
+    "sed -i.bak 's/universal-inbox-core/other/' crates/core/Cargo.toml"
+case_ docs-not-denied "DOC-05" "$domain" "$both" "echo '#![warn(missing_docs)]' > crates/core/src/lib.rs"
+
+exit "$failures"
