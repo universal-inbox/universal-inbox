@@ -1,0 +1,18 @@
+id: arch-15-no-extern-crate-sqlx
+language: rust
+severity: error
+message: no `extern crate sqlx`
+note: |
+  `extern crate sqlx as db` renames the crate, and `#[macro_use] extern crate sqlx`
+  brings `query!` into scope without its path. Both hide the sqlx paths that
+  ARCH-05 and ARCH-17 match. The 2024 edition does not need `extern crate`:
+  write the `sqlx::` path or import the items by their own names.
+files:
+  - api/src/**
+  - crates/**
+  - integrations/**
+rule:
+  kind: extern_crate_declaration
+  has:
+    field: name
+    regex: '^(r#)?sqlx$'
