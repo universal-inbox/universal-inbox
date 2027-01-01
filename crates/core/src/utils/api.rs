@@ -447,6 +447,7 @@ impl ApiClient {
 mod tests_api_error {
     use super::*;
     use rstest::*;
+    use tokio::{io::AsyncReadExt, net::TcpListener};
     use wiremock::{
         Mock, MockServer, ResponseTemplate,
         matchers::{method, path},
@@ -482,6 +483,24 @@ mod tests_api_error {
             .respond_with(response)
             .mount(mock_server)
             .await;
+    }
+
+    #[tokio::test]
+    async fn test_http_client_speaks_tls() {
+        const TLS_HANDSHAKE: u8 = 0x16;
+        let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("https://{}/", server.local_addr().unwrap());
+        let client = build_http_client(HeaderMap::new()).unwrap();
+
+        let first_byte = async {
+            let (mut connection, _) = server.accept().await.unwrap();
+            connection.read_u8().await.unwrap()
+        };
+
+        tokio::select! {
+            first_byte = first_byte => assert_eq!(first_byte, TLS_HANDSHAKE),
+            response = client.get(url).send() => panic!("no TLS handshake: {response:?}"),
+        }
     }
 
     #[rstest]

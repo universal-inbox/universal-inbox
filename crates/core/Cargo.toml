@@ -22,7 +22,7 @@ graphql_client = { workspace = true }
 hex = { workspace = true }
 http = { workspace = true }
 redis = { workspace = true }
-reqwest-middleware = { workspace = true }
+reqwest-middleware = { workspace = true, features = ["rustls"] }
 reqwest-retry = { workspace = true }
 reqwest-tracing = { workspace = true }
 ring = { workspace = true }
@@ -40,6 +40,6 @@ zstd = { workspace = true }
 [dev-dependencies]
 pretty_assertions = { workspace = true }
 rstest = { workspace = true }
-tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread"] }
 tracing-subscriber = { workspace = true }
 wiremock = { workspace = true }
