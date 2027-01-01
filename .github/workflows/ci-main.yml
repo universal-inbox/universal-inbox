@@ -188,7 +188,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path-to-lcov: "./api/lcov.info"
       - name: Check that line coverage does not drop
-        run: cd api && cargo llvm-cov report --fail-under-lines 78.9
+        run: cd api && cargo llvm-cov report -p universal-inbox-api -p universal-inbox-core --fail-under-lines 78.9
 
   # build-docker-image:
   #   runs-on: ubuntu-latest

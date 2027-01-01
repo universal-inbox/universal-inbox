@@ -20,6 +20,7 @@ crates=$(while IFS= read -r path; do
     case "$path" in
         Cargo.toml | Cargo.lock | clippy.toml | .cargo/*) printf '%s\n' domain api web ;;
         src/*) echo domain ;;
+        crates/*) printf '%s\n' domain api ;;
         api/*) echo api ;;
         web/*) echo web ;;
     esac

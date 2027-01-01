@@ -19,7 +19,7 @@ repos:
         name: Check TODO in the code
         language: system
         pass_filenames: false
-        entry: bash -c "rg -n '\b(TODO|FIXME|XXX)\b' -g '*.rs' src api web; test $? -eq 1"
+        entry: bash -c "rg -n '\b(TODO|FIXME|XXX)\b' -g '*.rs' src crates api web; test $? -eq 1"
         stages: [pre-commit]
         priority: 10
 
@@ -118,6 +118,6 @@ repos:
         language: system
         pass_filenames: false
         entry: just api test-browser
-        files: ^api/.*\.rs$
+        files: ^(api|crates)/.*\.rs$
         stages: [pre-commit]
         priority: 30

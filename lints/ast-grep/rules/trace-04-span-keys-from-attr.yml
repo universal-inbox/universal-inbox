@@ -9,6 +9,8 @@ note: |
   Span::record and set_attribute.
 files:
   - src/**
+  - crates/**
+  - integrations/**
   - api/**
   - web/**
 rule:

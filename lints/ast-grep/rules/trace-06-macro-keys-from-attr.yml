@@ -11,6 +11,8 @@ note: |
   trace-04-span-keys-from-attr checks the keys of #[instrument].
 files:
   - src/**
+  - crates/**
+  - integrations/**
   - api/**
   - web/**
 utils:
