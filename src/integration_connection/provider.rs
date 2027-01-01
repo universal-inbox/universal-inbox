@@ -23,7 +23,7 @@ use crate::{
         },
     },
     task::{DueDate, TaskCreationConfig, TaskPriority},
-    third_party::item::{ThirdPartyItem, ThirdPartyItemKind, ThirdPartyItemSource},
+    third_party::item::{ThirdPartyItem, ThirdPartyItemData},
 };
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Eq)]
@@ -267,7 +267,10 @@ impl IntegrationProvider {
             IntegrationProvider::Notion { config, .. } => {
                 config.sync_comments_enabled || config.sync_mentions_enabled
             }
-            _ => false,
+            IntegrationProvider::GoogleCalendar { .. }
+            | IntegrationProvider::Todoist { .. }
+            | IntegrationProvider::TickTick { .. }
+            | IntegrationProvider::API => false,
         }
     }
 
@@ -290,7 +293,10 @@ impl IntegrationProvider {
             // Todoist and TickTick notifications are a byproduct of their task
             // sync, and the already collected ones stay in the inbox. Google
             // Calendar and API have no notification mute toggle.
-            _ => false,
+            IntegrationProvider::Todoist { .. }
+            | IntegrationProvider::TickTick { .. }
+            | IntegrationProvider::GoogleCalendar { .. }
+            | IntegrationProvider::API => false,
         }
     }
 
@@ -302,7 +308,18 @@ impl IntegrationProvider {
     /// collected by a synchronization — `NotificationSyncSourceKind` has no
     /// `API` variant — so setting them aside would hide them for good.
     pub fn can_restore_set_aside_notifications(&self) -> bool {
-        !matches!(self, IntegrationProvider::API)
+        match self {
+            IntegrationProvider::API => false,
+            IntegrationProvider::Github { .. }
+            | IntegrationProvider::Linear { .. }
+            | IntegrationProvider::GoogleCalendar { .. }
+            | IntegrationProvider::GoogleDrive { .. }
+            | IntegrationProvider::GoogleMail { .. }
+            | IntegrationProvider::Notion { .. }
+            | IntegrationProvider::Slack { .. }
+            | IntegrationProvider::Todoist { .. }
+            | IntegrationProvider::TickTick { .. } => true,
+        }
     }
 
     /// Whether this integration's notifications are reconciled by its *task*
@@ -316,10 +333,17 @@ impl IntegrationProvider {
     /// reconciled by its own notifications sync — revealing them on a task sync
     /// would show an inbox no stale pass had checked.
     pub fn are_notifications_reconciled_by_tasks_sync(&self) -> bool {
-        matches!(
-            self,
-            IntegrationProvider::Todoist { .. } | IntegrationProvider::TickTick { .. }
-        )
+        match self {
+            IntegrationProvider::Todoist { .. } | IntegrationProvider::TickTick { .. } => true,
+            IntegrationProvider::Github { .. }
+            | IntegrationProvider::Linear { .. }
+            | IntegrationProvider::GoogleCalendar { .. }
+            | IntegrationProvider::GoogleDrive { .. }
+            | IntegrationProvider::GoogleMail { .. }
+            | IntegrationProvider::Notion { .. }
+            | IntegrationProvider::Slack { .. }
+            | IntegrationProvider::API => false,
+        }
     }
 
     pub fn is_sync_tasks_enabled(&self) -> bool {
@@ -328,7 +352,12 @@ impl IntegrationProvider {
             IntegrationProvider::TickTick { config, .. } => config.sync_tasks_enabled,
             IntegrationProvider::Linear { config } => config.sync_task_config.enabled,
             IntegrationProvider::Slack { .. } => false, // Slack tasks are not synced but received via the webhook
-            _ => false,
+            IntegrationProvider::Github { .. }
+            | IntegrationProvider::GoogleCalendar { .. }
+            | IntegrationProvider::GoogleDrive { .. }
+            | IntegrationProvider::GoogleMail { .. }
+            | IntegrationProvider::Notion { .. }
+            | IntegrationProvider::API => false,
         }
     }
 
@@ -340,10 +369,17 @@ impl IntegrationProvider {
     /// also what an already-disabled config answers. A connection a pause
     /// cannot restrict must keep counting against the Free-plan cap.
     pub fn has_sync_toggles(&self) -> bool {
-        !matches!(
-            self,
-            IntegrationProvider::GoogleCalendar { .. } | IntegrationProvider::API
-        )
+        match self {
+            IntegrationProvider::GoogleCalendar { .. } | IntegrationProvider::API => false,
+            IntegrationProvider::Github { .. }
+            | IntegrationProvider::Linear { .. }
+            | IntegrationProvider::GoogleDrive { .. }
+            | IntegrationProvider::GoogleMail { .. }
+            | IntegrationProvider::Notion { .. }
+            | IntegrationProvider::Slack { .. }
+            | IntegrationProvider::Todoist { .. }
+            | IntegrationProvider::TickTick { .. } => true,
+        }
     }
 
     /// Flip every sync toggle on this provider's config to `false`. Returns
@@ -427,7 +463,15 @@ impl IntegrationProvider {
             IntegrationProvider::Linear { config } => {
                 config.sync_task_config.enabled && config.sync_task_config.auto_delete_notifications
             }
-            _ => false,
+            IntegrationProvider::Github { .. }
+            | IntegrationProvider::GoogleCalendar { .. }
+            | IntegrationProvider::GoogleDrive { .. }
+            | IntegrationProvider::GoogleMail { .. }
+            | IntegrationProvider::Notion { .. }
+            | IntegrationProvider::Slack { .. }
+            | IntegrationProvider::Todoist { .. }
+            | IntegrationProvider::TickTick { .. }
+            | IntegrationProvider::API => false,
         }
     }
 
@@ -439,7 +483,14 @@ impl IntegrationProvider {
             IntegrationProvider::TickTick { config, .. } => {
                 config.create_notification_from_inbox_task
             }
-            _ => false,
+            IntegrationProvider::Github { .. }
+            | IntegrationProvider::Linear { .. }
+            | IntegrationProvider::GoogleCalendar { .. }
+            | IntegrationProvider::GoogleDrive { .. }
+            | IntegrationProvider::GoogleMail { .. }
+            | IntegrationProvider::Notion { .. }
+            | IntegrationProvider::Slack { .. }
+            | IntegrationProvider::API => false,
         }
     }
 
@@ -455,37 +506,35 @@ impl IntegrationProvider {
             default_time_config,
         ) = match self {
             IntegrationProvider::Slack { config, .. } => {
-                match third_party_item.get_third_party_item_source_kind() {
-                    ThirdPartyItemKind::SlackReaction => {
-                        let SlackConfig {
-                            reaction_config:
-                                SlackReactionConfig {
-                                    sync_type:
-                                        SlackSyncType::AsTasks(SlackSyncTaskConfig {
-                                            target_project,
-                                            default_due_at,
-                                            default_priority,
-                                            task_manager_provider_kind,
-                                            default_time_config,
-                                        }),
-                                    ..
-                                },
+                let ThirdPartyItemData::SlackReaction(_) = &third_party_item.data else {
+                    return None;
+                };
+                let SlackConfig {
+                    reaction_config:
+                        SlackReactionConfig {
+                            sync_type:
+                                SlackSyncType::AsTasks(SlackSyncTaskConfig {
+                                    target_project,
+                                    default_due_at,
+                                    default_priority,
+                                    task_manager_provider_kind,
+                                    default_time_config,
+                                }),
                             ..
-                        } = config
-                        else {
-                            return None;
-                        };
+                        },
+                    ..
+                } = config
+                else {
+                    return None;
+                };
 
-                        (
-                            target_project.as_ref(),
-                            default_due_at.as_ref(),
-                            default_priority,
-                            task_manager_provider_kind.as_ref(),
-                            default_time_config.as_ref(),
-                        )
-                    }
-                    _ => return None,
-                }
+                (
+                    target_project.as_ref(),
+                    default_due_at.as_ref(),
+                    default_priority,
+                    task_manager_provider_kind.as_ref(),
+                    default_time_config.as_ref(),
+                )
             }
             IntegrationProvider::Linear { config } => (
                 config.sync_task_config.target_project.as_ref(),
@@ -494,7 +543,14 @@ impl IntegrationProvider {
                 config.sync_task_config.task_manager_provider_kind.as_ref(),
                 config.sync_task_config.default_time_config.as_ref(),
             ),
-            _ => return None,
+            IntegrationProvider::Github { .. }
+            | IntegrationProvider::GoogleCalendar { .. }
+            | IntegrationProvider::GoogleDrive { .. }
+            | IntegrationProvider::GoogleMail { .. }
+            | IntegrationProvider::Notion { .. }
+            | IntegrationProvider::Todoist { .. }
+            | IntegrationProvider::TickTick { .. }
+            | IntegrationProvider::API => return None,
         };
 
         let due_at = default_due_at
@@ -580,18 +636,33 @@ impl IntegrationEnum for IntegrationProviderKind {}
 
 impl IntegrationProviderKind {
     pub fn is_task_service(&self) -> bool {
-        *self == IntegrationProviderKind::Todoist || *self == IntegrationProviderKind::TickTick
+        match self {
+            IntegrationProviderKind::Todoist | IntegrationProviderKind::TickTick => true,
+            IntegrationProviderKind::Github
+            | IntegrationProviderKind::Linear
+            | IntegrationProviderKind::GoogleCalendar
+            | IntegrationProviderKind::GoogleDrive
+            | IntegrationProviderKind::GoogleMail
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::API => false,
+        }
     }
 
     // tag: New notification integration
     pub fn is_notification_service(&self) -> bool {
-        *self == IntegrationProviderKind::Github
-            || *self == IntegrationProviderKind::Linear
-            || *self == IntegrationProviderKind::GoogleDrive
-            || *self == IntegrationProviderKind::GoogleMail
-            || *self == IntegrationProviderKind::Notion
-            || *self == IntegrationProviderKind::Slack
-            || *self == IntegrationProviderKind::API
+        match self {
+            IntegrationProviderKind::Github
+            | IntegrationProviderKind::Linear
+            | IntegrationProviderKind::GoogleDrive
+            | IntegrationProviderKind::GoogleMail
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::API => true,
+            IntegrationProviderKind::GoogleCalendar
+            | IntegrationProviderKind::Todoist
+            | IntegrationProviderKind::TickTick => false,
+        }
     }
 
     pub fn default_integration_connection_config(&self) -> IntegrationConnectionConfig {

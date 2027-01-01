@@ -185,13 +185,13 @@ impl TryFrom<ThirdPartyItem> for GoogleDriveComment {
     type Error = anyhow::Error;
 
     fn try_from(item: ThirdPartyItem) -> Result<Self, Self::Error> {
-        match item.data {
-            ThirdPartyItemData::GoogleDriveComment(comment) => Ok(*comment),
-            _ => Err(anyhow!(
+        let ThirdPartyItemData::GoogleDriveComment(comment) = item.data else {
+            return Err(anyhow!(
                 "Unable to convert ThirdPartyItem {} to GoogleDriveComment",
                 item.id
-            )),
-        }
+            ));
+        };
+        Ok(*comment)
     }
 }
 
@@ -334,12 +334,10 @@ mod tests {
             integration_connection_id
         );
 
-        match &third_party_item.data {
-            ThirdPartyItemData::GoogleDriveComment(comment_data) => {
-                assert_eq!(comment_data.id, "comment_123");
-            }
-            _ => panic!("Expected GoogleDriveComment data"),
-        }
+        let ThirdPartyItemData::GoogleDriveComment(comment_data) = &third_party_item.data else {
+            panic!("Expected GoogleDriveComment data");
+        };
+        assert_eq!(comment_data.id, "comment_123");
     }
 
     #[rstest]

@@ -590,10 +590,9 @@ fn the_task_is_mirrored_by_ticktick(world: &mut ApiWorld) {
         .clone()
         .expect("expected a TickTick sink");
     assert_eq!(sink_item.kind(), ThirdPartyItemKind::TickTickItem);
-    assert!(matches!(
-        sink_item.data,
-        ThirdPartyItemData::TickTickItem(_)
-    ));
+    let ThirdPartyItemData::TickTickItem(_) = sink_item.data else {
+        panic!("Expected TickTick item data");
+    };
 }
 
 #[then("my Linear connection recorded a completed tasks sync, without failure")]

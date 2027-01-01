@@ -1123,13 +1123,17 @@ fn answer_invitation(
     response_status: GoogleCalendarEventAttendeeResponseStatus,
 ) -> StartedCommand {
     // An attendee reply (METHOD:REPLY) is not an invitation to answer
-    let has_invitation = context.notifications_page.read().content.iter().any(|notif| {
-        notif.id == notification_id
-            && matches!(
-                &notif.source_item.data,
-                ThirdPartyItemData::GoogleCalendarEvent(event) if event.method != EventMethod::Reply
-            )
-    });
+    let has_invitation = context
+        .notifications_page
+        .read()
+        .content
+        .iter()
+        .any(|notif| {
+            let ThirdPartyItemData::GoogleCalendarEvent(event) = &notif.source_item.data else {
+                return false;
+            };
+            notif.id == notification_id && event.method != EventMethod::Reply
+        });
     if !has_invitation {
         return StartedCommand::ListJob(ListJob::RefreshCounts);
     }

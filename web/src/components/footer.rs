@@ -68,28 +68,26 @@ pub fn Footer() -> Element {
             );
         }
         let has_slack_extension_enabled = integration_connections.iter().any(|c| {
-            matches!(
-                &c.provider,
-                IntegrationProvider::Slack {
-                    config,
-                    ..
-                } if config.message_config.extension_enabled
-            )
+            let IntegrationProvider::Slack { config, .. } = &c.provider else {
+                return false;
+            };
+            config.message_config.extension_enabled
         });
         if has_slack_extension_enabled {
             // Check if the extension has a recent heartbeat via context
             let extension_not_detected = integration_connections.iter().any(|c| {
-                matches!(
-                    &c.provider,
-                    IntegrationProvider::Slack {
-                        context: Some(ctx),
-                        config,
-                        ..
-                    } if config.message_config.extension_enabled
-                        && ctx.last_extension_heartbeat_at
-                            .map(|hb| (chrono::Utc::now() - hb).num_seconds() > 120)
-                            .unwrap_or(true)
-                )
+                let IntegrationProvider::Slack {
+                    context: Some(ctx),
+                    config,
+                } = &c.provider
+                else {
+                    return false;
+                };
+                config.message_config.extension_enabled
+                    && ctx
+                        .last_extension_heartbeat_at
+                        .map(|hb| (chrono::Utc::now() - hb).num_seconds() > 120)
+                        .unwrap_or(true)
             });
             if extension_not_detected {
                 return (

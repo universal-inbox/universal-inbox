@@ -1,2 +1,4 @@
+-D ui_lints::integration_enum_eq
+-D ui_lints::integration_enum_wildcard
 -D ui_lints::pii_in_tracing
 -D ui_lints::span_key_not_attr

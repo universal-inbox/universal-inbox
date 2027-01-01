@@ -317,7 +317,7 @@ impl BillingService {
         user_id: UserId,
         provider_kind: IntegrationProviderKind,
     ) -> Result<(), UniversalInboxError> {
-        if provider_kind == IntegrationProviderKind::API {
+        if !counts_toward_integration_cap(provider_kind) {
             return Ok(());
         }
 
@@ -1050,9 +1050,7 @@ impl BillingService {
             UniversalInboxError,
         > = async move {
             use crate::repository::integration_connection::IntegrationConnectionRepository;
-            use universal_inbox::integration_connection::{
-                IntegrationConnectionStatus, provider::IntegrationProviderKind,
-            };
+            use universal_inbox::integration_connection::IntegrationConnectionStatus;
 
             let plan = self.get_user_plan(executor, user_id).await?;
             if plan.is_paid() {
@@ -1080,7 +1078,7 @@ impl BillingService {
             // and whose `auto_paused_config_snapshot` a second pass would
             // overwrite with the disabled config.
             connections.retain(|c| {
-                c.provider.kind() != IntegrationProviderKind::API
+                counts_toward_integration_cap(c.provider.kind())
                     && c.auto_paused_by_plan_at.is_none()
             });
             let limit = self.limits.max_integration_connections as usize;
@@ -1251,6 +1249,21 @@ impl BillingService {
 pub enum SyncKind {
     Notifications,
     Tasks,
+}
+
+fn counts_toward_integration_cap(provider_kind: IntegrationProviderKind) -> bool {
+    match provider_kind {
+        IntegrationProviderKind::API => false,
+        IntegrationProviderKind::Github
+        | IntegrationProviderKind::Linear
+        | IntegrationProviderKind::GoogleCalendar
+        | IntegrationProviderKind::GoogleDrive
+        | IntegrationProviderKind::GoogleMail
+        | IntegrationProviderKind::Notion
+        | IntegrationProviderKind::Slack
+        | IntegrationProviderKind::Todoist
+        | IntegrationProviderKind::TickTick => true,
+    }
 }
 
 /// Whether Stripe could still invoice a subscription in this status, i.e.

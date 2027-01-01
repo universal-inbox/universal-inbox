@@ -198,17 +198,31 @@ impl NotificationService {
                 }
                 NotificationSourceKind::GoogleCalendar => {
                     // Google Calendar events are derived from Google Mail threads
-                    if let Some(ref mut source_item) = notification.source_item.source_item
-                        && source_item.kind() == ThirdPartyItemKind::GoogleMailThread
-                    {
-                        self.apply_updated_notification_side_effect(
-                            executor,
-                            (*self.google_mail_service.read().await).clone().into(),
-                            patch,
-                            source_item,
-                            for_user_id,
-                        )
-                        .await?
+                    if let Some(ref mut source_item) = notification.source_item.source_item {
+                        match source_item.kind() {
+                            ThirdPartyItemKind::GoogleMailThread => {
+                                self.apply_updated_notification_side_effect(
+                                    executor,
+                                    (*self.google_mail_service.read().await).clone().into(),
+                                    patch,
+                                    source_item,
+                                    for_user_id,
+                                )
+                                .await?
+                            }
+                            ThirdPartyItemKind::TodoistItem
+                            | ThirdPartyItemKind::TickTickItem
+                            | ThirdPartyItemKind::SlackReaction
+                            | ThirdPartyItemKind::SlackThread
+                            | ThirdPartyItemKind::LinearIssue
+                            | ThirdPartyItemKind::LinearNotification
+                            | ThirdPartyItemKind::GithubNotification
+                            | ThirdPartyItemKind::GoogleCalendarEvent
+                            | ThirdPartyItemKind::GoogleDriveComment
+                            | ThirdPartyItemKind::NotionComment
+                            | ThirdPartyItemKind::NotionBlock
+                            | ThirdPartyItemKind::WebPage => {}
+                        }
                     }
 
                     self.apply_updated_notification_side_effect(
@@ -260,7 +274,17 @@ impl NotificationService {
                                 for_user_id,
                             )
                             .await?,
-                        _ => {
+                        ThirdPartyItemData::TodoistItem(_)
+                        | ThirdPartyItemData::TickTickItem(_)
+                        | ThirdPartyItemData::LinearIssue(_)
+                        | ThirdPartyItemData::LinearNotification(_)
+                        | ThirdPartyItemData::GithubNotification(_)
+                        | ThirdPartyItemData::GoogleMailThread(_)
+                        | ThirdPartyItemData::GoogleCalendarEvent(_)
+                        | ThirdPartyItemData::GoogleDriveComment(_)
+                        | ThirdPartyItemData::NotionComment(_)
+                        | ThirdPartyItemData::NotionBlock(_)
+                        | ThirdPartyItemData::WebPage(_) => {
                             return Err(UniversalInboxError::Unexpected(anyhow!(
                                 "Unsupported Slack notification data type for third party item {}",
                                 notification.source_item.id
@@ -355,26 +379,36 @@ impl NotificationService {
     {
         match patch.status {
             Some(NotificationStatus::Deleted) => {
-                if source_item.kind() == ThirdPartyItemKind::SlackThread {
-                    let ThirdPartyItemData::SlackThread(ref mut slack_thread) = source_item.data
-                    else {
-                        return Err(UniversalInboxError::Unexpected(anyhow!(
-                            "Unexpected third party item data type {} for {}, expected SlackThread",
-                            source_item.kind(),
-                            source_item.id
-                        )));
-                    };
-                    slack_thread.last_read = Some(slack_thread.messages.last().origin.ts.clone());
+                match &mut source_item.data {
+                    ThirdPartyItemData::SlackThread(slack_thread) => {
+                        slack_thread.last_read =
+                            Some(slack_thread.messages.last().origin.ts.clone());
 
-                    self.third_party_item_service
-                        .upgrade()
-                        .context(
-                            "Unable to access third_party_item_service from notification_service",
-                        )?
-                        .read()
-                        .await
-                        .create_or_update_third_party_item(executor, Box::new(source_item.clone()))
-                        .await?;
+                        self.third_party_item_service
+                            .upgrade()
+                            .context(
+                                "Unable to access third_party_item_service from notification_service",
+                            )?
+                            .read()
+                            .await
+                            .create_or_update_third_party_item(
+                                executor,
+                                Box::new(source_item.clone()),
+                            )
+                            .await?;
+                    }
+                    ThirdPartyItemData::TodoistItem(_)
+                    | ThirdPartyItemData::TickTickItem(_)
+                    | ThirdPartyItemData::SlackReaction(_)
+                    | ThirdPartyItemData::LinearIssue(_)
+                    | ThirdPartyItemData::LinearNotification(_)
+                    | ThirdPartyItemData::GithubNotification(_)
+                    | ThirdPartyItemData::GoogleMailThread(_)
+                    | ThirdPartyItemData::GoogleCalendarEvent(_)
+                    | ThirdPartyItemData::GoogleDriveComment(_)
+                    | ThirdPartyItemData::NotionComment(_)
+                    | ThirdPartyItemData::NotionBlock(_)
+                    | ThirdPartyItemData::WebPage(_) => {}
                 }
 
                 notification_source_service
@@ -382,26 +416,35 @@ impl NotificationService {
                     .await
             }
             Some(NotificationStatus::Unsubscribed) => {
-                if source_item.kind() == ThirdPartyItemKind::SlackThread {
-                    let ThirdPartyItemData::SlackThread(ref mut slack_thread) = source_item.data
-                    else {
-                        return Err(UniversalInboxError::Unexpected(anyhow!(
-                            "Unexpected third party item data type {} for {}, expected SlackThread",
-                            source_item.kind(),
-                            source_item.id
-                        )));
-                    };
-                    slack_thread.subscribed = false;
+                match &mut source_item.data {
+                    ThirdPartyItemData::SlackThread(slack_thread) => {
+                        slack_thread.subscribed = false;
 
-                    self.third_party_item_service
-                        .upgrade()
-                        .context(
-                            "Unable to access third_party_item_service from notification_service",
-                        )?
-                        .read()
-                        .await
-                        .create_or_update_third_party_item(executor, Box::new(source_item.clone()))
-                        .await?;
+                        self.third_party_item_service
+                            .upgrade()
+                            .context(
+                                "Unable to access third_party_item_service from notification_service",
+                            )?
+                            .read()
+                            .await
+                            .create_or_update_third_party_item(
+                                executor,
+                                Box::new(source_item.clone()),
+                            )
+                            .await?;
+                    }
+                    ThirdPartyItemData::TodoistItem(_)
+                    | ThirdPartyItemData::TickTickItem(_)
+                    | ThirdPartyItemData::SlackReaction(_)
+                    | ThirdPartyItemData::LinearIssue(_)
+                    | ThirdPartyItemData::LinearNotification(_)
+                    | ThirdPartyItemData::GithubNotification(_)
+                    | ThirdPartyItemData::GoogleMailThread(_)
+                    | ThirdPartyItemData::GoogleCalendarEvent(_)
+                    | ThirdPartyItemData::GoogleDriveComment(_)
+                    | ThirdPartyItemData::NotionComment(_)
+                    | ThirdPartyItemData::NotionBlock(_)
+                    | ThirdPartyItemData::WebPage(_) => {}
                 }
 
                 notification_source_service
@@ -1231,7 +1274,14 @@ impl NotificationService {
                         default_priority,
                         default_time_config,
                     ),
-                    _ => {
+                    IntegrationProvider::Github { .. }
+                    | IntegrationProvider::Linear { .. }
+                    | IntegrationProvider::GoogleCalendar { .. }
+                    | IntegrationProvider::GoogleDrive { .. }
+                    | IntegrationProvider::GoogleMail { .. }
+                    | IntegrationProvider::Notion { .. }
+                    | IntegrationProvider::Slack { .. }
+                    | IntegrationProvider::API => {
                         return Err(UniversalInboxError::Unexpected(anyhow!(
                             "Cannot create task from notification {notification_id}: unsupported provider {resolved_provider_kind}"
                         )));
@@ -1527,7 +1577,17 @@ impl NotificationService {
                             source_unchanged,
                         )
                         .await?,
-                    _ => {
+                    ThirdPartyItemKind::TodoistItem
+                    | ThirdPartyItemKind::TickTickItem
+                    | ThirdPartyItemKind::SlackReaction
+                    | ThirdPartyItemKind::SlackThread
+                    | ThirdPartyItemKind::LinearIssue
+                    | ThirdPartyItemKind::LinearNotification
+                    | ThirdPartyItemKind::GithubNotification
+                    | ThirdPartyItemKind::GoogleMailThread
+                    | ThirdPartyItemKind::GoogleDriveComment
+                    | ThirdPartyItemKind::NotionComment
+                    | ThirdPartyItemKind::WebPage => {
                         notification_service
                             .create_notification_from_third_party_item(
                                 executor,
@@ -1983,10 +2043,21 @@ impl NotificationService {
             });
         };
 
-        if notification.kind != NotificationSourceKind::GoogleCalendar {
-            return Err(UniversalInboxError::UnsupportedAction(format!(
-                "Cannot update invitation from notification {notification_id}, expected GoogleCalendar notification"
-            )));
+        match notification.kind {
+            NotificationSourceKind::GoogleCalendar => {}
+            NotificationSourceKind::Github
+            | NotificationSourceKind::Todoist
+            | NotificationSourceKind::TickTick
+            | NotificationSourceKind::Linear
+            | NotificationSourceKind::GoogleMail
+            | NotificationSourceKind::GoogleDrive
+            | NotificationSourceKind::Notion
+            | NotificationSourceKind::Slack
+            | NotificationSourceKind::API => {
+                return Err(UniversalInboxError::UnsupportedAction(format!(
+                    "Cannot update invitation from notification {notification_id}, expected GoogleCalendar notification"
+                )));
+            }
         }
 
         if let ThirdPartyItemData::GoogleCalendarEvent(event) = &notification.source_item.data

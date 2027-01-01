@@ -148,7 +148,16 @@ pub fn TaskPlanningModal(
                             *project.write() = Some(TICKTICK_INBOX_PROJECT.to_string());
                         }
                     }
-                    _ => {}
+                    IntegrationProvider::Todoist { .. }
+                    | IntegrationProvider::TickTick { .. }
+                    | IntegrationProvider::Github { .. }
+                    | IntegrationProvider::Linear { .. }
+                    | IntegrationProvider::GoogleCalendar { .. }
+                    | IntegrationProvider::GoogleDrive { .. }
+                    | IntegrationProvider::GoogleMail { .. }
+                    | IntegrationProvider::Notion { .. }
+                    | IntegrationProvider::Slack { .. }
+                    | IntegrationProvider::API => {}
                 }
             }
         }

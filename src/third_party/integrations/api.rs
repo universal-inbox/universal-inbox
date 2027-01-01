@@ -62,13 +62,13 @@ impl TryFrom<ThirdPartyItem> for WebPage {
     type Error = anyhow::Error;
 
     fn try_from(item: ThirdPartyItem) -> Result<Self, Self::Error> {
-        match item.data {
-            ThirdPartyItemData::WebPage(web_page) => Ok(*web_page),
-            _ => Err(anyhow!(
+        let ThirdPartyItemData::WebPage(web_page) = item.data else {
+            return Err(anyhow!(
                 "Unable to convert ThirdPartyItem {} into WebPage",
                 item.id
-            )),
-        }
+            ));
+        };
+        Ok(*web_page)
     }
 }
 

@@ -146,13 +146,13 @@ impl TryFrom<ThirdPartyItem> for LinearNotification {
     type Error = anyhow::Error;
 
     fn try_from(item: ThirdPartyItem) -> Result<Self, Self::Error> {
-        match item.data {
-            ThirdPartyItemData::LinearNotification(linear_notification) => Ok(*linear_notification),
-            _ => Err(anyhow!(
+        let ThirdPartyItemData::LinearNotification(linear_notification) = item.data else {
+            return Err(anyhow!(
                 "Unable to convert ThirdPartyItem {} into LinearNotification",
                 item.id
-            )),
-        }
+            ));
+        };
+        Ok(*linear_notification)
     }
 }
 
@@ -458,13 +458,13 @@ impl TryFrom<ThirdPartyItem> for LinearIssue {
     type Error = anyhow::Error;
 
     fn try_from(item: ThirdPartyItem) -> Result<Self, Self::Error> {
-        match item.data {
-            ThirdPartyItemData::LinearIssue(linear_issue) => Ok(*linear_issue),
-            _ => Err(anyhow!(
+        let ThirdPartyItemData::LinearIssue(linear_issue) = item.data else {
+            return Err(anyhow!(
                 "Unable to convert ThirdPartyItem {} into LinearIssue",
                 item.id
-            )),
-        }
+            ));
+        };
+        Ok(*linear_issue)
     }
 }
 

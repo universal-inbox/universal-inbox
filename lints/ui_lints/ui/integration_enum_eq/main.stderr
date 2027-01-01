@@ -1,0 +1,83 @@
+error: this comparison with one integration hides the others
+  --> $DIR/main.rs:37:5
+   |
+LL |     kind == IntegrationProviderKind::Todoist
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: use a `match` that lists every variant
+   = note: requested on the command line with `-D ui-lints::integration-enum-eq`
+
+error: this comparison with one integration hides the others
+  --> $DIR/main.rs:41:5
+   |
+LL |     kind != IntegrationProviderKind::Todoist
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: use a `match` that lists every variant
+
+error: this comparison with one integration hides the others
+  --> $DIR/main.rs:45:5
+   |
+LL |     IntegrationProviderKind::Todoist == connection.kind
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: use a `match` that lists every variant
+
+error: this comparison with one integration hides the others
+  --> $DIR/main.rs:49:5
+   |
+LL |     kind == &IntegrationProviderKind::Todoist
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: use a `match` that lists every variant
+
+error: this comparison with one integration hides the others
+  --> $DIR/main.rs:53:5
+   |
+LL |     kind == Some(IntegrationProviderKind::Todoist)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: use a `match` that lists every variant
+
+error: this comparison with one integration hides the others
+  --> $DIR/main.rs:57:5
+   |
+LL |     (kind, status) == (IntegrationProviderKind::Todoist, Status::Active)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: use a `match` that lists every variant
+
+error: this comparison with one integration hides the others
+  --> $DIR/main.rs:61:5
+   |
+LL |     *data == ThirdPartyItemData::TodoistItem(item)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: use a `match` that lists every variant
+
+error: this comparison with one integration hides the others
+  --> $DIR/main.rs:65:5
+   |
+LL |     *data == (ThirdPartyItemData::LinearIssue { id })
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: use a `match` that lists every variant
+
+error: this comparison with one integration hides the others
+  --> $DIR/main.rs:69:13
+   |
+LL |     assert!(kind == IntegrationProviderKind::Github);
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: use a `match` that lists every variant
+
+error: this comparison with one integration hides the others
+  --> $DIR/main.rs:74:9
+   |
+LL |         self == Self::Todoist
+   |         ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: use a `match` that lists every variant
+
+error: aborting due to 10 previous errors
+

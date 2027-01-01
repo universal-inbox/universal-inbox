@@ -89,7 +89,14 @@ fn default_api_base_url(provider_kind: IntegrationProviderKind) -> &'static str 
     match provider_kind {
         IntegrationProviderKind::GoogleCalendar => "https://www.googleapis.com/calendar/v3",
         IntegrationProviderKind::GoogleDrive => "https://www.googleapis.com/drive/v3",
-        _ => "https://gmail.googleapis.com/gmail/v1",
+        IntegrationProviderKind::GoogleMail
+        | IntegrationProviderKind::Github
+        | IntegrationProviderKind::Linear
+        | IntegrationProviderKind::Notion
+        | IntegrationProviderKind::Slack
+        | IntegrationProviderKind::Todoist
+        | IntegrationProviderKind::TickTick
+        | IntegrationProviderKind::API => "https://gmail.googleapis.com/gmail/v1",
     }
 }
 
@@ -109,7 +116,14 @@ fn build_provider_user_id_url(
         IntegrationProviderKind::GoogleDrive => {
             format!("{api_base_url}/about?fields=user(emailAddress)")
         }
-        _ => format!("{api_base_url}/users/me/profile"),
+        IntegrationProviderKind::GoogleMail
+        | IntegrationProviderKind::Github
+        | IntegrationProviderKind::Linear
+        | IntegrationProviderKind::Notion
+        | IntegrationProviderKind::Slack
+        | IntegrationProviderKind::Todoist
+        | IntegrationProviderKind::TickTick
+        | IntegrationProviderKind::API => format!("{api_base_url}/users/me/profile"),
     };
     Ok(Url::parse(&url).context("Invalid Google provider user ID URL")?)
 }
@@ -183,7 +197,14 @@ impl OAuth2Provider for GoogleOAuth2Provider {
         let email_address = match self.provider_kind {
             IntegrationProviderKind::GoogleCalendar => response.get("id"),
             IntegrationProviderKind::GoogleDrive => response.pointer("/user/emailAddress"),
-            _ => response.get("emailAddress"),
+            IntegrationProviderKind::GoogleMail
+            | IntegrationProviderKind::Github
+            | IntegrationProviderKind::Linear
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::Todoist
+            | IntegrationProviderKind::TickTick
+            | IntegrationProviderKind::API => response.get("emailAddress"),
         }?
         .as_str()?;
         (!email_address.is_empty()).then(|| email_address.to_lowercase())

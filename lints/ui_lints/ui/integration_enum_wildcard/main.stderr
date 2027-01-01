@@ -1,0 +1,86 @@
+error: this catch-all hides the integrations that the `match` does not handle
+  --> $DIR/main.rs:39:9
+   |
+LL |         _ => false,
+   |         ^
+   |
+   = help: list the remaining variants by name, or use `let ... else` to extract a single one
+   = note: requested on the command line with `-D ui-lints::integration-enum-wildcard`
+
+error: this catch-all hides the integrations that the `match` does not handle
+  --> $DIR/main.rs:46:9
+   |
+LL |         _ => false,
+   |         ^
+   |
+   = help: list the remaining variants by name, or use `let ... else` to extract a single one
+
+error: this catch-all hides the integrations that the `match` does not handle
+  --> $DIR/main.rs:53:9
+   |
+LL |         other => format!("{other:?}"),
+   |         ^^^^^
+   |
+   = help: list the remaining variants by name, or use `let ... else` to extract a single one
+
+error: this catch-all hides the integrations that the `match` does not handle
+  --> $DIR/main.rs:59:9
+   |
+LL |         _ if enabled => true,
+   |         ^
+   |
+   = help: list the remaining variants by name, or use `let ... else` to extract a single one
+
+error: this catch-all hides the integrations that the `match` does not handle
+  --> $DIR/main.rs:68:9
+   |
+LL |         _ => None,
+   |         ^
+   |
+   = help: list the remaining variants by name, or use `let ... else` to extract a single one
+
+error: this catch-all hides the integrations that the `match` does not handle
+  --> $DIR/main.rs:73:5
+   |
+LL | /     matches!(
+LL | |         kind,
+LL | |         IntegrationProviderKind::Github | IntegrationProviderKind::Linear
+LL | |     )
+   | |_____^
+   |
+   = help: list the remaining variants by name, or use `let ... else` to extract a single one
+
+error: this catch-all hides the integrations that the `match` does not handle
+  --> $DIR/main.rs:82:9
+   |
+LL |         Some(_) => false,
+   |         ^^^^^^^
+   |
+   = help: list the remaining variants by name, or use `let ... else` to extract a single one
+
+error: this catch-all hides the integrations that the `match` does not handle
+  --> $DIR/main.rs:90:9
+   |
+LL |         (_, Status::Done) => true,
+   |         ^^^^^^^^^^^^^^^^^
+   |
+   = help: list the remaining variants by name, or use `let ... else` to extract a single one
+
+error: this catch-all hides the integrations that the `match` does not handle
+  --> $DIR/main.rs:91:9
+   |
+LL |         _ => false,
+   |         ^
+   |
+   = help: list the remaining variants by name, or use `let ... else` to extract a single one
+
+error: this catch-all hides the integrations that the `match` does not handle
+  --> $DIR/main.rs:101:9
+   |
+LL |         _ => false,
+   |         ^
+   |
+   = help: list the remaining variants by name, or use `let ... else` to extract a single one
+
+error: aborting due to 10 previous errors
+

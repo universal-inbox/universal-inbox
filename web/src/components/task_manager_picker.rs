@@ -14,7 +14,17 @@ pub fn ProviderIcon(kind: Option<IntegrationProviderKind>) -> Element {
     match kind {
         Some(IntegrationProviderKind::Todoist) => rsx! { Todoist {} },
         Some(IntegrationProviderKind::TickTick) => rsx! { TickTick {} },
-        _ => rsx! {},
+        Some(
+            IntegrationProviderKind::Github
+            | IntegrationProviderKind::Linear
+            | IntegrationProviderKind::GoogleCalendar
+            | IntegrationProviderKind::GoogleDrive
+            | IntegrationProviderKind::GoogleMail
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::API,
+        )
+        | None => rsx! {},
     }
 }
 

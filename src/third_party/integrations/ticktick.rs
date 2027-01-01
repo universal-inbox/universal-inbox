@@ -237,13 +237,13 @@ impl TryFrom<ThirdPartyItem> for TickTickItem {
     type Error = anyhow::Error;
 
     fn try_from(item: ThirdPartyItem) -> Result<Self, Self::Error> {
-        match item.data {
-            ThirdPartyItemData::TickTickItem(ticktick_item) => Ok(*ticktick_item),
-            _ => Err(anyhow!(
+        let ThirdPartyItemData::TickTickItem(ticktick_item) = item.data else {
+            return Err(anyhow!(
                 "Unable to convert ThirdPartyItem {} to TickTickItem",
                 item.id
-            )),
-        }
+            ));
+        };
+        Ok(*ticktick_item)
     }
 }
 

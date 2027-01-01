@@ -192,13 +192,13 @@ impl TryFrom<ThirdPartyItem> for TodoistItem {
     type Error = anyhow::Error;
 
     fn try_from(item: ThirdPartyItem) -> Result<Self, Self::Error> {
-        match item.data {
-            ThirdPartyItemData::TodoistItem(todoist_item) => Ok(*todoist_item),
-            _ => Err(anyhow!(
+        let ThirdPartyItemData::TodoistItem(todoist_item) = item.data else {
+            return Err(anyhow!(
                 "Unable to convert ThirdPartyItem {} to TodoistItem",
                 item.id
-            )),
-        }
+            ));
+        };
+        Ok(*todoist_item)
     }
 }
 

@@ -330,13 +330,13 @@ impl TryFrom<ThirdPartyItem> for NotionComment {
     type Error = anyhow::Error;
 
     fn try_from(item: ThirdPartyItem) -> Result<Self, Self::Error> {
-        match item.data {
-            ThirdPartyItemData::NotionComment(comment) => Ok(*comment),
-            _ => Err(anyhow!(
+        let ThirdPartyItemData::NotionComment(comment) = item.data else {
+            return Err(anyhow!(
                 "Unable to convert ThirdPartyItem {} to NotionComment",
                 item.id
-            )),
-        }
+            ));
+        };
+        Ok(*comment)
     }
 }
 
@@ -344,13 +344,13 @@ impl TryFrom<ThirdPartyItem> for NotionBlock {
     type Error = anyhow::Error;
 
     fn try_from(item: ThirdPartyItem) -> Result<Self, Self::Error> {
-        match item.data {
-            ThirdPartyItemData::NotionBlock(block) => Ok(*block),
-            _ => Err(anyhow!(
+        let ThirdPartyItemData::NotionBlock(block) = item.data else {
+            return Err(anyhow!(
                 "Unable to convert ThirdPartyItem {} to NotionBlock",
                 item.id
-            )),
-        }
+            ));
+        };
+        Ok(*block)
     }
 }
 

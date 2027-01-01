@@ -20,8 +20,8 @@ use universal_inbox::{
     realtime::RealtimeEventKind,
     task::{
         CreateOrUpdateTaskRequest, ProjectSummary, Task, TaskCreation, TaskCreationConfig,
-        TaskCreationResult, TaskId, TaskSource, TaskSourceKind, TaskStatus, TaskSummary,
-        TaskSyncSourceKind, service::TaskPatch,
+        TaskCreationResult, TaskId, TaskSource, TaskStatus, TaskSummary, TaskSyncSourceKind,
+        service::TaskPatch,
     },
     third_party::{
         integrations::slack::SlackReaction,
@@ -210,7 +210,7 @@ impl TaskService {
 
         match upsert_task {
             UpsertStatus::Created(task) => {
-                if task.kind == TaskSourceKind::Todoist || task.kind == TaskSourceKind::TickTick {
+                if task.kind.is_task_service() {
                     debug!(
                         "No side effect to apply for newly created {} task {}",
                         task.kind, task.id
@@ -241,9 +241,7 @@ impl TaskService {
                 let task_source_item = &new_task.source_item;
 
                 if new_task.sink_item.is_none() {
-                    if new_task.kind == TaskSourceKind::Todoist
-                        || new_task.kind == TaskSourceKind::TickTick
-                    {
+                    if new_task.kind.is_task_service() {
                         debug!(
                             "No side effect to apply for {} task {} with no sink item",
                             new_task.kind, new_task.id
@@ -327,9 +325,7 @@ impl TaskService {
                     return side_effect_result;
                 };
 
-                if new_task.kind == TaskSourceKind::Todoist
-                    || new_task.kind == TaskSourceKind::TickTick
-                {
+                if new_task.kind.is_task_service() {
                     // Return the error as there is no fallback in that case
                     return side_effect_result;
                 }
@@ -524,7 +520,14 @@ impl TaskService {
                 )
                 .await
             }
-            _ => Err(UniversalInboxError::UnsupportedAction(format!(
+            IntegrationProviderKind::Github
+            | IntegrationProviderKind::Linear
+            | IntegrationProviderKind::GoogleCalendar
+            | IntegrationProviderKind::GoogleDrive
+            | IntegrationProviderKind::GoogleMail
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::API => Err(UniversalInboxError::UnsupportedAction(format!(
                 "Task creation from notification is not supported for {task_provider_kind}"
             ))),
         }
@@ -683,40 +686,49 @@ impl TaskService {
             }));
         };
 
-        let upsert_notification = if integration_provider_kind == IntegrationProviderKind::Todoist {
-            self.notification_service
-                .upgrade()
-                .context("Unable to access notification_service from task_service")?
-                .read()
-                .await
-                .save_task_as_notification(
-                    executor,
-                    self.todoist_service.clone(),
-                    &task,
-                    &third_party_item,
-                    &integration_connection.provider,
-                    true, // Force incremental here to avoid deleting all other notification for this third party item kind
-                    user_id,
-                )
-                .await?
-        } else if integration_provider_kind == IntegrationProviderKind::TickTick {
-            self.notification_service
-                .upgrade()
-                .context("Unable to access notification_service from task_service")?
-                .read()
-                .await
-                .save_task_as_notification(
-                    executor,
-                    self.ticktick_service.clone(),
-                    &task,
-                    &third_party_item,
-                    &integration_connection.provider,
-                    true, // Force incremental here to avoid deleting all other notification for this third party item kind
-                    user_id,
-                )
-                .await?
-        } else {
-            None
+        let upsert_notification = match integration_provider_kind {
+            IntegrationProviderKind::Todoist => {
+                self.notification_service
+                    .upgrade()
+                    .context("Unable to access notification_service from task_service")?
+                    .read()
+                    .await
+                    .save_task_as_notification(
+                        executor,
+                        self.todoist_service.clone(),
+                        &task,
+                        &third_party_item,
+                        &integration_connection.provider,
+                        true, // Force incremental here to avoid deleting all other notification for this third party item kind
+                        user_id,
+                    )
+                    .await?
+            }
+            IntegrationProviderKind::TickTick => {
+                self.notification_service
+                    .upgrade()
+                    .context("Unable to access notification_service from task_service")?
+                    .read()
+                    .await
+                    .save_task_as_notification(
+                        executor,
+                        self.ticktick_service.clone(),
+                        &task,
+                        &third_party_item,
+                        &integration_connection.provider,
+                        true, // Force incremental here to avoid deleting all other notification for this third party item kind
+                        user_id,
+                    )
+                    .await?
+            }
+            IntegrationProviderKind::Github
+            | IntegrationProviderKind::Linear
+            | IntegrationProviderKind::GoogleCalendar
+            | IntegrationProviderKind::GoogleDrive
+            | IntegrationProviderKind::GoogleMail
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::API => None,
         };
 
         let Some(upsert_notification) = upsert_notification else {
@@ -1314,7 +1326,7 @@ impl TaskService {
             updated: _,
             result: Some(task),
         } = &updated_task
-            && (task.kind == TaskSourceKind::Todoist || task.kind == TaskSourceKind::TickTick)
+            && task.kind.is_task_service()
             && patch.status.is_some()
         {
             let notification_patch = NotificationPatch {
@@ -1454,7 +1466,14 @@ impl TaskService {
                     .search_projects(executor, matches, user_id)
                     .await
             }
-            _ => Err(UniversalInboxError::UnsupportedAction(format!(
+            IntegrationProviderKind::Github
+            | IntegrationProviderKind::Linear
+            | IntegrationProviderKind::GoogleCalendar
+            | IntegrationProviderKind::GoogleDrive
+            | IntegrationProviderKind::GoogleMail
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::API => Err(UniversalInboxError::UnsupportedAction(format!(
                 "Project search is not supported for {task_provider_kind}"
             ))),
         }
@@ -1479,7 +1498,14 @@ impl TaskService {
                     .get_or_create_project(executor, project_name, user_id, None)
                     .await
             }
-            _ => Err(UniversalInboxError::UnsupportedAction(format!(
+            IntegrationProviderKind::Github
+            | IntegrationProviderKind::Linear
+            | IntegrationProviderKind::GoogleCalendar
+            | IntegrationProviderKind::GoogleDrive
+            | IntegrationProviderKind::GoogleMail
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::API => Err(UniversalInboxError::UnsupportedAction(format!(
                 "Project creation is not supported for {task_provider_kind}"
             ))),
         }
@@ -1550,7 +1576,15 @@ impl TaskService {
                 )
                 .await
             }
-            kind => Err(UniversalInboxError::Unexpected(anyhow!(
+            kind @ (ThirdPartyItemKind::SlackThread
+            | ThirdPartyItemKind::LinearNotification
+            | ThirdPartyItemKind::GithubNotification
+            | ThirdPartyItemKind::GoogleMailThread
+            | ThirdPartyItemKind::GoogleCalendarEvent
+            | ThirdPartyItemKind::GoogleDriveComment
+            | ThirdPartyItemKind::NotionComment
+            | ThirdPartyItemKind::NotionBlock
+            | ThirdPartyItemKind::WebPage) => Err(UniversalInboxError::Unexpected(anyhow!(
                 "Cannot apply task side effect for third party item source kind {kind}"
             ))),
         }

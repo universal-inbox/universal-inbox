@@ -380,11 +380,11 @@ async fn the_newer_notification_is_read(world: &mut ApiWorld) {
     let of_that_issue = notifications
         .iter()
         .filter(|notification| {
-            matches!(
-                &notification.source_item.data,
-                ThirdPartyItemData::LinearNotification(linear)
-                    if matches!(&**linear, LinearNotification::IssueNotification { issue, .. } if issue.id == issue_id)
-            )
+            let ThirdPartyItemData::LinearNotification(linear) = &notification.source_item.data
+            else {
+                return false;
+            };
+            matches!(&**linear, LinearNotification::IssueNotification { issue, .. } if issue.id == issue_id)
         })
         .count();
     assert_eq!(of_that_issue, 2);

@@ -113,7 +113,17 @@ pub fn SlackNotificationSubtitle(notification: ReadSignal<NotificationWithTask>)
                 format!("in {}", channel_str(&slack_thread.channel))
             }
         }
-        _ => "".to_string(),
+        ThirdPartyItemData::TodoistItem(_)
+        | ThirdPartyItemData::TickTickItem(_)
+        | ThirdPartyItemData::LinearIssue(_)
+        | ThirdPartyItemData::LinearNotification(_)
+        | ThirdPartyItemData::GithubNotification(_)
+        | ThirdPartyItemData::GoogleMailThread(_)
+        | ThirdPartyItemData::GoogleCalendarEvent(_)
+        | ThirdPartyItemData::GoogleDriveComment(_)
+        | ThirdPartyItemData::NotionComment(_)
+        | ThirdPartyItemData::NotionBlock(_)
+        | ThirdPartyItemData::WebPage(_) => "".to_string(),
     };
 
     rsx! {
@@ -138,7 +148,17 @@ fn SlackNotificationListItemDetails(notification: ReadSignal<NotificationWithTas
         ThirdPartyItemData::SlackThread(slack_thread) => rsx! {
             SlackThreadListItemDetails { slack_thread: *slack_thread }
         },
-        _ => rsx! {},
+        ThirdPartyItemData::TodoistItem(_)
+        | ThirdPartyItemData::TickTickItem(_)
+        | ThirdPartyItemData::LinearIssue(_)
+        | ThirdPartyItemData::LinearNotification(_)
+        | ThirdPartyItemData::GithubNotification(_)
+        | ThirdPartyItemData::GoogleMailThread(_)
+        | ThirdPartyItemData::GoogleCalendarEvent(_)
+        | ThirdPartyItemData::GoogleDriveComment(_)
+        | ThirdPartyItemData::NotionComment(_)
+        | ThirdPartyItemData::NotionBlock(_)
+        | ThirdPartyItemData::WebPage(_) => rsx! {},
     }
 }
 

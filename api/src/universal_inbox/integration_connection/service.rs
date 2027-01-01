@@ -2448,20 +2448,35 @@ impl IntegrationConnectionService {
         // is the only completion that reconciles them. The predicate evaluated
         // is that connection's own: a Google Calendar left disconnected keeps
         // its notifications set aside.
-        if integration_provider_kind == IntegrationProviderKind::GoogleMail
-            && let Some(google_calendar_integration_connection) = self
-                .repository
-                .get_integration_connection_per_provider(
-                    executor,
-                    for_user_id,
-                    IntegrationProviderKind::GoogleCalendar,
-                    None,
-                    None,
-                )
-                .await?
-        {
-            self.restore_set_aside_notifications(executor, &google_calendar_integration_connection)
-                .await?;
+        match integration_provider_kind {
+            IntegrationProviderKind::GoogleMail => {
+                if let Some(google_calendar_integration_connection) = self
+                    .repository
+                    .get_integration_connection_per_provider(
+                        executor,
+                        for_user_id,
+                        IntegrationProviderKind::GoogleCalendar,
+                        None,
+                        None,
+                    )
+                    .await?
+                {
+                    self.restore_set_aside_notifications(
+                        executor,
+                        &google_calendar_integration_connection,
+                    )
+                    .await?;
+                }
+            }
+            IntegrationProviderKind::Github
+            | IntegrationProviderKind::Linear
+            | IntegrationProviderKind::GoogleCalendar
+            | IntegrationProviderKind::GoogleDrive
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::Todoist
+            | IntegrationProviderKind::TickTick
+            | IntegrationProviderKind::API => {}
         }
 
         Ok(updated_integration_connection)
@@ -3148,7 +3163,13 @@ impl IntegrationConnectionService {
             | IntegrationProviderKind::GoogleCalendar => provider_user_id
                 .map(|email| data_keyring.email_blind_index(&email))
                 .transpose()?,
-            _ => provider_user_id,
+            IntegrationProviderKind::Github
+            | IntegrationProviderKind::Linear
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::Todoist
+            | IntegrationProviderKind::TickTick
+            | IntegrationProviderKind::API => provider_user_id,
         };
 
         // Reconnecting with another provider account than the pinned one is

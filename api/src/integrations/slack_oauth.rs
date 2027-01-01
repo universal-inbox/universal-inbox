@@ -301,12 +301,11 @@ mod tests {
     #[test]
     fn test_extract_provider_context_returns_team_id() {
         let raw = json!({ "team": { "id": "T98765" } });
-        match provider().extract_provider_context(&raw) {
-            Some(IntegrationConnectionContext::Slack(ctx)) => {
-                assert_eq!(ctx.team_id.0, "T98765");
-            }
-            other => panic!("expected Slack context, got {other:?}"),
-        }
+        let context = provider().extract_provider_context(&raw);
+        let Some(IntegrationConnectionContext::Slack(ctx)) = &context else {
+            panic!("expected Slack context, got {context:?}");
+        };
+        assert_eq!(ctx.team_id.0, "T98765");
     }
 
     #[test]

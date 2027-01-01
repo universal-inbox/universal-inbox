@@ -201,14 +201,11 @@ impl GoogleCalendarService {
                 anyhow!("Cannot answer Google Calendar invitation without an access token")
             })?;
 
-        let event = match &source_item.data {
-            ThirdPartyItemData::GoogleCalendarEvent(event) => event,
-            _ => {
-                return Err(UniversalInboxError::Unexpected(anyhow!(
-                    "Cannot answer invitation for non-Google Calendar event: {:?}",
-                    source_item.data
-                )));
-            }
+        let ThirdPartyItemData::GoogleCalendarEvent(event) = &source_item.data else {
+            return Err(UniversalInboxError::Unexpected(anyhow!(
+                "Cannot answer invitation for non-Google Calendar event: {:?}",
+                source_item.data
+            )));
         };
 
         let url = build_endpoint(

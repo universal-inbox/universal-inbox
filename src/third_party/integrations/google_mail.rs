@@ -216,13 +216,13 @@ impl TryFrom<ThirdPartyItem> for GoogleMailThread {
     type Error = anyhow::Error;
 
     fn try_from(item: ThirdPartyItem) -> Result<Self, Self::Error> {
-        match item.data {
-            ThirdPartyItemData::GoogleMailThread(thread) => Ok(*thread),
-            _ => Err(anyhow!(
+        let ThirdPartyItemData::GoogleMailThread(thread) = item.data else {
+            return Err(anyhow!(
                 "Unable to convert ThirdPartyItem {} to GoogleMailThread",
                 item.id
-            )),
-        }
+            ));
+        };
+        Ok(*thread)
     }
 }
 

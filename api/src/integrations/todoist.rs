@@ -690,13 +690,12 @@ impl TodoistService {
         let item_ids: Vec<String> = items.iter().map(|item| item.source_id.clone()).collect();
         let mut project_ids: Vec<String> = items
             .iter()
-            .filter_map(|item| match item.data {
-                ThirdPartyItemData::TodoistItem(ref todoist_item)
-                    if is_legacy_todoist_id(&todoist_item.project_id) =>
-                {
-                    Some(todoist_item.project_id.clone())
-                }
-                _ => None,
+            .filter_map(|item| {
+                let ThirdPartyItemData::TodoistItem(todoist_item) = &item.data else {
+                    return None;
+                };
+                is_legacy_todoist_id(&todoist_item.project_id)
+                    .then(|| todoist_item.project_id.clone())
             })
             .collect();
         project_ids.sort();
@@ -724,7 +723,18 @@ impl TodoistService {
                 ThirdPartyItemData::TodoistItem(ref todoist_item) => {
                     project_mappings.get(&todoist_item.project_id).cloned()
                 }
-                _ => None,
+                ThirdPartyItemData::TickTickItem(_)
+                | ThirdPartyItemData::SlackReaction(_)
+                | ThirdPartyItemData::SlackThread(_)
+                | ThirdPartyItemData::LinearIssue(_)
+                | ThirdPartyItemData::LinearNotification(_)
+                | ThirdPartyItemData::GithubNotification(_)
+                | ThirdPartyItemData::GoogleMailThread(_)
+                | ThirdPartyItemData::GoogleCalendarEvent(_)
+                | ThirdPartyItemData::GoogleDriveComment(_)
+                | ThirdPartyItemData::NotionComment(_)
+                | ThirdPartyItemData::NotionBlock(_)
+                | ThirdPartyItemData::WebPage(_) => None,
             };
             match self
                 .migrate_legacy_item_id(executor, item, new_id, new_project_id)
@@ -905,7 +915,16 @@ impl ThirdPartyItemSourceService<TodoistItem> for TodoistService {
                 context: Some(TodoistContext { items_sync_token }),
                 ..
             } => Some(items_sync_token),
-            _ => None,
+            IntegrationProvider::Todoist { context: None, .. }
+            | IntegrationProvider::Github { .. }
+            | IntegrationProvider::Linear { .. }
+            | IntegrationProvider::GoogleCalendar { .. }
+            | IntegrationProvider::GoogleDrive { .. }
+            | IntegrationProvider::GoogleMail { .. }
+            | IntegrationProvider::Notion { .. }
+            | IntegrationProvider::Slack { .. }
+            | IntegrationProvider::TickTick { .. }
+            | IntegrationProvider::API => None,
         };
         let sync_response = self.sync_items(&access_token, items_sync_token).await?;
 

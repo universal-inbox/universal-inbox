@@ -689,7 +689,16 @@ impl ThirdPartyItemSourceService<GoogleMailThread> for GoogleMailService {
             {
                 user_email_address.clone()
             }
-            _ => {
+            IntegrationProvider::GoogleMail { .. }
+            | IntegrationProvider::Github { .. }
+            | IntegrationProvider::Linear { .. }
+            | IntegrationProvider::GoogleCalendar { .. }
+            | IntegrationProvider::GoogleDrive { .. }
+            | IntegrationProvider::Notion { .. }
+            | IntegrationProvider::Slack { .. }
+            | IntegrationProvider::Todoist { .. }
+            | IntegrationProvider::TickTick { .. }
+            | IntegrationProvider::API => {
                 let GoogleMailUserProfile { email_address, .. } =
                     self.get_user_profile(&access_token).await?;
                 Pii::<EmailAddress>::from_str(&email_address).context("Invalid email address")?

@@ -67,7 +67,11 @@ pub(super) fn config_of(kind: IntegrationProviderKind) -> IntegrationConnectionC
         IntegrationProviderKind::TickTick => {
             IntegrationConnectionConfig::TickTick(TickTickConfig::enabled())
         }
-        other => panic!("No OAuth callback scenario for {other}"),
+        other @ (IntegrationProviderKind::Github
+        | IntegrationProviderKind::Linear
+        | IntegrationProviderKind::Slack
+        | IntegrationProviderKind::Todoist
+        | IntegrationProviderKind::API) => panic!("No OAuth callback scenario for {other}"),
     }
 }
 
@@ -212,7 +216,13 @@ async fn the_provider_tells_the_account(
                 .and(query_param("fields", "user(emailAddress)")),
             json!({ "user": { "emailAddress": email } }),
         ),
-        other => panic!("Not a Google provider: {other}"),
+        other @ (IntegrationProviderKind::Github
+        | IntegrationProviderKind::Linear
+        | IntegrationProviderKind::Notion
+        | IntegrationProviderKind::Slack
+        | IntegrationProviderKind::Todoist
+        | IntegrationProviderKind::TickTick
+        | IntegrationProviderKind::API) => panic!("Not a Google provider: {other}"),
     };
     builder
         .and(header(
