@@ -20,6 +20,12 @@ ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 TRANSPARENT_COMMANDS = {"command", "exec", "time", "nohup", "rtk"}
 ENV_OPTIONS_WITH_ARG = {"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}
 GIT_OPTIONS_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
+APPLY_READING_OPTIONS = {"--check", "--stat", "--numstat", "--summary"}
+APPLY_READING_MODIFIERS = re.compile(
+    r"-|-[Rv3]|-p\d+|--(?:index|cached|3way|reverse|verbose|directory=.+)"
+)
+# Without quotes, redirects, escapes, comments or expansions, tokenize() sees what bash runs.
+PLAIN_COMMAND = re.compile(r"[\w./:@%+=,;&| \t\n-]+")
 COMMIT_SHORT_WITH_SEPARATE_ARG = set("mFCct")
 COMMIT_SHORT_WITH_ATTACHED_ARG = set("uS")
 COMMIT_LONG_WITH_ARG = {
@@ -416,6 +422,25 @@ def applied_paths(args, cwd):
     ]
 
 
+def only_reads_patch(argv, command):
+    """Whether this is `git apply --check`, `--stat`, `--numstat` or `--summary`. Git still writes
+    with `--apply`, its abbreviations, `--no-check` or `--exclude --check`, so an argument that is
+    not known to be harmless counts as a write. So does a variable (`GIT_TRACE` names a file to
+    write) or `env` (`-S` runs another command)."""
+    variables, git = unwrap(argv)
+    if variables or "env" in argv or not PLAIN_COMMAND.fullmatch(command):
+        return False
+    if not git or Path(git[0]).name != "git":
+        return False
+    subcommand, args = git_subcommand(git)
+    options = {arg for arg in args if arg.startswith("-")}
+    return (
+        subcommand == "apply"
+        and bool(options & APPLY_READING_OPTIONS)
+        and all(APPLY_READING_MODIFIERS.fullmatch(arg) for arg in options - APPLY_READING_OPTIONS)
+    )
+
+
 def git_directory(args):
     """The directory that `git -C <dir> ...` runs in, relative to the shell's."""
     directory, i = "", 0
@@ -536,6 +561,8 @@ def main():
     for argv in segments(command):
         if argv[0] == "cd":
             cwd, previous = change_directory(cwd, previous, argv[1:])
+            continue
+        if only_reads_patch(argv, command):
             continue
         message = violation(argv, cwd)
         if message:
