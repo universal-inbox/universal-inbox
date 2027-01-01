@@ -1,3 +1,4 @@
+extern crate rustc_ast;
 extern crate rustc_data_structures;
 extern crate rustc_hir;
 extern crate rustc_lint;
@@ -11,24 +12,28 @@ use clippy_utils::{
     diagnostics::span_lint_and_help, get_parent_expr, macros::macro_backtrace,
     ty::implements_trait, visitors::for_each_expr,
 };
+use rustc_ast::ast::LitKind;
 use rustc_data_structures::fx::{FxHashSet, FxIndexSet};
 use rustc_hir::{
-    Body, Expr, ExprKind, HirId, LetExpr, LetStmt, Mutability, Node, Pat, PatKind, QPath, StmtKind,
-    UnOp, def::Res, def_id::DefId, pat_util::EnumerateAndAdjustIterator,
+    BindingMode, Body, Closure, Expr, ExprKind, HirId, LetExpr, LetStmt, Lit, MatchSource,
+    Mutability, Node, Pat, PatKind, QPath, StmtKind, UnOp,
+    def::{DefKind, Res},
+    def_id::DefId,
+    pat_util::EnumerateAndAdjustIterator,
 };
 use rustc_lint::{LateContext, LateLintPass};
 use rustc_middle::ty;
-use rustc_span::{Ident, Span, sym};
+use rustc_span::{Span, Symbol, sym};
 
 rustc_session::declare_tool_lint! {
     /// A value read out of a `Pii` (`Pii::expose`, `Pii::into_inner`) reaches a logging macro, a
     /// span field, an `#[instrument]` field, `Span::record` or `set_attribute`, directly or through
     /// local variables of the same function. That sends personal data to logs and telemetry.
     ///
-    /// Out of reach: a value that leaves the function (returned, stored in a struct field, passed to
-    /// a helper that logs it), `Pii::expose` passed by name (`email.map(Pii::expose)`), a closure
-    /// stored in a variable, a write through a shared reference (`Cell::set`) or an awaited lock
-    /// guard, and an alias broken out of a `loop`.
+    /// Out of reach: a value that leaves the function (returned, passed to a helper that logs it), a
+    /// struct with a personal field once it is handed to project code or taken apart by a pattern
+    /// (`let User { email, .. } = user`, `let (id, email) = pair`), and a second handle to a cell or a
+    /// lock (`Rc::clone`, `Arc::clone`).
     pub ui_lints::PII_IN_TRACING,
     Allow,
     "personal data read out of a `Pii` reaches tracing"
@@ -63,6 +68,8 @@ const LOOKUP_METHODS: [&str; 4] = ["get_mut", "remove", "remove_entry", "take"];
 /// Standard library methods that hand their first argument to the first parameter of their closure.
 const SEEDED_METHODS: [&str; 5] = ["fold", "rfold", "scan", "try_fold", "try_rfold"];
 const LENGTH_METHODS: [&str; 2] = ["is_empty", "len"];
+const PROJECT_CRATE_PREFIX: &str = "universal_inbox";
+const MAX_FIELD_DEPTH: usize = 4;
 
 impl<'tcx> LateLintPass<'tcx> for PiiInTracing {
     fn check_body(&mut self, cx: &LateContext<'tcx>, body: &Body<'tcx>) {
@@ -70,12 +77,10 @@ impl<'tcx> LateLintPass<'tcx> for PiiInTracing {
         if cx.tcx.is_closure_like(owner.to_def_id()) {
             return;
         }
-        let tainted = tainted_locals(cx, body);
+        let tainted = tainted_places(cx, body);
         let mut reported = FxHashSet::default();
         for_each_expr(cx.tcx, body.value, |expr| {
-            let carries_pii = is_pii_read(cx, expr)
-                || local_of(expr).is_some_and(|local| tainted.holding.contains(&local));
-            if carries_pii
+            if is_personal(cx, expr, &tainted)
                 && written_in_source(expr.span)
                 && reaches_tracing(cx, expr)
                 && reported.insert(expr.span)
@@ -94,17 +99,30 @@ impl<'tcx> LateLintPass<'tcx> for PiiInTracing {
     }
 }
 
+/// A local, or a field of one: `user.name` is `user` followed by `[name]`.
+type Place = (HirId, Vec<Symbol>);
+
 #[derive(Default)]
 struct Tainted {
-    holding: FxIndexSet<HirId>,
-    /// The locals of `holding` that personal data was written through. Only these change what they
+    holding: FxIndexSet<Place>,
+    /// The places of `holding` that personal data was written through. Only these change what they
     /// borrow: after `let pair = (&mut address, &mut message)`, a personal `address` makes `pair`
     /// hold personal data, but not `message`.
-    written: FxIndexSet<HirId>,
+    written: FxIndexSet<Place>,
 }
 
-/// The locals of `body` (closures included) bound to a value derived from a `Pii` read.
-fn tainted_locals<'tcx>(cx: &LateContext<'tcx>, body: &Body<'tcx>) -> Tainted {
+/// What follows `place` in the places of `places` that are `place` or a field of it.
+fn paths_below(places: &FxIndexSet<Place>, (local, path): &Place) -> Vec<Vec<Symbol>> {
+    places
+        .iter()
+        .filter(|(other, _)| other == local)
+        .filter_map(|(_, other)| other.strip_prefix(path.as_slice()))
+        .map(<[Symbol]>::to_vec)
+        .collect()
+}
+
+/// The places of `body` (closures included) bound to a value derived from a `Pii` read.
+fn tainted_places<'tcx>(cx: &LateContext<'tcx>, body: &Body<'tcx>) -> Tainted {
     let mut tainted = Tainted::default();
     loop {
         let before = (tainted.holding.len(), tainted.written.len());
@@ -139,42 +157,110 @@ fn taint_from<'tcx>(cx: &LateContext<'tcx>, expr: &'tcx Expr<'tcx>, tainted: &mu
             }
         }
         ExprKind::Assign(lhs, rhs, _) | ExprKind::AssignOp(_, lhs, rhs) => {
-            if carries_pii(cx, rhs, tainted) {
-                taint_written(cx, lhs, tainted);
+            // `alias = &mut address` changes `alias`, not what it borrowed before.
+            if let Some(local) = local_of(lhs) {
+                hold(cx, local, rhs, tainted);
+                if carries_pii(cx, rhs, tainted) {
+                    taint_borrowed(cx, rhs, &[], tainted);
+                }
+            } else if carries_pii(cx, rhs, tainted) {
+                taint_written(cx, lhs, &[], tainted);
             }
-            if local_of(lhs).is_some_and(|alias| tainted.written.contains(&alias)) {
-                taint_borrowed(cx, rhs, tainted);
+            if let Some(assigned) = place_of(cx, lhs) {
+                for path in paths_below(&tainted.written, &assigned) {
+                    taint_borrowed(cx, rhs, &path, tainted);
+                }
             }
         }
         ExprKind::MethodCall(_, receiver, args, _) => {
-            if args.iter().any(|arg| carries_pii(cx, arg, tainted)) && stores_arguments(cx, expr) {
-                taint_written(cx, receiver, tainted);
-            }
-            for arg in args {
-                if let ExprKind::Closure(closure) = arg.kind {
-                    let params = cx.tcx.hir_body(closure.body).params;
-                    for param in params {
-                        bind(cx, param.pat, receiver, tainted);
-                    }
-                    if let ([seed, _], [seeded, ..]) = (args, params)
-                        && callee(cx, expr)
-                            .is_some_and(|def_id| is_std_named(cx, def_id, &SEEDED_METHODS))
-                    {
-                        bind(cx, seeded.pat, seed, tainted);
-                    }
-                }
-            }
+            taint_from_method(cx, expr, receiver, args, tainted);
             taint_filled_arguments(cx, expr, Some(receiver), args, tainted);
         }
         ExprKind::Call(called, args) => {
-            if let ExprKind::Closure(closure) = called.kind {
+            if let Some(closure) = closure_of(cx, called) {
                 for (param, arg) in cx.tcx.hir_body(closure.body).params.iter().zip(args) {
                     bind(cx, param.pat, arg, tainted);
                 }
             }
+            if let [receiver, args @ ..] = args
+                && callee(cx, expr).is_some_and(|def_id| is_method(cx, def_id))
+            {
+                taint_from_method(cx, expr, receiver, args, tainted);
+            }
             taint_filled_arguments(cx, expr, None, args, tainted);
         }
         _ => {}
+    }
+}
+
+/// `receiver.method(args)`, or `Type::method(receiver, args)`.
+fn taint_from_method<'tcx>(
+    cx: &LateContext<'tcx>,
+    call: &'tcx Expr<'tcx>,
+    receiver: &'tcx Expr<'tcx>,
+    args: &'tcx [Expr<'tcx>],
+    tainted: &mut Tainted,
+) {
+    if args.iter().any(|arg| carries_pii(cx, arg, tainted)) && stores_arguments(cx, call, receiver)
+    {
+        taint_written(cx, receiver, &[], tainted);
+    }
+    for arg in args {
+        let Some(closure) = closure_of(cx, arg) else {
+            continue;
+        };
+        let mut params = cx.tcx.hir_body(closure.body).params;
+        if let ([seed, _], [seeded, items @ ..]) = (args, params)
+            && callee(cx, call).is_some_and(|def_id| is_std_named(cx, def_id, &SEEDED_METHODS))
+        {
+            if returns_binding(cx, closure, seeded.pat) {
+                // The accumulator can be made of the items, but a write through it changes the seed.
+                hold_pattern(cx, seeded.pat, receiver, tainted);
+            } else {
+                bind(cx, seeded.pat, receiver, tainted);
+            }
+            bind(cx, seeded.pat, seed, tainted);
+            params = items;
+        }
+        for param in params {
+            bind(cx, param.pat, receiver, tainted);
+        }
+    }
+}
+
+/// `|all, name| { ..; all }`: the closure only gives back the parameter that `pat` binds.
+fn returns_binding<'tcx>(cx: &LateContext<'tcx>, closure: &Closure<'tcx>, pat: &Pat<'tcx>) -> bool {
+    let PatKind::Binding(_, binding, _, None) = pat.kind else {
+        return false;
+    };
+    let body = cx.tcx.hir_body(closure.body).value;
+    let returns_early = for_each_expr(cx.tcx, body, |expr| match expr.kind {
+        ExprKind::Ret(_) | ExprKind::Break(_, Some(_)) => ControlFlow::Break(()),
+        _ => ControlFlow::Continue(()),
+    })
+    .is_some();
+    !returns_early && local_of(tail_of(body)) == Some(binding)
+}
+
+fn tail_of<'tcx>(expr: &'tcx Expr<'tcx>) -> &'tcx Expr<'tcx> {
+    match expr.kind {
+        ExprKind::Block(block, _) => block.expr.map_or(expr, tail_of),
+        ExprKind::DropTemps(tail) => tail_of(tail),
+        _ => expr,
+    }
+}
+
+/// The closure that `expr` is, or that the variable `expr` was declared with.
+fn closure_of<'tcx>(cx: &LateContext<'tcx>, expr: &'tcx Expr<'tcx>) -> Option<&'tcx Closure<'tcx>> {
+    match expr.kind {
+        ExprKind::Closure(closure) => Some(closure),
+        ExprKind::AddrOf(_, _, inner) => closure_of(cx, inner),
+        _ => match cx.tcx.parent_hir_node(local_of(expr)?) {
+            Node::LetStmt(LetStmt {
+                init: Some(init), ..
+            }) => closure_of(cx, init),
+            _ => None,
+        },
     }
 }
 
@@ -198,22 +284,39 @@ fn taint_filled_arguments<'tcx>(
             .any(|source| source.hir_id != filled.hir_id && carries_pii(cx, source, tainted));
         let filled_ty = cx.typeck_results().expr_ty_adjusted(filled);
         if filled_with_pii && (is_mutable_ref(filled_ty) || is_mutable_pointer(filled_ty)) {
-            taint_written(cx, filled, tainted);
+            taint_written(cx, filled, &[], tainted);
         }
     }
 }
 
-/// `address.push_str(..)`, `map.entry(1).or_insert(..)`: a method taking `&mut self`, or a `self`
-/// that gives write access to something else, writes its arguments there, unless it only looks them
-/// up.
-fn stores_arguments(cx: &LateContext<'_>, call: &Expr<'_>) -> bool {
+/// `address.push_str(..)`, `map.entry(1).or_insert(..)`, `cell.set(..)`: a method taking `&mut self`,
+/// or a `self` that gives write access to something else, writes its arguments there, unless it only
+/// looks them up.
+fn stores_arguments<'tcx>(
+    cx: &LateContext<'tcx>,
+    call: &Expr<'tcx>,
+    receiver: &Expr<'tcx>,
+) -> bool {
     callee(cx, call).is_some_and(|def_id| {
         let sig = cx.tcx.fn_sig(def_id).skip_binder().skip_binder();
         sig.inputs().first().is_some_and(|self_ty| {
             is_mutable_ref(*self_ty)
                 || matches!(self_ty.kind(), ty::Adt(_, args) if args.regions().next().is_some())
+                || is_std(cx, def_id)
+                    && is_shared_cell(cx, cx.typeck_results().expr_ty_adjusted(receiver))
         }) && !is_std_lookup(cx, def_id)
     })
+}
+
+/// `&Cell<_>`, `&OnceLock<_>`, `&AtomicU64`: a shared reference to a type whose methods write through
+/// it.
+fn is_shared_cell<'tcx>(cx: &LateContext<'tcx>, ty: ty::Ty<'tcx>) -> bool {
+    matches!(
+        ty.kind(),
+        ty::Ref(_, cell, Mutability::Not)
+            if matches!(cell.kind(), ty::Adt(adt, _) if is_std(cx, adt.did()))
+                && !cell.is_freeze(cx.tcx, cx.typing_env())
+    )
 }
 
 /// The methods of `Iterator` only read their arguments too: `names.iter_mut().any(|name| ..)`. Not
@@ -235,8 +338,23 @@ fn is_std(cx: &LateContext<'_>, def_id: DefId) -> bool {
     ["core", "alloc", "std"].contains(&cx.tcx.crate_name(def_id.krate).as_str())
 }
 
+fn is_project(cx: &LateContext<'_>, def_id: DefId) -> bool {
+    def_id.is_local()
+        || cx
+            .tcx
+            .crate_name(def_id.krate)
+            .as_str()
+            .starts_with(PROJECT_CRATE_PREFIX)
+}
+
+fn is_method(cx: &LateContext<'_>, def_id: DefId) -> bool {
+    cx.tcx
+        .opt_associated_item(def_id)
+        .is_some_and(|item| item.is_method())
+}
+
 /// Follows `value` into the bindings of `pat`, and a write through one of those bindings back to the
-/// locals that `value` borrows. The elements of a tuple are followed one by one.
+/// places that `value` borrows. The elements of a tuple are followed one by one.
 fn bind<'tcx>(
     cx: &LateContext<'tcx>,
     pat: &'tcx Pat<'tcx>,
@@ -249,18 +367,89 @@ fn bind<'tcx>(
         }
         return;
     }
-    let from_pii = carries_pii(cx, value, tainted);
-    let mut writes_back = false;
-    pat.each_binding(|_, hir_id, _, ident| {
-        if from_pii && written_in_source(ident.span) && can_carry_pii(cx, hir_id) {
-            tainted.holding.insert(hir_id);
+    hold_pattern(cx, pat, value, tainted);
+    pat.each_binding(|_, local, _, _| {
+        if holds_mutable_borrow(cx, cx.typeck_results().node_type(local)) {
+            for path in paths_below(&tainted.written, &(local, Vec::new())) {
+                // The fields of a part are not the fields of `value`.
+                let path = if takes_apart(cx, pat) {
+                    Vec::new()
+                } else {
+                    path
+                };
+                taint_written(cx, value, &path, tainted);
+            }
         }
-        writes_back |= tainted.written.contains(&hir_id)
-            && holds_mutable_borrow(cx.typeck_results().node_type(hir_id));
     });
-    if writes_back {
-        taint_written(cx, value, tainted);
+}
+
+/// A struct that only holds personal data in some fields is not followed into a pattern that takes it
+/// apart.
+fn hold_pattern<'tcx>(
+    cx: &LateContext<'tcx>,
+    pat: &'tcx Pat<'tcx>,
+    value: &'tcx Expr<'tcx>,
+    tainted: &mut Tainted,
+) {
+    if takes_apart(cx, pat) && personal_fields(cx, value, tainted).is_some() {
+        return;
     }
+    pat.each_binding(|_, local, _, ident| {
+        if written_in_source(ident.span) {
+            hold(cx, local, value, tainted);
+        }
+    });
+}
+
+/// `User { id, email }`, unlike `user`, `&user`, `Some(user)` or `Ok(user)`.
+fn takes_apart(cx: &LateContext<'_>, pat: &Pat<'_>) -> bool {
+    match pat.kind {
+        PatKind::Binding(_, _, _, None) => false,
+        PatKind::Ref(inner, ..) => takes_apart(cx, inner),
+        PatKind::TupleStruct(_, [inner], _)
+            if matches!(
+                cx.typeck_results().pat_ty(pat).peel_refs().kind(),
+                ty::Adt(adt, _) if is_std(cx, adt.did())
+            ) =>
+        {
+            takes_apart(cx, inner)
+        }
+        _ => true,
+    }
+}
+
+fn hold<'tcx>(
+    cx: &LateContext<'tcx>,
+    local: HirId,
+    value: &'tcx Expr<'tcx>,
+    tainted: &mut Tainted,
+) {
+    if let Some(fields) = personal_fields(cx, value, tainted) {
+        tainted
+            .holding
+            .extend(fields.into_iter().map(|path| (local, path)));
+    } else if can_carry_pii(cx, local) && carries_pii(cx, value, tainted) {
+        tainted.holding.insert((local, Vec::new()));
+    }
+}
+
+/// `[[name]]` for `user`, `&mut user` or `user.clone()` after `user.name = address`. None when
+/// `value` is anything else, or holds no personal data, or is personal data as a whole.
+fn personal_fields<'tcx>(
+    cx: &LateContext<'tcx>,
+    value: &'tcx Expr<'tcx>,
+    tainted: &Tainted,
+) -> Option<Vec<Vec<Symbol>>> {
+    if let ExprKind::MethodCall(_, receiver, [], _) = value.kind
+        && callee(cx, value).is_some_and(|def_id| is_std_named(cx, def_id, &["clone"]))
+    {
+        return personal_fields(cx, receiver, tainted);
+    }
+    let (local, path) = place_of(cx, value)?;
+    let is_personal =
+        (0..=path.len()).any(|length| tainted.holding.contains(&(local, path[..length].to_vec())));
+    let fields = paths_below(&tainted.holding, &(local, path));
+    (!is_personal && !fields.is_empty()).then_some(fields)
 }
 
 /// A `bool` or `()` computed from personal data (a check) does not carry it. A number or a `char`
@@ -276,15 +465,63 @@ fn type_can_carry_pii(ty: ty::Ty<'_>) -> bool {
 
 fn carries_pii<'tcx>(cx: &LateContext<'tcx>, expr: &'tcx Expr<'tcx>, tainted: &Tainted) -> bool {
     for_each_expr(cx.tcx, expr, |e| {
-        if (is_pii_read(cx, e) || local_of(e).is_some_and(|local| tainted.holding.contains(&local)))
-            && !measured_within(cx, e, expr)
-        {
+        if is_personal(cx, e, tainted) && !measured_within(cx, e, expr) {
             ControlFlow::Break(())
         } else {
             ControlFlow::Continue(())
         }
     })
     .is_some()
+}
+
+/// Whether `expr` itself, not a part of it, reads a `Pii` or a place that holds personal data.
+fn is_personal<'tcx>(cx: &LateContext<'tcx>, expr: &Expr<'tcx>, tainted: &Tainted) -> bool {
+    is_pii_read(cx, expr)
+        || local_of(expr).is_some_and(|local| tainted.holding.contains(&(local, Vec::new())))
+        || has_personal_field(cx, expr, tainted)
+}
+
+/// `user.name`, or `user` as a whole, after `user.name = address`. Not `user.id`, nor `user` handed to
+/// project code, which may only read its id.
+fn has_personal_field<'tcx>(cx: &LateContext<'tcx>, expr: &Expr<'tcx>, tainted: &Tainted) -> bool {
+    if !matches!(
+        expr.kind,
+        ExprKind::Path(_) | ExprKind::Field(..) | ExprKind::Index(..)
+    ) || is_base_of_place(cx, expr)
+    {
+        return false;
+    }
+    place_of(cx, expr).is_some_and(|(local, path)| {
+        !tainted.holding.contains(&(local, Vec::new()))
+            && tainted.holding.iter().any(|(holder, field)| {
+                *holder == local
+                    && !field.is_empty()
+                    && (path.starts_with(field)
+                        || field.starts_with(&path) && !is_handed_to_project(cx, expr))
+            })
+    })
+}
+
+/// Whether `expr` is the `user` of `user.name`, or the `slots` of `slots[0]`.
+fn is_base_of_place(cx: &LateContext<'_>, expr: &Expr<'_>) -> bool {
+    get_parent_expr(cx, expr).is_some_and(|parent| match parent.kind {
+        ExprKind::Field(..) => true,
+        ExprKind::Index(base, ..) => base.hir_id == expr.hir_id,
+        ExprKind::Unary(UnOp::Deref, _) | ExprKind::AddrOf(..) => is_base_of_place(cx, parent),
+        _ => false,
+    })
+}
+
+/// `save(&user)`, `user.summary()`, or `save(Some(&user))`.
+fn is_handed_to_project(cx: &LateContext<'_>, expr: &Expr<'_>) -> bool {
+    get_parent_expr(cx, expr).is_some_and(|parent| match parent.kind {
+        ExprKind::Unary(UnOp::Deref, _) | ExprKind::AddrOf(..) => is_handed_to_project(cx, parent),
+        _ => callee(cx, parent).is_some_and(|def_id| match cx.tcx.def_kind(def_id) {
+            DefKind::Ctor(..) if is_std(cx, def_id) => is_handed_to_project(cx, parent),
+            DefKind::Fn | DefKind::AssocFn => is_project(cx, def_id),
+            _ => false,
+        }),
+    })
 }
 
 /// `email.expose().len().to_string()`: only the length of `expr` leaves `outer`. Any other number or
@@ -315,87 +552,185 @@ fn is_length_of(cx: &LateContext<'_>, call: &Expr<'_>, measured: HirId) -> bool 
         .is_some_and(|def_id| is_std(cx, def_id))
 }
 
-/// Taints the locals that a write through `place` changes: `names` for `names[0]`,
-/// `names.last_mut().unwrap()` or `&mut names`.
-fn taint_written<'tcx>(cx: &LateContext<'tcx>, place: &Expr<'tcx>, tainted: &mut Tainted) {
+/// Taints what a write to the field `path` of `place` changes: `names` for `names[0]`,
+/// `names.last_mut().unwrap()` or `&mut names`. An empty `path` is a write to `place` itself.
+fn taint_written<'tcx>(
+    cx: &LateContext<'tcx>,
+    place: &'tcx Expr<'tcx>,
+    path: &[Symbol],
+    tainted: &mut Tainted,
+) {
     match place.kind {
         ExprKind::Unary(UnOp::Deref, inner)
-        | ExprKind::AddrOf(_, Mutability::Mut, inner)
-        | ExprKind::Index(inner, ..)
-        | ExprKind::DropTemps(inner) => taint_written(cx, inner, tainted),
-        ExprKind::Block(block, _) => {
-            if let Some(tail) = block.expr {
-                taint_written(cx, tail, tainted);
+        | ExprKind::AddrOf(_, _, inner)
+        | ExprKind::DropTemps(inner) => taint_written(cx, inner, path, tainted),
+        ExprKind::Index(base, index, _) => match borrow_slot(cx, base, index) {
+            Some(slot) => taint_written(cx, base, &below(slot, path), tainted),
+            None => taint_written(cx, base, path, tainted),
+        },
+        ExprKind::Field(base, field) => {
+            if type_can_carry_pii(cx.typeck_results().expr_ty(place)) {
+                taint_written(cx, base, &below(field.name, path), tainted);
             }
         }
+        ExprKind::Block(block, _) => {
+            if let Some(tail) = block.expr {
+                taint_written(cx, tail, path, tainted);
+            }
+        }
+        ExprKind::Loop(..) => {
+            for_each_expr(cx.tcx, place, |expr| {
+                if let ExprKind::Break(target, Some(value)) = expr.kind
+                    && target.target_id == Ok(place.hir_id)
+                {
+                    taint_written(cx, value, path, tainted);
+                }
+                ControlFlow::<()>::Continue(())
+            });
+        }
         ExprKind::If(_, then, otherwise) => {
-            taint_written(cx, then, tainted);
+            taint_written(cx, then, path, tainted);
             if let Some(otherwise) = otherwise {
-                taint_written(cx, otherwise, tainted);
+                taint_written(cx, otherwise, path, tainted);
+            }
+        }
+        // `name.lock().await`, which is a `match` on `into_future(name.lock())`
+        ExprKind::Match(awaited, _, MatchSource::AwaitDesugar) => {
+            if let ExprKind::Call(_, [future]) = awaited.kind
+                && let ExprKind::MethodCall(_, receiver, ..) = future.kind
+                && holds_guard(cx, cx.typeck_results().expr_ty(place))
+            {
+                taint_written(cx, receiver, path, tainted);
             }
         }
         ExprKind::Match(_, arms, _) => {
             for arm in arms {
-                taint_written(cx, arm.body, tainted);
+                taint_written(cx, arm.body, path, tainted);
             }
         }
-        ExprKind::Tup(values) | ExprKind::Array(values) | ExprKind::Call(_, values) => {
+        ExprKind::Tup(values) | ExprKind::Array(values) => {
+            let element = path
+                .split_first()
+                .and_then(|(index, rest)| Some((index.as_str().parse::<usize>().ok()?, rest)));
+            match element {
+                Some((index, rest)) if index < values.len() => {
+                    taint_borrowed(cx, &values[index], rest, tainted);
+                }
+                _ => {
+                    for value in values {
+                        taint_borrowed(cx, value, path, tainted);
+                    }
+                }
+            }
+        }
+        ExprKind::Call(_, values) => {
+            let path = if callee(cx, place).is_some_and(|def_id| is_std(cx, def_id)) {
+                path
+            } else {
+                &[]
+            };
             for value in values {
-                taint_borrowed(cx, value, tainted);
+                taint_borrowed(cx, value, path, tainted);
             }
         }
         ExprKind::Struct(_, fields, _) => {
             for field in fields {
-                taint_borrowed(cx, field.expr, tainted);
-            }
-        }
-        ExprKind::Field(base, field) => {
-            if let Some(value) = literal_field(cx, base, field) {
-                taint_borrowed(cx, value, tainted);
+                match path.split_first() {
+                    Some((name, rest)) if *name == field.ident.name => {
+                        taint_borrowed(cx, field.expr, rest, tainted);
+                    }
+                    Some(_) => {}
+                    None => taint_borrowed(cx, field.expr, path, tainted),
+                }
             }
         }
         ExprKind::MethodCall(_, receiver, ..) if lends_receiver(cx, place, receiver) => {
-            taint_written(cx, receiver, tainted);
+            // `holder.user_mut()` lends a field whose name is unknown here.
+            let path = if callee(cx, place).is_some_and(|def_id| is_project(cx, def_id)) {
+                &[]
+            } else {
+                path
+            };
+            taint_written(cx, receiver, path, tainted);
         }
         _ => {
             if let Some(local) = local_of(place)
                 && can_carry_pii(cx, local)
             {
-                tainted.holding.insert(local);
-                tainted.written.insert(local);
+                // Without a limit, `node = &mut node.next` in a loop would never stop.
+                let path = path[..path.len().min(MAX_FIELD_DEPTH)].to_vec();
+                tainted.holding.insert((local, path.clone()));
+                tainted.written.insert((local, path));
             }
         }
     }
 }
 
-/// Taints the locals that `value` mutably borrows: `address` for `&mut address`, none for a copy.
-fn taint_borrowed<'tcx>(cx: &LateContext<'tcx>, value: &Expr<'tcx>, tainted: &mut Tainted) {
-    if holds_mutable_borrow(cx.typeck_results().expr_ty(value)) {
-        taint_written(cx, value, tainted);
+/// Taints the places that `value` mutably borrows: `address` for `&mut address`, none for a copy.
+fn taint_borrowed<'tcx>(
+    cx: &LateContext<'tcx>,
+    value: &'tcx Expr<'tcx>,
+    path: &[Symbol],
+    tainted: &mut Tainted,
+) {
+    if holds_mutable_borrow(cx, cx.typeck_results().expr_ty(value)) {
+        taint_written(cx, value, path, tainted);
     }
 }
 
-/// `&mut address` for `pair.0` after `let pair = (&mut address, 1)`, for `(&mut address, 1).0`, or
-/// for the field of a struct literal. Any other field is left out: marking `user` for `user.name`
-/// would report `user.id`.
-fn literal_field<'tcx>(
+fn below(field: Symbol, path: &[Symbol]) -> Vec<Symbol> {
+    [&[field], path].concat()
+}
+
+fn place_of<'tcx>(cx: &LateContext<'tcx>, expr: &Expr<'tcx>) -> Option<Place> {
+    match expr.kind {
+        ExprKind::Field(base, field) => {
+            let (local, mut path) = place_of(cx, base)?;
+            path.push(field.name);
+            Some((local, path))
+        }
+        ExprKind::Index(base, index, _) => {
+            let (local, mut path) = place_of(cx, base)?;
+            path.extend(borrow_slot(cx, base, index));
+            Some((local, path))
+        }
+        ExprKind::Unary(UnOp::Deref, inner)
+        | ExprKind::AddrOf(_, _, inner)
+        | ExprKind::DropTemps(inner) => place_of(cx, inner),
+        _ => local_of(expr).map(|local| (local, Vec::new())),
+    }
+}
+
+/// `0` for `slots[0]` after `let slots = [&mut address, &mut status]`, whose borrows never move and are
+/// each followed on their own. Any other array or index stands for the whole collection.
+fn borrow_slot<'tcx>(
     cx: &LateContext<'tcx>,
-    base: &'tcx Expr<'tcx>,
-    field: Ident,
-) -> Option<&'tcx Expr<'tcx>> {
-    let literal = match local_of(base) {
-        Some(local) => match cx.tcx.parent_hir_node(local) {
-            Node::LetStmt(LetStmt { init, .. }) => (*init)?,
-            _ => return None,
-        },
-        None => base,
+    base: &Expr<'tcx>,
+    index: &Expr<'tcx>,
+) -> Option<Symbol> {
+    let ty::Array(element, _) = cx.typeck_results().expr_ty(base).peel_refs().kind() else {
+        return None;
     };
-    match literal.kind {
-        ExprKind::Tup(values) => values.get(field.as_str().parse::<usize>().ok()?),
-        ExprKind::Struct(_, fields, _) => fields
-            .iter()
-            .find(|literal| literal.ident.name == field.name)
-            .map(|literal| literal.expr),
+    let Node::LetStmt(LetStmt {
+        pat:
+            Pat {
+                kind: PatKind::Binding(BindingMode::NONE, ..),
+                ..
+            },
+        init: Some(Expr {
+            kind: ExprKind::Array(_),
+            ..
+        }),
+        ..
+    }) = cx.tcx.parent_hir_node(local_of(base)?)
+    else {
+        return None;
+    };
+    match index.kind {
+        ExprKind::Lit(Lit {
+            node: LitKind::Int(index, _),
+            ..
+        }) if holds_mutable_borrow(cx, *element) => Some(Symbol::intern(&index.to_string())),
         _ => None,
     }
 }
@@ -407,20 +742,23 @@ fn lends_receiver<'tcx>(cx: &LateContext<'tcx>, call: &Expr<'tcx>, receiver: &Ex
     let receiver_ty = cx.typeck_results().expr_ty_adjusted(receiver);
     match receiver_ty.kind() {
         ty::Ref(_, _, Mutability::Not) => holds_guard(cx, lent),
-        _ => holds_mutable_borrow(receiver_ty) && holds_mutable_borrow(lent),
+        _ => holds_mutable_borrow(cx, receiver_ty) && holds_mutable_borrow(cx, lent),
     }
 }
 
-/// `&mut String`, `*mut String`, `Option<&mut String>`, `[&mut String; 2]`, or a type with a
-/// lifetime (`Entry<'_, ..>`, `IterMut<'_, _>`), which may hold one.
-fn holds_mutable_borrow(ty: ty::Ty<'_>) -> bool {
+/// `&mut String`, `*mut String`, `&Cell<u64>`, `Option<&mut String>`, `[&mut String; 2]`, or a type
+/// with a lifetime (`Entry<'_, ..>`, `IterMut<'_, _>`), which may hold one.
+fn holds_mutable_borrow<'tcx>(cx: &LateContext<'tcx>, ty: ty::Ty<'tcx>) -> bool {
     match ty.kind() {
-        ty::Ref(_, _, mutability) | ty::RawPtr(_, mutability) => mutability.is_mut(),
-        ty::Array(element, _) => holds_mutable_borrow(*element),
+        ty::Ref(_, _, mutability) => mutability.is_mut() || is_shared_cell(cx, ty),
+        ty::RawPtr(_, mutability) => mutability.is_mut(),
+        ty::Array(element, _) => holds_mutable_borrow(cx, *element),
         ty::Adt(_, args) => {
-            args.regions().next().is_some() || args.types().any(holds_mutable_borrow)
+            args.regions().next().is_some() || args.types().any(|arg| holds_mutable_borrow(cx, arg))
         }
-        ty::Tuple(types) => types.iter().any(holds_mutable_borrow),
+        ty::Tuple(types) => types
+            .iter()
+            .any(|element| holds_mutable_borrow(cx, element)),
         _ => false,
     }
 }
@@ -460,9 +798,26 @@ fn local_of(expr: &Expr<'_>) -> Option<HirId> {
     }
 }
 
-/// `pii.expose()`, `pii.into_inner()` or `Pii::expose(&pii)`, on a type named `Pii`.
+/// `pii.expose()`, `pii.into_inner()`, `Pii::expose(&pii)`, or `Pii::expose` passed by name, on a
+/// type named `Pii`.
 fn is_pii_read(cx: &LateContext<'_>, expr: &Expr<'_>) -> bool {
-    callee(cx, expr).is_some_and(|def_id| is_pii_accessor(cx, def_id))
+    let accessor = match expr.kind {
+        ExprKind::Path(ref qpath) if !is_called(cx, expr) => {
+            match cx.qpath_res(qpath, expr.hir_id) {
+                Res::Def(DefKind::AssocFn, def_id) => Some(def_id),
+                _ => None,
+            }
+        }
+        _ => callee(cx, expr),
+    };
+    accessor.is_some_and(|def_id| is_pii_accessor(cx, def_id))
+}
+
+fn is_called(cx: &LateContext<'_>, func: &Expr<'_>) -> bool {
+    matches!(
+        get_parent_expr(cx, func),
+        Some(Expr { kind: ExprKind::Call(called, _), .. }) if called.hir_id == func.hir_id
+    )
 }
 
 fn callee(cx: &LateContext<'_>, call: &Expr<'_>) -> Option<DefId> {
