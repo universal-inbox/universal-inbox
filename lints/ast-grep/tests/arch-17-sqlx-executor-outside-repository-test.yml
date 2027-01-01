@@ -27,6 +27,24 @@ valid:
     use testcontainers_modules::{postgres, redis};
   - |
     use testcontainers_modules::postgres::{self, Postgres};
+  - |
+    async fn start(pool: &PgPool) { pool.begin().await.unwrap(); pool.try_begin().await.unwrap(); }
+  - |
+    async fn start(pool: &PgPool) { tokio::join!(pool.begin(), other()); }
+  - |
+    fn is_begin(sql: &str) -> bool { sql.starts_with("BEGIN") }
+  - |
+    fn begin_with(prefix: &str) -> String { prefix.to_string() }
+  - |
+    fn report() { info!("begin_with failed"); }
+  - |
+    fn is_set(options: &Options) -> bool { options.begin_with }
+  - |
+    fn check(options: &Options) { assert!(options.begin_with); assert!(options.begin_with, "unset"); }
+  - |
+    fn check(begin_with: bool) { assert!(begin_with); info!(begin_with = true, "starting"); }
+  - |
+    fn check() { assert_eq!(begin_with("a"), "a"); }
 invalid:
   - |
     use sqlx::Executor;
@@ -74,3 +92,31 @@ invalid:
     use sqlx::{prelude, Row};
   - |
     use sqlx::prelude::{self, Row};
+  - |
+    async fn start(pool: &PgPool) { pool.begin_with("BEGIN READ ONLY").await.unwrap(); }
+  - |
+    async fn start(pool: &PgPool) { pool.try_begin_with("BEGIN READ ONLY").await.unwrap(); }
+  - |
+    async fn load(conn: &mut PgConnection) { conn.copy_in_raw("COPY task FROM STDIN").await.unwrap(); }
+  - |
+    async fn dump(pool: &PgPool) { pool.copy_out_raw("COPY task TO STDOUT").await.unwrap(); }
+  - |
+    async fn start(pool: &PgPool) { PgPool::begin_with(pool, "BEGIN READ ONLY").await.unwrap(); }
+  - |
+    async fn start(conn: &mut PgConnection) { sqlx::Connection::begin_with(conn, "BEGIN READ ONLY").await.unwrap(); }
+  - |
+    async fn load(pool: &PgPool) { <PgPool as PgPoolCopyExt>::copy_in_raw(pool, "COPY task FROM STDIN").await.unwrap(); }
+  - |
+    async fn dump(pool: &PgPool) { let copy = PgPool::copy_out_raw; copy(pool, "COPY task TO STDOUT").await.unwrap(); }
+  - |
+    async fn start(pool: &PgPool) { tokio::join!(pool.begin_with("BEGIN READ ONLY"), other()); }
+  - |
+    async fn dump(pool: &PgPool) { tokio::join!(async { pool.copy_out_raw("COPY task TO STDOUT").await }, other()); }
+  - |
+    use sqlx::SqlSafeStr;
+  - |
+    use sqlx::{Row, SqlStr};
+  - |
+    async fn start(conn: PoolConnection<Postgres>) { Transaction::begin(conn, Some(sqlx::SqlStr::from_static("BEGIN READ ONLY"))).await.unwrap(); }
+  - |
+    async fn load(pool: &PgPool) { tokio::join!(PgPool::copy_in_raw(pool, "COPY task FROM STDIN"), other()); }
