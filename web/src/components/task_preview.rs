@@ -3,15 +3,12 @@ use dioxus::prelude::*;
 use universal_inbox::{
     HasHtmlUrl,
     task::{Task, TaskId, TaskSourceKind},
-    third_party::item::{ThirdPartyItemData, ThirdPartyItemKind},
 };
 
 use crate::{
     components::{
-        integrations::{
-            icons::TaskIcon, linear::preview::issue::LinearIssuePreview,
-            slack::preview::slack_reaction::SlackReactionTaskPreview,
-            ticktick::preview::TickTickTaskPreview, todoist::preview::TodoistTaskPreview,
+        integrations::registry::{
+            TaskDetailsPreview, TaskIcon, task_source_display_name, task_sub_type,
         },
         markdown::Markdown,
         notification_preview::{
@@ -167,46 +164,6 @@ pub fn TaskPreview(
     }
 }
 
-#[component]
-pub fn TaskDetailsPreview(task: ReadSignal<Task>, expand_details: ReadSignal<bool>) -> Element {
-    match task().source_item.data {
-        ThirdPartyItemData::TickTickItem(ticktick_item) => rsx! {
-            TickTickTaskPreview { ticktick_item: *ticktick_item, task }
-        },
-        ThirdPartyItemData::TodoistItem(todoist_item) => rsx! {
-            TodoistTaskPreview { todoist_item: *todoist_item, task }
-        },
-        ThirdPartyItemData::SlackReaction(slack_reaction) => rsx! {
-            SlackReactionTaskPreview { slack_reaction: *slack_reaction, task }
-        },
-        ThirdPartyItemData::LinearIssue(linear_issue) => {
-            // Show the issue's own title, so the name reads the same as it does
-            // in Linear, and hand any renamed task-manager title to the
-            // subtitle so both names stay visible.
-            let source_title = linear_issue.render_task_title();
-            let subtitle = task_manager_title_subtitle(&task(), &source_title);
-            rsx! {
-                LinearIssuePreview {
-                    title: source_title,
-                    subtitle,
-                    linear_issue: *linear_issue,
-                    linear_notification: None,
-                    expand_details
-                }
-            }
-        }
-        ThirdPartyItemData::SlackThread(_)
-        | ThirdPartyItemData::LinearNotification(_)
-        | ThirdPartyItemData::GithubNotification(_)
-        | ThirdPartyItemData::GoogleMailThread(_)
-        | ThirdPartyItemData::GoogleCalendarEvent(_)
-        | ThirdPartyItemData::GoogleDriveComment(_)
-        | ThirdPartyItemData::NotionComment(_)
-        | ThirdPartyItemData::NotionBlock(_)
-        | ThirdPartyItemData::WebPage(_) => rsx! {},
-    }
-}
-
 /// The header subtitle that surfaces the title a task carries in the user's
 /// task manager.
 ///
@@ -248,33 +205,6 @@ pub fn task_manager_title_subtitle(task: &Task, source_title: &str) -> Option<El
             class: "preview-head-subtitle-text".to_string(),
         }
     })
-}
-
-pub fn task_source_display_name(kind: TaskSourceKind) -> &'static str {
-    match kind {
-        TaskSourceKind::Todoist => "Todoist",
-        TaskSourceKind::TickTick => "TickTick",
-        TaskSourceKind::Slack => "Slack",
-        TaskSourceKind::Linear => "Linear",
-    }
-}
-
-pub fn task_sub_type(task: &Task) -> &'static str {
-    match task.source_item.kind() {
-        ThirdPartyItemKind::SlackReaction => "Reaction",
-        ThirdPartyItemKind::LinearIssue => "Issue",
-        ThirdPartyItemKind::TickTickItem
-        | ThirdPartyItemKind::TodoistItem
-        | ThirdPartyItemKind::SlackThread
-        | ThirdPartyItemKind::LinearNotification
-        | ThirdPartyItemKind::GithubNotification
-        | ThirdPartyItemKind::GoogleMailThread
-        | ThirdPartyItemKind::GoogleCalendarEvent
-        | ThirdPartyItemKind::GoogleDriveComment
-        | ThirdPartyItemKind::NotionComment
-        | ThirdPartyItemKind::NotionBlock
-        | ThirdPartyItemKind::WebPage => "Task",
-    }
 }
 
 pub fn get_task_action_buttons(task: ReadSignal<Task>, show_shortcut: bool) -> Vec<Element> {

@@ -6,6 +6,7 @@ pub mod google_mail;
 pub mod icons;
 pub mod linear;
 pub mod notion;
+pub mod registry;
 pub mod slack;
 pub mod ticktick;
 pub mod todoist;

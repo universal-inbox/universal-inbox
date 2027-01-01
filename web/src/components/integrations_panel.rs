@@ -9,8 +9,7 @@ use log::warn;
 use universal_inbox::{
     IntegrationProviderStaticConfig,
     integration_connection::{
-        IntegrationConnection, IntegrationConnectionId, IntegrationConnectionPausedReason,
-        IntegrationConnectionStatus,
+        IntegrationConnection, IntegrationConnectionPausedReason, IntegrationConnectionStatus,
         config::IntegrationConnectionConfig,
         provider::{IntegrationProvider, IntegrationProviderKind},
     },
@@ -20,18 +19,10 @@ use universal_inbox::{
 use crate::{
     components::{
         ai_agents_card::AiAgentsCard,
-        integrations::{
-            github::config::GithubProviderConfiguration,
-            google_calendar::config::GoogleCalendarProviderConfiguration,
-            google_drive::config::GoogleDriveProviderConfiguration,
-            google_mail::config::GoogleMailProviderConfiguration,
-            linear::config::LinearProviderConfiguration,
-            notion::config::NotionProviderConfiguration, slack::config::SlackProviderConfiguration,
-            ticktick::config::TickTickProviderConfiguration,
-            todoist::config::TodoistProviderConfiguration,
+        integrations::registry::{
+            IntegrationConnectionProviderConfiguration, ProviderIcon, is_event_driven,
         },
         markdown::Markdown,
-        task_manager_picker::ProviderIcon,
         ui::{
             BrandTile, BrandTileSize, Button, ButtonVariant, Card, CardBody, CardHeader, CardMeta,
             CardRight, CardVariant, Overline, PageHeader, StatusLeaf, StatusLeafVariant,
@@ -1054,93 +1045,5 @@ pub fn IntegrationSettings(
                 }
             }
         }
-    }
-}
-
-#[component]
-pub fn IntegrationConnectionProviderConfiguration(
-    provider: IntegrationProvider,
-    provider_user_id: ReadSignal<Option<Option<String>>>,
-    connection_id: ReadSignal<IntegrationConnectionId>,
-    ui_model: Signal<UniversalInboxUIModel>,
-    on_config_change: EventHandler<IntegrationConnectionConfig>,
-) -> Element {
-    match provider {
-        IntegrationProvider::GoogleCalendar { config } => rsx! {
-            GoogleCalendarProviderConfiguration {
-                on_config_change: move |c| on_config_change.call(c),
-                config: config.clone(),
-            }
-        },
-        IntegrationProvider::GoogleMail { config, context } => rsx! {
-            GoogleMailProviderConfiguration {
-                on_config_change: move |c| on_config_change.call(c),
-                config: config.clone(),
-                context: context.clone(),
-            }
-        },
-        IntegrationProvider::GoogleDrive { config, .. } => rsx! {
-            GoogleDriveProviderConfiguration {
-                on_config_change: move |c| on_config_change.call(c),
-                config: config.clone(),
-            }
-        },
-        IntegrationProvider::Notion { config, .. } => rsx! {
-            NotionProviderConfiguration {
-                on_config_change: move |c| on_config_change.call(c),
-                config: config.clone(),
-            }
-        },
-        IntegrationProvider::Github { config } => rsx! {
-            GithubProviderConfiguration {
-                on_config_change: move |c| on_config_change.call(c),
-                config: config.clone()
-            }
-        },
-        IntegrationProvider::TickTick { config, .. } => rsx! {
-            TickTickProviderConfiguration {
-                on_config_change: move |c| on_config_change.call(c),
-                config: config.clone()
-            }
-        },
-        IntegrationProvider::Todoist { config, .. } => rsx! {
-            TodoistProviderConfiguration {
-                on_config_change: move |c| on_config_change.call(c),
-                config: config.clone()
-            }
-        },
-        IntegrationProvider::Linear { config } => rsx! {
-            LinearProviderConfiguration {
-                ui_model: ui_model,
-                on_config_change: move |c| on_config_change.call(c),
-                config: config.clone()
-            }
-        },
-        IntegrationProvider::Slack { config, context } => rsx! {
-            SlackProviderConfiguration {
-                ui_model: ui_model,
-                on_config_change: move |c| on_config_change.call(c),
-                config: config.clone(),
-                context: context.clone(),
-                provider_user_id,
-                connection_id,
-            }
-        },
-        IntegrationProvider::API => rsx! {},
-    }
-}
-
-fn is_event_driven(provider_kind: IntegrationProviderKind) -> bool {
-    match provider_kind {
-        IntegrationProviderKind::Slack => true,
-        IntegrationProviderKind::Github
-        | IntegrationProviderKind::Linear
-        | IntegrationProviderKind::GoogleCalendar
-        | IntegrationProviderKind::GoogleDrive
-        | IntegrationProviderKind::GoogleMail
-        | IntegrationProviderKind::Notion
-        | IntegrationProviderKind::Todoist
-        | IntegrationProviderKind::TickTick
-        | IntegrationProviderKind::API => false,
     }
 }

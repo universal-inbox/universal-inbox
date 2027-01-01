@@ -62,7 +62,9 @@ use dioxus::prelude::*;
 
 use universal_inbox::integration_connection::provider::IntegrationProviderKind;
 
-use crate::components::integrations::icons::IntegrationProviderIcon;
+use crate::components::integrations::registry::{
+    IntegrationProviderIcon, provider_brand_text_class,
+};
 
 /// Size variant for [`BrandTile`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -93,29 +95,6 @@ impl BrandTileSize {
             BrandTileSize::Md => "size-4",
             BrandTileSize::Lg => "size-6",
         }
-    }
-}
-
-/// Maps a provider kind to the Tailwind `text-brand-*` class that drives the
-/// glyph's `currentColor`. Multi-color `logos:*` glyphs ignore this and keep
-/// their native palette — only monochrome glyphs (`TickTick`, the in-house
-/// `UILogo` for `API`) actually use the resolved color.
-fn provider_brand_text_class(kind: IntegrationProviderKind) -> &'static str {
-    // tag: New notification integration
-    match kind {
-        IntegrationProviderKind::Github => "text-brand-github",
-        IntegrationProviderKind::Linear => "text-brand-linear",
-        IntegrationProviderKind::Slack => "text-brand-slack",
-        IntegrationProviderKind::GoogleMail => "text-brand-google",
-        IntegrationProviderKind::GoogleCalendar => "text-brand-gcal",
-        IntegrationProviderKind::GoogleDrive => "text-brand-google",
-        IntegrationProviderKind::Todoist => "text-brand-todoist",
-        IntegrationProviderKind::TickTick => "text-brand-ticktick",
-        IntegrationProviderKind::Notion => "text-brand-notion",
-        // No brand color exists for the in-house API source; fall back to
-        // the neutral foreground token so the UILogo stays legible on the
-        // white tile in both light and dark themes.
-        IntegrationProviderKind::API => "text-ui-base-content",
     }
 }
 

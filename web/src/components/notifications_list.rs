@@ -5,28 +5,13 @@ use universal_inbox::{
     Page,
     notification::{NotificationListOrder, NotificationStatus, NotificationWithTask},
     task::{TaskId, TaskPlanning},
-    third_party::item::ThirdPartyItemData,
 };
 
 use crate::{
     components::{
         delete_all_confirmation_modal::DeleteAllConfirmationModal,
         flyonui::tooltip::Tooltip,
-        integrations::{
-            api::web_page::notification_list_item::WebPageNotificationListItem,
-            github::notification_list_item::GithubNotificationListItem,
-            google_calendar::notification_list_item::GoogleCalendarEventListItem,
-            google_drive::notification_list_item::GoogleDriveCommentListItem,
-            google_mail::notification_list_item::GoogleMailThreadListItem,
-            icons::IntegrationProviderIcon,
-            linear::notification_list_item::LinearNotificationListItem,
-            notion::notification_list_item::{NotionBlockListItem, NotionCommentListItem},
-            slack::notification_list_item::{
-                SlackReactionNotificationListItem, SlackThreadNotificationListItem,
-            },
-            ticktick::notification_list_item::TickTickNotificationListItem,
-            todoist::notification_list_item::TodoistNotificationListItem,
-        },
+        integrations::registry::{IntegrationProviderIcon, NotificationListItem},
         list::{List, ListPaginationButtons},
         task_link_modal::TaskLinkModal,
         task_planning_modal::TaskPlanningModal,
@@ -263,108 +248,6 @@ pub fn NotificationsList(
                 notification_service.send(NotificationCommand::DeleteAll);
             }
         }
-    }
-}
-
-#[component]
-fn NotificationListItem(
-    notification: ReadSignal<NotificationWithTask>,
-    is_selected: ReadSignal<bool>,
-    on_select: EventHandler<()>,
-) -> Element {
-    match notification().source_item.data {
-        ThirdPartyItemData::GithubNotification(github_notification) => rsx! {
-            GithubNotificationListItem {
-                notification,
-                github_notification: *github_notification,
-                is_selected,
-                on_select
-            }
-        },
-        ThirdPartyItemData::LinearNotification(linear_notification) => rsx! {
-            LinearNotificationListItem {
-                notification,
-                linear_notification: *linear_notification,
-                is_selected,
-                on_select,
-            }
-        },
-        ThirdPartyItemData::GoogleCalendarEvent(google_calendar_event) => rsx! {
-            GoogleCalendarEventListItem {
-                notification,
-                google_calendar_event: *google_calendar_event,
-                is_selected,
-                on_select,
-            }
-        },
-        ThirdPartyItemData::GoogleDriveComment(google_drive_comment) => rsx! {
-            GoogleDriveCommentListItem {
-                notification,
-                google_drive_comment: *google_drive_comment,
-                is_selected,
-                on_select,
-            }
-        },
-        ThirdPartyItemData::GoogleMailThread(google_mail_thread) => rsx! {
-            GoogleMailThreadListItem {
-                notification,
-                google_mail_thread: *google_mail_thread,
-                is_selected,
-                on_select,
-            }
-        },
-        ThirdPartyItemData::SlackReaction(slack_reaction) => rsx! {
-            SlackReactionNotificationListItem {
-                notification,
-                slack_reaction: *slack_reaction,
-                is_selected,
-                on_select,
-            },
-        },
-        ThirdPartyItemData::SlackThread(_) => rsx! {
-            SlackThreadNotificationListItem { notification, is_selected, on_select },
-        },
-        ThirdPartyItemData::TodoistItem(todoist_item) => rsx! {
-            TodoistNotificationListItem {
-                notification,
-                todoist_item: *todoist_item,
-                is_selected,
-                on_select,
-            }
-        },
-        ThirdPartyItemData::TickTickItem(ticktick_item) => rsx! {
-            TickTickNotificationListItem {
-                notification,
-                ticktick_item: *ticktick_item,
-                is_selected,
-                on_select,
-            }
-        },
-        ThirdPartyItemData::NotionComment(notion_comment) => rsx! {
-            NotionCommentListItem {
-                notification,
-                page_title: notion_comment.page.title,
-                is_selected,
-                on_select,
-            }
-        },
-        ThirdPartyItemData::NotionBlock(notion_block) => rsx! {
-            NotionBlockListItem {
-                notification,
-                page_title: notion_block.page.title,
-                is_selected,
-                on_select,
-            }
-        },
-        ThirdPartyItemData::LinearIssue(_) => rsx! {},
-        ThirdPartyItemData::WebPage(web_page) => rsx! {
-            WebPageNotificationListItem {
-                notification,
-                web_page: *web_page,
-                is_selected,
-                on_select
-            }
-        },
     }
 }
 

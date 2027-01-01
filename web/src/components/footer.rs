@@ -14,7 +14,7 @@ use universal_inbox::{
 use crate::{
     components::{
         flyonui::tooltip::{Tooltip, TooltipPlacement},
-        integrations::icons::IntegrationProviderIcon,
+        integrations::registry::IntegrationProviderIcon,
         ui::KeyboardHint,
     },
     config::APP_CONFIG,
