@@ -1,5 +1,55 @@
 id: arch-17-sqlx-executor-outside-repository
 snapshots:
+  "async fn dump(pool: &PgPool) { let copy = PgPool::copy_out_raw; copy(pool, \"COPY task TO STDOUT\").await.unwrap(); }\n":
+    labels:
+    - source: PgPool::copy_out_raw
+      style: primary
+      start: 42
+      end: 62
+    - source: copy_out_raw
+      style: secondary
+      start: 50
+      end: 62
+  "async fn dump(pool: &PgPool) { pool.copy_out_raw(\"COPY task TO STDOUT\").await.unwrap(); }\n":
+    labels:
+    - source: pool.copy_out_raw
+      style: primary
+      start: 31
+      end: 48
+    - source: copy_out_raw
+      style: secondary
+      start: 36
+      end: 48
+  "async fn dump(pool: &PgPool) { tokio::join!(async { pool.copy_out_raw(\"COPY task TO STDOUT\").await }, other()); }\n":
+    labels:
+    - source: copy_out_raw
+      style: primary
+      start: 57
+      end: 69
+    - source: "{ pool.copy_out_raw(\"COPY task TO STDOUT\").await }"
+      style: secondary
+      start: 50
+      end: 100
+  "async fn load(conn: &mut PgConnection) { conn.copy_in_raw(\"COPY task FROM STDIN\").await.unwrap(); }\n":
+    labels:
+    - source: conn.copy_in_raw
+      style: primary
+      start: 41
+      end: 57
+    - source: copy_in_raw
+      style: secondary
+      start: 46
+      end: 57
+  "async fn load(pool: &PgPool) { <PgPool as PgPoolCopyExt>::copy_in_raw(pool, \"COPY task FROM STDIN\").await.unwrap(); }\n":
+    labels:
+    - source: <PgPool as PgPoolCopyExt>::copy_in_raw
+      style: primary
+      start: 31
+      end: 69
+    - source: copy_in_raw
+      style: secondary
+      start: 58
+      end: 69
   "async fn set(conn: &mut PgConnection, sql: String) { conn.execute(sqlx::AssertSqlSafe(sql)).await.unwrap(); }\n":
     labels:
     - source: sqlx::AssertSqlSafe
@@ -14,6 +64,70 @@ snapshots:
       style: secondary
       start: 72
       end: 85
+  "async fn start(conn: &mut PgConnection) { sqlx::Connection::begin_with(conn, \"BEGIN READ ONLY\").await.unwrap(); }\n":
+    labels:
+    - source: sqlx::Connection::begin_with
+      style: primary
+      start: 42
+      end: 70
+    - source: begin_with
+      style: secondary
+      start: 60
+      end: 70
+  "async fn start(conn: PoolConnection<Postgres>) { Transaction::begin(conn, Some(sqlx::SqlStr::from_static(\"BEGIN READ ONLY\"))).await.unwrap(); }\n":
+    labels:
+    - source: sqlx::SqlStr
+      style: primary
+      start: 79
+      end: 91
+    - source: sqlx
+      style: secondary
+      start: 79
+      end: 83
+    - source: SqlStr
+      style: secondary
+      start: 85
+      end: 91
+  "async fn start(pool: &PgPool) { PgPool::begin_with(pool, \"BEGIN READ ONLY\").await.unwrap(); }\n":
+    labels:
+    - source: PgPool::begin_with
+      style: primary
+      start: 32
+      end: 50
+    - source: begin_with
+      style: secondary
+      start: 40
+      end: 50
+  "async fn start(pool: &PgPool) { pool.begin_with(\"BEGIN READ ONLY\").await.unwrap(); }\n":
+    labels:
+    - source: pool.begin_with
+      style: primary
+      start: 32
+      end: 47
+    - source: begin_with
+      style: secondary
+      start: 37
+      end: 47
+  "async fn start(pool: &PgPool) { pool.try_begin_with(\"BEGIN READ ONLY\").await.unwrap(); }\n":
+    labels:
+    - source: pool.try_begin_with
+      style: primary
+      start: 32
+      end: 51
+    - source: try_begin_with
+      style: secondary
+      start: 37
+      end: 51
+  "async fn start(pool: &PgPool) { tokio::join!(pool.begin_with(\"BEGIN READ ONLY\"), other()); }\n":
+    labels:
+    - source: begin_with
+      style: primary
+      start: 50
+      end: 60
+    - source: (pool.begin_with("BEGIN READ ONLY"), other())
+      style: secondary
+      start: 44
+      end: 89
   "async fn wipe(executor: impl sqlx::Executor<'_>) { executor.execute(\"DELETE FROM task\").await.unwrap(); }\n":
     labels:
     - source: sqlx::Executor
@@ -133,6 +247,20 @@ snapshots:
       start: 4
       end: 8
     - source: PgExecutor
+      style: secondary
+      start: 10
+      end: 20
+  "use sqlx::SqlSafeStr;\n":
+    labels:
+    - source: sqlx::SqlSafeStr
+      style: primary
+      start: 4
+      end: 20
+    - source: sqlx
+      style: secondary
+      start: 4
+      end: 8
+    - source: SqlSafeStr
       style: secondary
       start: 10
       end: 20
@@ -264,6 +392,20 @@ snapshots:
       style: secondary
       start: 4
       end: 25
+  "use sqlx::{Row, SqlStr};\n":
+    labels:
+    - source: SqlStr
+      style: primary
+      start: 16
+      end: 22
+    - source: sqlx
+      style: secondary
+      start: 4
+      end: 8
+    - source: sqlx::{Row, SqlStr}
+      style: secondary
+      start: 4
+      end: 23
   "use sqlx::{postgres, Row};\n":
     labels:
     - source: postgres

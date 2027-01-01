@@ -1,12 +1,15 @@
 id: arch-17-sqlx-executor-outside-repository
 language: rust
 severity: error
-message: SQL strings run through sqlx::Executor belong in a repository module
+message: SQL strings run through sqlx belong in a repository module
 note: |
-  sqlx::Executor and sqlx::PgExecutor run a plain string as SQL, and
-  sqlx::AssertSqlSafe marks a built string as SQL. They are only used in
-  api/src/repository/** and api/src/billing/repository.rs.
+  sqlx::Executor and sqlx::PgExecutor run a plain string as SQL, and so do
+  the methods begin_with, try_begin_with, copy_in_raw and copy_out_raw.
+  sqlx::AssertSqlSafe, sqlx::SqlSafeStr and sqlx::SqlStr mark a string as SQL.
+  They are only used in api/src/repository/** and
+  api/src/billing/repository.rs.
   Add a repository function and call it instead.
+  The four methods are matched by name on any type, inside macros too.
   Importing the sqlx::postgres or sqlx::prelude module hides these names:
   import the items you need from it, or write their full path.
 files:
@@ -20,7 +23,9 @@ utils:
   sqlx-path:
     regex: '^(::)?sqlx\b'
   sql-name:
-    regex: '^(Executor|PgExecutor|AssertSqlSafe)$'
+    regex: '^(Executor|PgExecutor|AssertSqlSafe|SqlSafeStr|SqlStr)$'
+  sql-text-method:
+    regex: '^(begin_with|try_begin_with|copy_in_raw|copy_out_raw)$'
   in-sqlx-list:
     inside:
       kind: scoped_use_list
@@ -66,3 +71,15 @@ rule:
             regex: '\b(postgres|prelude)$'
       all:
         - matches: in-sqlx-list
+    - kind: field_expression
+      has:
+        field: field
+        matches: sql-text-method
+    - kind: scoped_identifier
+      has:
+        field: name
+        matches: sql-text-method
+    - kind: identifier
+      matches: sql-text-method
+      inside:
+        kind: token_tree
