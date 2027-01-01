@@ -1,0 +1,483 @@
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:101:21
+   |
+LL |         info!("{}", address);
+   |                     ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+   = note: requested on the command line with `-D ui-lints::pii-in-tracing`
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:106:29
+   |
+LL |     info!("{:?}", email.map(Pii::expose));
+   |                             ^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:111:17
+   |
+LL |     info!("{}", read(email));
+   |                 ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:122:19
+   |
+LL |     info!("{:?}", cell);
+   |                   ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:128:19
+   |
+LL |     info!("{:?}", cell);
+   |                   ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:135:19
+   |
+LL |     info!("{:?}", cell);
+   |                   ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:141:19
+   |
+LL |     info!("{:?}", cell);
+   |                   ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:147:19
+   |
+LL |     info!("{:?}", number);
+   |                   ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:160:19
+   |
+LL |     info!("{:?}", handle);
+   |                   ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:167:19
+   |
+LL |     info!("{:?}", handle);
+   |                   ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:182:17
+   |
+LL |     info!("{}", replaced);
+   |                 ^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:186:37
+   |
+LL |     let log = |c: char| info!("{}", c);
+   |                                     ^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:191:41
+   |
+LL |     let mut log = |c: char| info!("{}", c);
+   |                                         ^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:196:59
+   |
+LL |     let log = |id: u64, name: &String| info!("{} {}", id, name);
+   |                                                           ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:204:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:213:64
+   |
+LL |     Iterator::for_each(email.expose().chars(), |c| info!("{}", c));
+   |                                                                ^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:222:17
+   |
+LL |     info!("{}", user.email);
+   |                 ^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:228:17
+   |
+LL |     info!("{}", user.email);
+   |                 ^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:234:19
+   |
+LL |     info!("{:?}", user);
+   |                   ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:250:17
+   |
+LL |     info!("{}", user.name.first);
+   |                 ^^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:251:19
+   |
+LL |     info!("{:?}", user.name);
+   |                   ^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:259:17
+   |
+LL |     info!("{}", user.email);
+   |                 ^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:266:17
+   |
+LL |     info!("{}", user.email);
+   |                 ^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:273:17
+   |
+LL |     info!("{}", copy.email);
+   |                 ^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:285:17
+   |
+LL |     info!("{}", users[0].email);
+   |                 ^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:287:19
+   |
+LL |     info!("{:?}", users);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:295:21
+   |
+LL |         info!("{}", user.email);
+   |                     ^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:299:47
+   |
+LL |         Some(user) => info!("{} {}", user.id, user.email),
+   |                                               ^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:308:21
+   |
+LL |         info!("{}", user.id);
+   |                     ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:316:17
+   |
+LL |     info!("{}", pair.1);
+   |                 ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:323:25
+   |
+LL |     info!("{:?}", Some(&user));
+   |                         ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:336:17
+   |
+LL |     info!("{}", node.email);
+   |                 ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:349:17
+   |
+LL |     info!("{}", chain.email);
+   |                 ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:354:19
+   |
+LL |     info!("{:?}", name);
+   |                   ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:361:19
+   |
+LL |     info!("{:?}", name);
+   |                   ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:375:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:389:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:399:17
+   |
+LL |     info!("{}", out);
+   |                 ^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:409:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:417:28
+   |
+LL |     info!("{}", unsafe { &*pointer });
+   |                            ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:424:17
+   |
+LL |     info!("{}", status);
+   |                 ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:432:17
+   |
+LL |     info!("{}", slots[0]);
+   |                 ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:434:17
+   |
+LL |     info!("{}", slots[1]);
+   |                 ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:435:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:444:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:445:17
+   |
+LL |     info!("{}", other);
+   |                 ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:457:19
+   |
+LL |     info!("{:?}", buffer);
+   |                   ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:463:19
+   |
+LL |     info!("{:?}", buffer);
+   |                   ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:472:17
+   |
+LL |     info!("{}", other);
+   |                 ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:478:17
+   |
+LL |     info!("{}", first);
+   |                 ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:487:23
+   |
+LL |     info!("{}", join(&slots));
+   |                       ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:494:17
+   |
+LL |     info!("{}", grid[0][1]);
+   |                 ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:502:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:517:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:528:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:537:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:558:17
+   |
+LL |     info!("{}", account.user.email);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:565:17
+   |
+LL |     info!("{}", users[0].1.email);
+   |                 ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:570:17
+   |
+LL |     info!("{}", account.user.email);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/fields_cells_and_closures.rs:575:17
+   |
+LL |     info!("{}", account.user.email);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: aborting due to 60 previous errors
+
