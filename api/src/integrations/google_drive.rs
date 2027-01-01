@@ -471,7 +471,16 @@ impl ThirdPartyItemSourceService<GoogleDriveComment> for GoogleDriveService {
             {
                 (user_email_address.clone(), user_display_name.clone())
             }
-            _ => {
+            IntegrationProvider::GoogleDrive { .. }
+            | IntegrationProvider::Github { .. }
+            | IntegrationProvider::Linear { .. }
+            | IntegrationProvider::GoogleCalendar { .. }
+            | IntegrationProvider::GoogleMail { .. }
+            | IntegrationProvider::Notion { .. }
+            | IntegrationProvider::Slack { .. }
+            | IntegrationProvider::Todoist { .. }
+            | IntegrationProvider::TickTick { .. }
+            | IntegrationProvider::API => {
                 let GoogleDriveUserInfo {
                     email_address,
                     display_name,

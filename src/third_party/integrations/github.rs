@@ -188,13 +188,13 @@ impl TryFrom<ThirdPartyItem> for GithubNotification {
     type Error = anyhow::Error;
 
     fn try_from(item: ThirdPartyItem) -> Result<Self, Self::Error> {
-        match item.data {
-            ThirdPartyItemData::GithubNotification(notification) => Ok(*notification),
-            _ => Err(anyhow!(
+        let ThirdPartyItemData::GithubNotification(notification) = item.data else {
+            return Err(anyhow!(
                 "Unable to convert ThirdPartyItem {} to GithubNotification",
                 item.id
-            )),
-        }
+            ));
+        };
+        Ok(*notification)
     }
 }
 #[serde_as]

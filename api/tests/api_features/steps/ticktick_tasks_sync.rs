@@ -339,13 +339,11 @@ async fn the_new_task_has_a_notification(world: &mut ApiWorld) {
 async fn the_connection_recorded_a_completed_sync(world: &mut ApiWorld) {
     let id = world.integrations.ticktick_connection.as_ref().unwrap().id;
     let connection = stored_connection(world, id).await;
-    match &connection.provider {
-        IntegrationProvider::TickTick { context, config } => {
-            assert!(context.as_ref().unwrap().last_sync_at.is_some());
-            assert_eq!(*config, TickTickConfig::enabled());
-        }
-        _ => panic!("Expected TickTick provider"),
-    }
+    let IntegrationProvider::TickTick { context, config } = &connection.provider else {
+        panic!("Expected TickTick provider");
+    };
+    assert!(context.as_ref().unwrap().last_sync_at.is_some());
+    assert_eq!(*config, TickTickConfig::enabled());
     assert!(connection.last_tasks_sync_started_at.is_some());
     assert!(connection.last_tasks_sync_completed_at.is_some());
     assert!(connection.last_tasks_sync_failed_at.is_none());

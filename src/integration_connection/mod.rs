@@ -146,15 +146,23 @@ impl IntegrationConnection {
     }
 
     pub fn has_oauth_scopes(&self, scopes: &[String]) -> bool {
-        if self.provider.kind() == IntegrationProviderKind::Todoist {
+        match self.provider.kind() {
             // Todoist's token response does not include a `scope` field, so
             // `registered_oauth_scopes` is always empty; treat the connection as
             // satisfying whatever scopes are requested.
-            return true;
+            IntegrationProviderKind::Todoist => true,
+            IntegrationProviderKind::Github
+            | IntegrationProviderKind::Linear
+            | IntegrationProviderKind::GoogleCalendar
+            | IntegrationProviderKind::GoogleDrive
+            | IntegrationProviderKind::GoogleMail
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::TickTick
+            | IntegrationProviderKind::API => scopes
+                .iter()
+                .all(|scope| self.registered_oauth_scopes.contains(scope)),
         }
-        scopes
-            .iter()
-            .all(|scope| self.registered_oauth_scopes.contains(scope))
     }
 
     pub fn sync_backoff_delay(

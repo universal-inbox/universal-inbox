@@ -6,7 +6,7 @@ use tracing::debug;
 
 use universal_inbox::{
     task::Task,
-    third_party::{integrations::slack::SlackReaction, item::ThirdPartyItemKind},
+    third_party::{integrations::slack::SlackReaction, item::ThirdPartyItemData},
     user::UserId,
 };
 
@@ -57,17 +57,17 @@ impl TaskEventService<SlackPushEventCallback> for TaskService {
             return Ok(None);
         };
 
-        match (*third_party_item).kind() {
-            ThirdPartyItemKind::SlackReaction => Ok(self
-                .create_task_from_third_party_item::<SlackReaction, SlackService>(
-                    executor,
-                    *third_party_item,
-                    self.slack_service.clone(),
-                    user_id,
-                )
-                .await?
-                .map(|task_result| task_result.task)),
-            _ => Ok(None),
-        }
+        let ThirdPartyItemData::SlackReaction(_) = &third_party_item.data else {
+            return Ok(None);
+        };
+        Ok(self
+            .create_task_from_third_party_item::<SlackReaction, SlackService>(
+                executor,
+                *third_party_item,
+                self.slack_service.clone(),
+                user_id,
+            )
+            .await?
+            .map(|task_result| task_result.task))
     }
 }

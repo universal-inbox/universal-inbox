@@ -45,6 +45,19 @@ upserting, or a re-sync can flip it (see the Linear auto-deleted fix).
 A new source must be wired into both the service registration (step 5) and a job handler
 (`api/src/jobs/`): implementing the trait alone won't make sync happen.
 
+## Matching on integration enums
+
+A new variant of an enum marked `IntegrationEnum` (`src/lib.rs`) should fail to compile in every
+`match` that does not handle it. Two dylint lints refuse the usual ways around that, in tests too;
+their doc comments list what they don't see:
+
+- `integration_enum_wildcard`: no `_`, catch-all name or `matches!` in a `match` that names a
+  variant. List the remaining variants, or use `let ... else` to extract a single one.
+- `integration_enum_eq`: no `==` or `!=` with a named variant. Use a `match`, or a helper such as
+  `is_task_service()`. Comparing two values (`a.kind == b.kind`) is fine.
+
+Don't turn such a `match` into `if let ... else` to get past the lint: it hides a new variant too.
+
 ## OAuth2
 
 Each integration's oauth file wires its client id/secret, scopes and token endpoint. Tokens are

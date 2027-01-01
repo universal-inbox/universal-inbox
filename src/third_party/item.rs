@@ -271,7 +271,12 @@ impl TryFrom<IntegrationProviderKind> for ThirdPartyItemSyncSourceKind {
             IntegrationProviderKind::TickTick => Ok(Self::TickTick),
             IntegrationProviderKind::Linear => Ok(Self::Linear),
             IntegrationProviderKind::Github => Ok(Self::Github),
-            _ => Err(anyhow!(
+            IntegrationProviderKind::GoogleCalendar
+            | IntegrationProviderKind::GoogleDrive
+            | IntegrationProviderKind::GoogleMail
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::API => Err(anyhow!(
                 "IntegrationProviderKind {provider_kind} is not a valid ThirdPartyItemSyncSourceKind"
             )),
         }

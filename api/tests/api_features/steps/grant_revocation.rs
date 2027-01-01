@@ -69,7 +69,10 @@ fn provider_fixture(provider: ProviderName) -> ProviderFixture {
             IntegrationConnectionConfig::Notion(NotionConfig::enabled()),
             notion_oauth_credential(),
         ),
-        other => panic!("{other:?} grants are not revoked"),
+        other @ (IntegrationProviderKind::GoogleCalendar
+        | IntegrationProviderKind::GoogleDrive
+        | IntegrationProviderKind::Todoist
+        | IntegrationProviderKind::API) => panic!("{other:?} grants are not revoked"),
     };
     ProviderFixture { config, credential }
 }
@@ -205,7 +208,10 @@ async fn accept_revocation(
                 .mount_as_scoped(server)
                 .await
         }
-        other => panic!("{other:?} grants are not revoked"),
+        other @ (IntegrationProviderKind::GoogleCalendar
+        | IntegrationProviderKind::GoogleDrive
+        | IntegrationProviderKind::Todoist
+        | IntegrationProviderKind::API) => panic!("{other:?} grants are not revoked"),
     }
 }
 

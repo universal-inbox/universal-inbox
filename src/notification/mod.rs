@@ -84,13 +84,21 @@ impl PartialEq for NotificationWithTask {
 
 impl HasHtmlUrl for NotificationWithTask {
     fn get_html_url(&self) -> Url {
-        match &self {
-            NotificationWithTask {
-                kind: NotificationSourceKind::Todoist,
-                task: Some(task),
-                ..
-            } => task.get_html_url(),
-            _ => Notification::from(self.clone()).get_html_url(),
+        match (self.kind, &self.task) {
+            (NotificationSourceKind::Todoist, Some(task)) => task.get_html_url(),
+            (NotificationSourceKind::Todoist, None)
+            | (
+                NotificationSourceKind::Github
+                | NotificationSourceKind::TickTick
+                | NotificationSourceKind::Linear
+                | NotificationSourceKind::GoogleMail
+                | NotificationSourceKind::GoogleCalendar
+                | NotificationSourceKind::GoogleDrive
+                | NotificationSourceKind::Notion
+                | NotificationSourceKind::Slack
+                | NotificationSourceKind::API,
+                _,
+            ) => Notification::from(self.clone()).get_html_url(),
         }
     }
 }
@@ -168,10 +176,17 @@ impl NotificationWithTask {
     }
 
     pub fn is_built_from_task(&self) -> bool {
-        matches!(
-            self.kind,
-            NotificationSourceKind::Todoist | NotificationSourceKind::TickTick
-        )
+        match self.kind {
+            NotificationSourceKind::Todoist | NotificationSourceKind::TickTick => true,
+            NotificationSourceKind::Github
+            | NotificationSourceKind::Linear
+            | NotificationSourceKind::GoogleMail
+            | NotificationSourceKind::GoogleCalendar
+            | NotificationSourceKind::GoogleDrive
+            | NotificationSourceKind::Notion
+            | NotificationSourceKind::Slack
+            | NotificationSourceKind::API => false,
+        }
     }
 
     pub fn into_notification(self) -> Notification {
@@ -322,9 +337,9 @@ impl TryFrom<ThirdPartyItemKind> for NotificationSourceKind {
             ThirdPartyItemKind::NotionComment | ThirdPartyItemKind::NotionBlock => Ok(Self::Notion),
             ThirdPartyItemKind::SlackReaction | ThirdPartyItemKind::SlackThread => Ok(Self::Slack),
             ThirdPartyItemKind::WebPage => Ok(Self::API),
-            _ => Err(anyhow!(
-                "ThirdPartyItemKind {source_kind} is not a valid NotificationSourceKind"
-            )),
+            ThirdPartyItemKind::LinearIssue | ThirdPartyItemKind::GoogleCalendarEvent => Err(
+                anyhow!("ThirdPartyItemKind {source_kind} is not a valid NotificationSourceKind"),
+            ),
         }
     }
 }
@@ -343,7 +358,7 @@ impl TryFrom<IntegrationProviderKind> for NotificationSyncSourceKind {
             IntegrationProviderKind::Slack => Ok(Self::Slack),
             IntegrationProviderKind::Todoist => Ok(Self::Todoist),
             IntegrationProviderKind::TickTick => Ok(Self::TickTick),
-            _ => Err(anyhow!(
+            IntegrationProviderKind::GoogleCalendar | IntegrationProviderKind::API => Err(anyhow!(
                 "IntegrationProviderKind {provider_kind} is not a valid NotificationSyncSourceKind"
             )),
         }
@@ -373,7 +388,12 @@ impl TryFrom<NotificationSyncSourceKind> for crate::task::TaskSyncSourceKind {
         match source {
             NotificationSyncSourceKind::Todoist => Ok(crate::task::TaskSyncSourceKind::Todoist),
             NotificationSyncSourceKind::TickTick => Ok(crate::task::TaskSyncSourceKind::TickTick),
-            other => Err(anyhow!(
+            other @ (NotificationSyncSourceKind::Github
+            | NotificationSyncSourceKind::Linear
+            | NotificationSyncSourceKind::GoogleMail
+            | NotificationSyncSourceKind::GoogleDrive
+            | NotificationSyncSourceKind::Notion
+            | NotificationSyncSourceKind::Slack) => Err(anyhow!(
                 "NotificationSyncSourceKind {other} does not have a matching TaskSyncSourceKind"
             )),
         }
@@ -395,7 +415,7 @@ impl TryFrom<IntegrationProviderKind> for NotificationSourceKind {
             IntegrationProviderKind::Todoist => Ok(Self::Todoist),
             IntegrationProviderKind::TickTick => Ok(Self::TickTick),
             IntegrationProviderKind::Slack => Ok(Self::Slack),
-            _ => Err(()),
+            IntegrationProviderKind::API => Err(()),
         }
     }
 }

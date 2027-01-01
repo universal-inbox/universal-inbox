@@ -180,11 +180,21 @@ impl Task {
         match self.kind {
             TaskSourceKind::Todoist => self.project == TODOIST_INBOX_PROJECT,
             TaskSourceKind::TickTick => self.project == TICKTICK_INBOX_PROJECT,
-            _ => match &self.sink_item {
+            TaskSourceKind::Slack | TaskSourceKind::Linear => match &self.sink_item {
                 Some(sink_item) => match sink_item.kind() {
                     ThirdPartyItemKind::TodoistItem => self.project == TODOIST_INBOX_PROJECT,
                     ThirdPartyItemKind::TickTickItem => self.project == TICKTICK_INBOX_PROJECT,
-                    _ => false,
+                    ThirdPartyItemKind::SlackReaction
+                    | ThirdPartyItemKind::SlackThread
+                    | ThirdPartyItemKind::LinearIssue
+                    | ThirdPartyItemKind::LinearNotification
+                    | ThirdPartyItemKind::GithubNotification
+                    | ThirdPartyItemKind::GoogleMailThread
+                    | ThirdPartyItemKind::GoogleCalendarEvent
+                    | ThirdPartyItemKind::GoogleDriveComment
+                    | ThirdPartyItemKind::NotionComment
+                    | ThirdPartyItemKind::NotionBlock
+                    | ThirdPartyItemKind::WebPage => false,
                 },
                 _ => false,
             },
@@ -208,7 +218,17 @@ impl Task {
             )
             .parse::<Url>()
             .unwrap(),
-            _ => DEFAULT_TODOIST_HTML_URL.parse::<Url>().unwrap(),
+            ThirdPartyItemData::SlackReaction(_)
+            | ThirdPartyItemData::SlackThread(_)
+            | ThirdPartyItemData::LinearIssue(_)
+            | ThirdPartyItemData::LinearNotification(_)
+            | ThirdPartyItemData::GithubNotification(_)
+            | ThirdPartyItemData::GoogleMailThread(_)
+            | ThirdPartyItemData::GoogleCalendarEvent(_)
+            | ThirdPartyItemData::GoogleDriveComment(_)
+            | ThirdPartyItemData::NotionComment(_)
+            | ThirdPartyItemData::NotionBlock(_)
+            | ThirdPartyItemData::WebPage(_) => DEFAULT_TODOIST_HTML_URL.parse::<Url>().unwrap(),
         }
     }
 }
@@ -618,6 +638,15 @@ pub enum TaskSourceKind {
 
 impl IntegrationEnum for TaskSourceKind {}
 
+impl TaskSourceKind {
+    pub fn is_task_service(&self) -> bool {
+        match self {
+            TaskSourceKind::Todoist | TaskSourceKind::TickTick => true,
+            TaskSourceKind::Slack | TaskSourceKind::Linear => false,
+        }
+    }
+}
+
 impl TryFrom<ThirdPartyItemKind> for TaskSourceKind {
     type Error = anyhow::Error;
 
@@ -627,7 +656,15 @@ impl TryFrom<ThirdPartyItemKind> for TaskSourceKind {
             ThirdPartyItemKind::TickTickItem => Ok(Self::TickTick),
             ThirdPartyItemKind::LinearIssue => Ok(Self::Linear),
             ThirdPartyItemKind::SlackReaction => Ok(Self::Slack),
-            _ => Err(anyhow!(
+            ThirdPartyItemKind::SlackThread
+            | ThirdPartyItemKind::LinearNotification
+            | ThirdPartyItemKind::GithubNotification
+            | ThirdPartyItemKind::GoogleMailThread
+            | ThirdPartyItemKind::GoogleCalendarEvent
+            | ThirdPartyItemKind::GoogleDriveComment
+            | ThirdPartyItemKind::NotionComment
+            | ThirdPartyItemKind::NotionBlock
+            | ThirdPartyItemKind::WebPage => Err(anyhow!(
                 "ThirdPartyItemKind {source_kind} is not a valid TaskSourceKind"
             )),
         }
@@ -642,7 +679,13 @@ impl TryFrom<IntegrationProviderKind> for TaskSyncSourceKind {
             IntegrationProviderKind::Todoist => Ok(Self::Todoist),
             IntegrationProviderKind::TickTick => Ok(Self::TickTick),
             IntegrationProviderKind::Linear => Ok(Self::Linear),
-            _ => Err(anyhow!(
+            IntegrationProviderKind::Github
+            | IntegrationProviderKind::GoogleCalendar
+            | IntegrationProviderKind::GoogleDrive
+            | IntegrationProviderKind::GoogleMail
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::API => Err(anyhow!(
                 "IntegrationProviderKind {provider_kind} is not a valid TaskSyncSourceKind"
             )),
         }

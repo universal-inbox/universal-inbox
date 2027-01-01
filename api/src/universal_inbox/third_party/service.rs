@@ -10,7 +10,10 @@ use sqlx::{PgConnection, Postgres, Transaction, pool::PoolConnection};
 use tokio::sync::RwLock;
 
 use universal_inbox::{
-    integration_connection::provider::{IntegrationProviderKind, IntegrationProviderSource},
+    integration_connection::{
+        IntegrationConnectionId,
+        provider::{IntegrationProviderKind, IntegrationProviderSource},
+    },
     task::{Task, TaskCreation, service::TaskPatch},
     third_party::{
         integrations::slack::SlackReaction,
@@ -113,45 +116,53 @@ impl ThirdPartyItemService {
         third_party_item_data: ThirdPartyItemData,
         user_id: UserId,
     ) -> Result<Option<ThirdPartyItemCreationResult>, UniversalInboxError> {
-        let provider_kind = match &third_party_item_data {
-            ThirdPartyItemData::TodoistItem(_) => IntegrationProviderKind::Todoist,
-            ThirdPartyItemData::TickTickItem(_) => IntegrationProviderKind::TickTick,
-            ThirdPartyItemData::SlackReaction(_) => IntegrationProviderKind::Slack,
-            ThirdPartyItemData::LinearIssue(_) => IntegrationProviderKind::Linear,
-            _ => {
+        let new_third_party_item = match third_party_item_data {
+            ThirdPartyItemData::TodoistItem(item) => item.into_third_party_item(
+                user_id,
+                self.get_validated_connection_id(
+                    executor,
+                    IntegrationProviderKind::Todoist,
+                    user_id,
+                )
+                .await?,
+            ),
+            ThirdPartyItemData::TickTickItem(item) => item.into_third_party_item(
+                user_id,
+                self.get_validated_connection_id(
+                    executor,
+                    IntegrationProviderKind::TickTick,
+                    user_id,
+                )
+                .await?,
+            ),
+            ThirdPartyItemData::SlackReaction(item) => item.into_third_party_item(
+                user_id,
+                self.get_validated_connection_id(executor, IntegrationProviderKind::Slack, user_id)
+                    .await?,
+            ),
+            ThirdPartyItemData::LinearIssue(item) => item.into_third_party_item(
+                user_id,
+                self.get_validated_connection_id(
+                    executor,
+                    IntegrationProviderKind::Linear,
+                    user_id,
+                )
+                .await?,
+            ),
+            ThirdPartyItemData::SlackThread(_)
+            | ThirdPartyItemData::LinearNotification(_)
+            | ThirdPartyItemData::GithubNotification(_)
+            | ThirdPartyItemData::GoogleMailThread(_)
+            | ThirdPartyItemData::GoogleCalendarEvent(_)
+            | ThirdPartyItemData::GoogleDriveComment(_)
+            | ThirdPartyItemData::NotionComment(_)
+            | ThirdPartyItemData::NotionBlock(_)
+            | ThirdPartyItemData::WebPage(_) => {
                 return Err(UniversalInboxError::UnsupportedAction(format!(
                     "Cannot create a task item from a third party item of kind {}",
                     third_party_item_data.kind()
                 )));
             }
-        };
-
-        let Some(integration_connection) = self
-            .integration_connection_service
-            .read()
-            .await
-            .get_validated_integration_connection_per_kind(executor, provider_kind, user_id)
-            .await?
-        else {
-            return Err(UniversalInboxError::UnsupportedAction(format!(
-                "No validated {provider_kind} integration connection found for user {user_id}"
-            )));
-        };
-
-        let new_third_party_item = match third_party_item_data {
-            ThirdPartyItemData::TodoistItem(item) => {
-                item.into_third_party_item(user_id, integration_connection.id)
-            }
-            ThirdPartyItemData::TickTickItem(item) => {
-                item.into_third_party_item(user_id, integration_connection.id)
-            }
-            ThirdPartyItemData::SlackReaction(item) => {
-                item.into_third_party_item(user_id, integration_connection.id)
-            }
-            ThirdPartyItemData::LinearIssue(item) => {
-                item.into_third_party_item(user_id, integration_connection.id)
-            }
-            _ => unreachable!("guarded by the provider_kind match above"),
         };
 
         let upserted_third_party_item = self
@@ -215,7 +226,15 @@ impl ThirdPartyItemService {
                     )
                     .await?
             }
-            kind => {
+            kind @ (ThirdPartyItemKind::SlackThread
+            | ThirdPartyItemKind::LinearNotification
+            | ThirdPartyItemKind::GithubNotification
+            | ThirdPartyItemKind::GoogleMailThread
+            | ThirdPartyItemKind::GoogleCalendarEvent
+            | ThirdPartyItemKind::GoogleDriveComment
+            | ThirdPartyItemKind::NotionComment
+            | ThirdPartyItemKind::NotionBlock
+            | ThirdPartyItemKind::WebPage) => {
                 return Err(anyhow!(
                     "Cannot create a task item from a third party item of kind {kind}",
                 )
@@ -228,6 +247,26 @@ impl ThirdPartyItemService {
             task: Some(creation.task),
             notification: creation.notifications.first().cloned(),
         }))
+    }
+
+    async fn get_validated_connection_id(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        provider_kind: IntegrationProviderKind,
+        user_id: UserId,
+    ) -> Result<IntegrationConnectionId, UniversalInboxError> {
+        let Some(integration_connection) = self
+            .integration_connection_service
+            .read()
+            .await
+            .get_validated_integration_connection_per_kind(executor, provider_kind, user_id)
+            .await?
+        else {
+            return Err(UniversalInboxError::UnsupportedAction(format!(
+                "No validated {provider_kind} integration connection found for user {user_id}"
+            )));
+        };
+        Ok(integration_connection.id)
     }
 
     #[tracing::instrument(
@@ -250,51 +289,46 @@ impl ThirdPartyItemService {
             .await
             .get_or_create_integration_connection(executor, IntegrationProviderKind::API, user_id)
             .await?;
-        let new_third_party_item = match third_party_item_data {
-            ThirdPartyItemData::WebPage(web_page) => {
-                web_page
-                    .validate()
-                    .map_err(|err| UniversalInboxError::InvalidInputData {
-                        source: None,
-                        user_error: err.to_string(),
-                    })?;
-                web_page.into_third_party_item(user_id, integration_connection.id)
-            }
-            _ => {
-                return Err(UniversalInboxError::UnsupportedAction(format!(
-                    "Cannot create a notification item from a third party item of kind {}",
-                    third_party_item_data.kind()
-                )));
-            }
+        let ThirdPartyItemData::WebPage(web_page) = third_party_item_data else {
+            return Err(UniversalInboxError::UnsupportedAction(format!(
+                "Cannot create a notification item from a third party item of kind {}",
+                third_party_item_data.kind()
+            )));
         };
+        web_page
+            .validate()
+            .map_err(|err| UniversalInboxError::InvalidInputData {
+                source: None,
+                user_error: err.to_string(),
+            })?;
+        let new_third_party_item =
+            web_page.into_third_party_item(user_id, integration_connection.id);
         let upserted_third_party_item = self
             .create_or_update_third_party_item(executor, Box::new(new_third_party_item))
             .await?;
         let third_party_item = upserted_third_party_item.value();
 
-        let notification = match third_party_item.kind() {
-            ThirdPartyItemKind::WebPage => {
-                self.notification_service
-                    .upgrade()
-                    .context("Unable to access notification_service from third_party_service")?
-                    .read()
-                    .await
-                    .create_notification_from_third_party_item(
-                        executor,
-                        *third_party_item.clone(),
-                        self.api_service.clone(),
-                        user_id,
-                        false,
-                    )
-                    .await?
-            }
-            kind => {
-                return Err(anyhow!(
-                    "Cannot create a notification item from a third party item of kind {kind}",
-                )
-                .into());
-            }
+        let ThirdPartyItemData::WebPage(_) = &third_party_item.data else {
+            return Err(anyhow!(
+                "Cannot create a notification item from a third party item of kind {}",
+                third_party_item.kind()
+            )
+            .into());
         };
+        let notification = self
+            .notification_service
+            .upgrade()
+            .context("Unable to access notification_service from third_party_service")?
+            .read()
+            .await
+            .create_notification_from_third_party_item(
+                executor,
+                *third_party_item.clone(),
+                self.api_service.clone(),
+                user_id,
+                false,
+            )
+            .await?;
 
         Ok(
             notification.map(|notification| ThirdPartyItemCreationResult {
@@ -482,7 +516,14 @@ impl ThirdPartyItemService {
                 )
                 .await
             }
-            _ => Err(UniversalInboxError::UnsupportedAction(format!(
+            IntegrationProviderKind::Github
+            | IntegrationProviderKind::Linear
+            | IntegrationProviderKind::GoogleCalendar
+            | IntegrationProviderKind::GoogleDrive
+            | IntegrationProviderKind::GoogleMail
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::API => Err(UniversalInboxError::UnsupportedAction(format!(
                 "Sink item creation is not supported for {task_provider_kind}"
             ))),
         }

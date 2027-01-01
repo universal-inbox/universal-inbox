@@ -434,7 +434,15 @@ pub async fn complete_restoring_sync(scene: &Scene<'_>, provider_kind: Integrati
             )
             .await
         }
-        _ => complete_sync(scene, SyncKind::Notifications, provider_kind).await,
+        IntegrationProviderKind::Github
+        | IntegrationProviderKind::Linear
+        | IntegrationProviderKind::GoogleDrive
+        | IntegrationProviderKind::GoogleMail
+        | IntegrationProviderKind::Notion
+        | IntegrationProviderKind::Slack
+        | IntegrationProviderKind::API => {
+            complete_sync(scene, SyncKind::Notifications, provider_kind).await
+        }
     }
 }
 

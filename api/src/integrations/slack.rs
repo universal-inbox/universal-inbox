@@ -139,15 +139,11 @@ impl SlackService {
             None => return Ok(()), // No Slack connection
         };
 
-        let extension_enabled = match &integration_connection.provider {
-            universal_inbox::integration_connection::provider::IntegrationProvider::Slack {
-                config,
-                ..
-            } => config.message_config.extension_enabled,
-            _ => false,
+        let IntegrationProvider::Slack { config, .. } = &integration_connection.provider else {
+            return Ok(());
         };
 
-        if !extension_enabled {
+        if !config.message_config.extension_enabled {
             return Ok(());
         }
 
@@ -1145,12 +1141,10 @@ impl SlackService {
         let Some(integration_connection) = integration_connection else {
             return Ok(None);
         };
-        match integration_connection.provider {
-            IntegrationProvider::Slack { config, .. } => {
-                Ok(config.reaction_config.completion_reaction_name)
-            }
-            _ => Ok(None),
-        }
+        let IntegrationProvider::Slack { config, .. } = integration_connection.provider else {
+            return Ok(None);
+        };
+        Ok(config.reaction_config.completion_reaction_name)
     }
 
     async fn add_slack_reaction(

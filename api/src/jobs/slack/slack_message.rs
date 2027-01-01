@@ -127,7 +127,18 @@ impl SlackMessageDecision {
             ThirdPartyItemData::SlackThread(slack_thread) => {
                 Some(SlackThreadState::of(slack_thread))
             }
-            _ => None,
+            ThirdPartyItemData::TodoistItem(_)
+            | ThirdPartyItemData::TickTickItem(_)
+            | ThirdPartyItemData::SlackReaction(_)
+            | ThirdPartyItemData::LinearIssue(_)
+            | ThirdPartyItemData::LinearNotification(_)
+            | ThirdPartyItemData::GithubNotification(_)
+            | ThirdPartyItemData::GoogleMailThread(_)
+            | ThirdPartyItemData::GoogleCalendarEvent(_)
+            | ThirdPartyItemData::GoogleDriveComment(_)
+            | ThirdPartyItemData::NotionComment(_)
+            | ThirdPartyItemData::NotionBlock(_)
+            | ThirdPartyItemData::WebPage(_) => None,
         };
         Self::from_saved(change, notification.status, slack_thread_state)
     }

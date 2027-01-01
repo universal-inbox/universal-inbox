@@ -154,13 +154,18 @@ pub fn AuditSourceIcon(entity_kind: AuditEntityKind, source_kind: Option<String>
         return rsx! { span { class: SOURCE_TILE } };
     };
     let is_framed = entity_kind == AuditEntityKind::Notification
-        && matches!(
-            provider,
+        && match provider {
             IntegrationProviderKind::Github
-                | IntegrationProviderKind::Linear
-                | IntegrationProviderKind::Slack
-                | IntegrationProviderKind::GoogleCalendar
-        );
+            | IntegrationProviderKind::Linear
+            | IntegrationProviderKind::Slack
+            | IntegrationProviderKind::GoogleCalendar => true,
+            IntegrationProviderKind::GoogleDrive
+            | IntegrationProviderKind::GoogleMail
+            | IntegrationProviderKind::Notion
+            | IntegrationProviderKind::Todoist
+            | IntegrationProviderKind::TickTick
+            | IntegrationProviderKind::API => false,
+        };
 
     rsx! {
         span { class: SOURCE_TILE, title: provider_name(provider),

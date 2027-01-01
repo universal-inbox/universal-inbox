@@ -555,17 +555,18 @@ pub fn IntegrationSettings(
     // variant ∈ {"ok", "error", "active", "pending"}; when is a timestamp to format relatively.
     let sync_summary = use_memo(move || {
         let _ = tick();
-        match connection() {
-            Some(Some(IntegrationConnection {
-                status: IntegrationConnectionStatus::Validated,
-                provider: IntegrationProvider::Slack { .. },
-                provider_user_id: Some(_),
-                ..
-            })) => Some((
+        if let Some(Some(ic)) = connection()
+            && ic.status == IntegrationConnectionStatus::Validated
+            && ic.provider_user_id.is_some()
+            && is_event_driven(ic.provider.kind())
+        {
+            return Some((
                 "ok",
                 "Connected — ready to receive events from Slack".to_string(),
                 None::<DateTime<Utc>>,
-            )),
+            ));
+        }
+        match connection() {
             // Failure arms must come before success arms so a task-sync failure
             // is not masked by a successful notification sync (or vice versa).
             Some(Some(IntegrationConnection {
@@ -1125,6 +1126,21 @@ pub fn IntegrationConnectionProviderConfiguration(
                 connection_id,
             }
         },
-        _ => rsx! {},
+        IntegrationProvider::API => rsx! {},
+    }
+}
+
+fn is_event_driven(provider_kind: IntegrationProviderKind) -> bool {
+    match provider_kind {
+        IntegrationProviderKind::Slack => true,
+        IntegrationProviderKind::Github
+        | IntegrationProviderKind::Linear
+        | IntegrationProviderKind::GoogleCalendar
+        | IntegrationProviderKind::GoogleDrive
+        | IntegrationProviderKind::GoogleMail
+        | IntegrationProviderKind::Notion
+        | IntegrationProviderKind::Todoist
+        | IntegrationProviderKind::TickTick
+        | IntegrationProviderKind::API => false,
     }
 }

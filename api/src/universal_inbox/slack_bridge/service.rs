@@ -8,7 +8,7 @@ use uuid::Uuid;
 use universal_inbox::{
     integration_connection::{
         integrations::slack::{SlackContext, SlackExtensionCredential},
-        provider::{IntegrationConnectionContext, IntegrationProviderKind},
+        provider::{IntegrationConnectionContext, IntegrationProvider, IntegrationProviderKind},
     },
     notification::NotificationId,
     realtime::RealtimeEventKind,
@@ -224,7 +224,7 @@ impl SlackBridgeService {
         let (extension_connected, team_id_match, user_id_match) =
             if let Some(ref integration_connection) = integration_connection {
                 match &integration_connection.provider {
-                    universal_inbox::integration_connection::provider::IntegrationProvider::Slack {
+                    IntegrationProvider::Slack {
                         context: Some(context),
                         ..
                     } => {
@@ -249,7 +249,16 @@ impl SlackBridgeService {
 
                         (connected, team_match, user_match)
                     }
-                    _ => (false, false, false),
+                    IntegrationProvider::Slack { context: None, .. }
+                    | IntegrationProvider::Github { .. }
+                    | IntegrationProvider::Linear { .. }
+                    | IntegrationProvider::GoogleCalendar { .. }
+                    | IntegrationProvider::GoogleDrive { .. }
+                    | IntegrationProvider::GoogleMail { .. }
+                    | IntegrationProvider::Notion { .. }
+                    | IntegrationProvider::Todoist { .. }
+                    | IntegrationProvider::TickTick { .. }
+                    | IntegrationProvider::API => (false, false, false),
                 }
             } else {
                 (false, false, false)

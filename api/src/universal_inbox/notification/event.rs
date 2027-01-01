@@ -109,7 +109,19 @@ impl NotificationEventService<SlackPushEventCallback> for NotificationService {
                 )
                 .await?
             }
-            _ => return Ok(NotificationEventOutcome::Skipped("unsupported_item_kind")),
+            ThirdPartyItemKind::TodoistItem
+            | ThirdPartyItemKind::TickTickItem
+            | ThirdPartyItemKind::LinearIssue
+            | ThirdPartyItemKind::LinearNotification
+            | ThirdPartyItemKind::GithubNotification
+            | ThirdPartyItemKind::GoogleMailThread
+            | ThirdPartyItemKind::GoogleCalendarEvent
+            | ThirdPartyItemKind::GoogleDriveComment
+            | ThirdPartyItemKind::NotionComment
+            | ThirdPartyItemKind::NotionBlock
+            | ThirdPartyItemKind::WebPage => {
+                return Ok(NotificationEventOutcome::Skipped("unsupported_item_kind"));
+            }
         };
         Ok(NotificationEventOutcome::Saved(upsert_notification))
     }

@@ -148,7 +148,18 @@ async fn decide_reaction_gate(
         Some(IntegrationConnectionConfig::Slack(_)) => {
             SlackGateDecision::Discarded("reaction_name_mismatch")
         }
-        _ => SlackGateDecision::Discarded("no_slack_config"),
+        Some(
+            IntegrationConnectionConfig::GoogleCalendar(_)
+            | IntegrationConnectionConfig::GoogleDrive(_)
+            | IntegrationConnectionConfig::GoogleMail(_)
+            | IntegrationConnectionConfig::Todoist(_)
+            | IntegrationConnectionConfig::Linear(_)
+            | IntegrationConnectionConfig::Github(_)
+            | IntegrationConnectionConfig::Notion(_)
+            | IntegrationConnectionConfig::TickTick(_)
+            | IntegrationConnectionConfig::API,
+        )
+        | None => SlackGateDecision::Discarded("no_slack_config"),
     })
 }
 

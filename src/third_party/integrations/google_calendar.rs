@@ -478,13 +478,13 @@ impl TryFrom<ThirdPartyItem> for GoogleCalendarEvent {
     type Error = anyhow::Error;
 
     fn try_from(item: ThirdPartyItem) -> Result<Self, Self::Error> {
-        match item.data {
-            ThirdPartyItemData::GoogleCalendarEvent(event) => Ok(*event),
-            _ => Err(anyhow!(
+        let ThirdPartyItemData::GoogleCalendarEvent(event) = item.data else {
+            return Err(anyhow!(
                 "Unable to convert ThirdPartyItem {} to GoogleCalendarEvent",
                 item.id
-            )),
-        }
+            ));
+        };
+        Ok(*event)
     }
 }
 

@@ -135,13 +135,13 @@ impl TryFrom<ThirdPartyItem> for SlackReaction {
     type Error = anyhow::Error;
 
     fn try_from(item: ThirdPartyItem) -> Result<Self, Self::Error> {
-        match item.data {
-            ThirdPartyItemData::SlackReaction(slack_reaction) => Ok(*slack_reaction),
-            _ => Err(anyhow!(
+        let ThirdPartyItemData::SlackReaction(slack_reaction) = item.data else {
+            return Err(anyhow!(
                 "Unable to convert ThirdPartyItem {} to SlackReaction",
                 item.id
-            )),
-        }
+            ));
+        };
+        Ok(*slack_reaction)
     }
 }
 
@@ -646,13 +646,13 @@ impl TryFrom<ThirdPartyItem> for SlackThread {
     type Error = anyhow::Error;
 
     fn try_from(item: ThirdPartyItem) -> Result<Self, Self::Error> {
-        match item.data {
-            ThirdPartyItemData::SlackThread(slack_thread) => Ok(*slack_thread),
-            _ => Err(anyhow!(
+        let ThirdPartyItemData::SlackThread(slack_thread) = item.data else {
+            return Err(anyhow!(
                 "Unable to convert ThirdPartyItem {} to SlackThread",
                 item.id
-            )),
-        }
+            ));
+        };
+        Ok(*slack_thread)
     }
 }
 

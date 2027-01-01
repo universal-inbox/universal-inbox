@@ -363,28 +363,25 @@ pub fn assert_sync_notifications(
                         sync_linear_notifications[0].clone()
                     ))
                 );
-                match &notification.source_item.data {
-                    ThirdPartyItemData::LinearNotification(linear_notification) => {
-                        match &**linear_notification {
-                            LinearNotification::ProjectNotification {
-                                project: LinearProject { id, name, icon, .. },
-                                ..
-                            } => {
-                                assert_eq!(
-                                    id,
-                                    &Uuid::parse_str("c1b0f0f8-9e16-4335-a540-bda09cc491df")
-                                        .unwrap()
-                                );
-                                assert_eq!(name, "Universal Inbox");
-                                assert_eq!(icon, &Some("🚀".to_string()));
-                            }
-                            _ => {
-                                panic!("Expected Linear project notification metadata");
-                            }
-                        }
+                let ThirdPartyItemData::LinearNotification(linear_notification) =
+                    &notification.source_item.data
+                else {
+                    panic!("Expected Linear notification metadata");
+                };
+                match &**linear_notification {
+                    LinearNotification::ProjectNotification {
+                        project: LinearProject { id, name, icon, .. },
+                        ..
+                    } => {
+                        assert_eq!(
+                            id,
+                            &Uuid::parse_str("c1b0f0f8-9e16-4335-a540-bda09cc491df").unwrap()
+                        );
+                        assert_eq!(name, "Universal Inbox");
+                        assert_eq!(icon, &Some("🚀".to_string()));
                     }
                     _ => {
-                        panic!("Expected Linear notification metadata");
+                        panic!("Expected Linear project notification metadata");
                     }
                 }
             }
