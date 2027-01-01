@@ -118,10 +118,6 @@ impl ThirdPartyItemData {
     }
 }
 
-pub trait ThirdPartyItemSource: IntegrationProviderSource {
-    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind;
-}
-
 impl IntegrationProviderSource for ThirdPartyItem {
     fn get_integration_provider_kind(&self) -> IntegrationProviderKind {
         match self.data {
@@ -142,12 +138,6 @@ impl IntegrationProviderSource for ThirdPartyItem {
             }
             ThirdPartyItemData::WebPage(_) => IntegrationProviderKind::API,
         }
-    }
-}
-
-impl ThirdPartyItemSource for ThirdPartyItem {
-    fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind {
-        self.kind()
     }
 }
 

@@ -1,0 +1,371 @@
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:58:52
+   |
+LL |     name.expose().chars().for_each(|c| info!("{}", c));
+   |                                                    ^
+   |
+   = help: log an id or a redacted value instead
+   = note: requested on the command line with `-D ui-lints::pii-in-tracing`
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:82:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:94:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:101:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:107:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:113:19
+   |
+LL |     info!("{:?}", name);
+   |                   ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:119:19
+   |
+LL |     info!("{:?}", name);
+   |                   ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:145:17
+   |
+LL |     info!("{}", name);
+   |                 ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:152:17
+   |
+LL |     info!("{}", name);
+   |                 ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:158:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:181:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:189:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:204:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:212:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:213:17
+   |
+LL |     info!("{}", other);
+   |                 ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:224:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:225:17
+   |
+LL |     info!("{}", other);
+   |                 ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:250:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:259:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:270:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:277:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:285:19
+   |
+LL |     info!("{:?}", name);
+   |                   ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:299:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:305:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:311:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:318:25
+   |
+LL |             info!("{}", address);
+   |                         ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:326:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:331:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:336:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:343:19
+   |
+LL |     info!("{:?}", names);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:353:21
+   |
+LL |         info!("{}", acc);
+   |                     ^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:365:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:394:19
+   |
+LL |     info!("{:?}", hasher);
+   |                   ^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:400:19
+   |
+LL |     info!("{:?}", years);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:412:23
+   |
+LL |         info!("{:?}", err);
+   |                       ^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:420:17
+   |
+LL |     info!("{}", name);
+   |                 ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:424:53
+   |
+LL |     (|id: u64, address: &String| info!("{} {}", id, address))(42, email.expose());
+   |                                                     ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:431:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:438:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:449:25
+   |
+LL |             info!("{}", all);
+   |                         ^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:459:17
+   |
+LL |     info!("{}", name);
+   |                 ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:460:17
+   |
+LL |     info!("{}", alias);
+   |                 ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:465:28
+   |
+LL |     info!("{}", unsafe { &*name });
+   |                            ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:488:19
+   |
+LL |     info!("{:?}", years);
+   |                   ^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:495:17
+   |
+LL |     info!("{}", address);
+   |                 ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/indirect_flows.rs:509:17
+   |
+LL |     info!("{}", name);
+   |                 ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: aborting due to 46 previous errors
+

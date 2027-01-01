@@ -3,7 +3,7 @@ use dioxus::prelude::*;
 use universal_inbox::{
     HasHtmlUrl,
     task::{Task, TaskId, TaskSourceKind},
-    third_party::item::{ThirdPartyItemData, ThirdPartyItemKind, ThirdPartyItemSource},
+    third_party::item::{ThirdPartyItemData, ThirdPartyItemKind},
 };
 
 use crate::{
@@ -226,9 +226,7 @@ pub fn task_manager_title_subtitle(task: &Task, source_title: &str) -> Option<El
     let task_manager_kind = task
         .sink_item
         .as_ref()
-        .and_then(|sink_item| {
-            TaskSourceKind::try_from(sink_item.get_third_party_item_source_kind()).ok()
-        })
+        .and_then(|sink_item| TaskSourceKind::try_from(sink_item.kind()).ok())
         // An unmirrored task has no sink item, yet its title can still have been
         // renamed through the API. Show the name without claiming an owner.
         .map(|kind| {

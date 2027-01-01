@@ -7,7 +7,7 @@ use tracing::debug;
 use universal_inbox::{
     third_party::{
         integrations::slack::{SlackReaction, SlackThread},
-        item::{ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemKind, ThirdPartyItemSource},
+        item::{ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemKind},
     },
     user::UserId,
 };
@@ -88,7 +88,7 @@ impl NotificationEventService<SlackPushEventCallback> for NotificationService {
             return Ok(NotificationEventOutcome::ItemUnchanged);
         };
 
-        let upsert_notification = match (*third_party_item).get_third_party_item_source_kind() {
+        let upsert_notification = match (*third_party_item).kind() {
             ThirdPartyItemKind::SlackReaction => {
                 self.upsert_notification_from_third_party_item::<SlackReaction, SlackService>(
                     executor,
