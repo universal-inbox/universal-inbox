@@ -61,6 +61,7 @@ mod lock {
 
 use std::{
     cell::{Cell, OnceCell},
+    rc::Rc,
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -150,6 +151,28 @@ fn cell_set_without_pii(phone: &Pii<u64>) {
     let cell = Cell::new(0);
     cell.set(1);
     info!("{:?}", cell);
+}
+
+fn cell_read_through_clone(phone: &Pii<u64>) {
+    let cell = Rc::new(Cell::new(0));
+    let handle = Rc::clone(&cell);
+    cell.set(*phone.expose());
+    info!("{:?}", handle);
+}
+
+fn cell_set_through_clone(phone: &Pii<u64>) {
+    let cell = Rc::new(Cell::new(0));
+    let handle = Rc::clone(&cell);
+    handle.set(*phone.expose());
+    info!("{:?}", handle);
+    // Out of reach: nothing links the original handle to its clone.
+    info!("{:?}", cell);
+}
+
+fn cell_compared(phone: &Pii<u64>) {
+    let cell = Cell::new(0);
+    let same = cell.eq(&Cell::new(*phone.expose()));
+    info!("{} {:?}", same, cell);
 }
 
 fn shared_method_that_stores_nothing(email: &Pii<String>) {

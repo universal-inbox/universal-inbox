@@ -32,8 +32,8 @@ rustc_session::declare_tool_lint! {
     ///
     /// Out of reach: a value that leaves the function (returned, passed to a helper that logs it), a
     /// struct with a personal field once it is handed to project code or taken apart by a pattern
-    /// (`let User { email, .. } = user`, `let (id, email) = pair`), and a second handle to a cell or a
-    /// lock (`Rc::clone`, `Arc::clone`).
+    /// (`let User { email, .. } = user`, `let (id, email) = pair`), and a write through a cloned handle
+    /// to a cell or a lock (`Rc::clone`, `Arc::clone`) once it is read from the original handle.
     pub ui_lints::PII_IN_TRACING,
     Allow,
     "personal data read out of a `Pii` reaches tracing"
@@ -68,7 +68,9 @@ const LOOKUP_METHODS: [&str; 4] = ["get_mut", "remove", "remove_entry", "take"];
 /// Standard library methods that hand their first argument to the first parameter of their closure.
 const SEEDED_METHODS: [&str; 5] = ["fold", "rfold", "scan", "try_fold", "try_rfold"];
 const LENGTH_METHODS: [&str; 2] = ["is_empty", "len"];
+/// `universal_inbox`, `universal_inbox_api` and `universal_inbox_web`.
 const PROJECT_CRATE_PREFIX: &str = "universal_inbox";
+/// Fields below this depth count as one: writing one of them marks its siblings too.
 const MAX_FIELD_DEPTH: usize = 4;
 
 impl<'tcx> LateLintPass<'tcx> for PiiInTracing {
@@ -291,7 +293,8 @@ fn taint_filled_arguments<'tcx>(
 
 /// `address.push_str(..)`, `map.entry(1).or_insert(..)`, `cell.set(..)`: a method taking `&mut self`,
 /// or a `self` that gives write access to something else, writes its arguments there, unless it only
-/// looks them up.
+/// looks them up. Through `&self`, a cell is written by its own methods: those of a trait, such as `eq`,
+/// only compare.
 fn stores_arguments<'tcx>(
     cx: &LateContext<'tcx>,
     call: &Expr<'tcx>,
@@ -303,6 +306,7 @@ fn stores_arguments<'tcx>(
             is_mutable_ref(*self_ty)
                 || matches!(self_ty.kind(), ty::Adt(_, args) if args.regions().next().is_some())
                 || is_std(cx, def_id)
+                    && cx.tcx.trait_of_assoc(def_id).is_none()
                     && is_shared_cell(cx, cx.typeck_results().expr_ty_adjusted(receiver))
         }) && !is_std_lookup(cx, def_id)
     })
