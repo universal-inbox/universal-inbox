@@ -16,6 +16,10 @@ snapshots:
       style: primary
       start: 31
       end: 48
+    - source: pool.copy_out_raw("COPY task TO STDOUT")
+      style: secondary
+      start: 31
+      end: 71
     - source: copy_out_raw
       style: secondary
       start: 36
@@ -26,6 +30,14 @@ snapshots:
       style: primary
       start: 57
       end: 69
+    - source: ("COPY task TO STDOUT")
+      style: secondary
+      start: 69
+      end: 92
+    - source: '.'
+      style: secondary
+      start: 56
+      end: 57
     - source: "{ pool.copy_out_raw(\"COPY task TO STDOUT\").await }"
       style: secondary
       start: 50
@@ -36,6 +48,10 @@ snapshots:
       style: primary
       start: 41
       end: 57
+    - source: conn.copy_in_raw("COPY task FROM STDIN")
+      style: secondary
+      start: 41
+      end: 81
     - source: copy_in_raw
       style: secondary
       start: 46
@@ -50,6 +66,20 @@ snapshots:
       style: secondary
       start: 58
       end: 69
+  "async fn load(pool: &PgPool) { tokio::join!(PgPool::copy_in_raw(pool, \"COPY task FROM STDIN\"), other()); }\n":
+    labels:
+    - source: copy_in_raw
+      style: primary
+      start: 52
+      end: 63
+    - source: "::"
+      style: secondary
+      start: 50
+      end: 52
+    - source: (PgPool::copy_in_raw(pool, "COPY task FROM STDIN"), other())
+      style: secondary
+      start: 43
+      end: 103
   "async fn set(conn: &mut PgConnection, sql: String) { conn.execute(sqlx::AssertSqlSafe(sql)).await.unwrap(); }\n":
     labels:
     - source: sqlx::AssertSqlSafe
@@ -104,6 +134,10 @@ snapshots:
       style: primary
       start: 32
       end: 47
+    - source: pool.begin_with("BEGIN READ ONLY")
+      style: secondary
+      start: 32
+      end: 66
     - source: begin_with
       style: secondary
       start: 37
@@ -114,6 +148,10 @@ snapshots:
       style: primary
       start: 32
       end: 51
+    - source: pool.try_begin_with("BEGIN READ ONLY")
+      style: secondary
+      start: 32
+      end: 70
     - source: try_begin_with
       style: secondary
       start: 37
@@ -124,6 +162,14 @@ snapshots:
       style: primary
       start: 50
       end: 60
+    - source: ("BEGIN READ ONLY")
+      style: secondary
+      start: 60
+      end: 79
+    - source: '.'
+      style: secondary
+      start: 49
+      end: 50
     - source: (pool.begin_with("BEGIN READ ONLY"), other())
       style: secondary
       start: 44

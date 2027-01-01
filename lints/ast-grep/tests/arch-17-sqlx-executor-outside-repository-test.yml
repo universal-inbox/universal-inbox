@@ -37,6 +37,14 @@ valid:
     fn begin_with(prefix: &str) -> String { prefix.to_string() }
   - |
     fn report() { info!("begin_with failed"); }
+  - |
+    fn is_set(options: &Options) -> bool { options.begin_with }
+  - |
+    fn check(options: &Options) { assert!(options.begin_with); assert!(options.begin_with, "unset"); }
+  - |
+    fn check(begin_with: bool) { assert!(begin_with); info!(begin_with = true, "starting"); }
+  - |
+    fn check() { assert_eq!(begin_with("a"), "a"); }
 invalid:
   - |
     use sqlx::Executor;
@@ -110,3 +118,5 @@ invalid:
     use sqlx::{Row, SqlStr};
   - |
     async fn start(conn: PoolConnection<Postgres>) { Transaction::begin(conn, Some(sqlx::SqlStr::from_static("BEGIN READ ONLY"))).await.unwrap(); }
+  - |
+    async fn load(pool: &PgPool) { tokio::join!(PgPool::copy_in_raw(pool, "COPY task FROM STDIN"), other()); }

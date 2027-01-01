@@ -75,6 +75,11 @@ rule:
       has:
         field: field
         matches: sql-text-method
+      inside:
+        field: function
+        any:
+          - kind: call_expression
+          - kind: generic_function
     - kind: scoped_identifier
       has:
         field: name
@@ -83,3 +88,10 @@ rule:
       matches: sql-text-method
       inside:
         kind: token_tree
+      any:
+        - follows:
+            regex: '^::$'
+        - follows:
+            regex: '^\.$'
+          precedes:
+            regex: '^(\(|::$)'
