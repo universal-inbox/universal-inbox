@@ -26,9 +26,10 @@ use crate::{
     components::{
         emoji_search_field::EmojiSearchField,
         flyonui::tooltip::{Tooltip, TooltipPlacement},
+        integrations::registry::ProviderIcon,
         project_search_field::ProjectSearchField,
         settings_controls::{SegmentedChoice, SegmentedChoiceOption, SettingRow},
-        task_manager_picker::{ProviderIcon, resolve_task_manager_kind},
+        task_manager_picker::resolve_task_manager_kind,
         task_time_config_row::TaskTimeConfigRow,
         ui::{
             TaskMgrOption, TaskMgrValue, ToggleSize, ToggleSwitch, UISelect, UISelectOption,

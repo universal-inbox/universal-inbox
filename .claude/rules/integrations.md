@@ -40,7 +40,10 @@ upserting, or a re-sync can flip it (see the Linear auto-deleted fix).
 5. Wire it in: register the service on `NotificationService` and/or `TaskService`
    (held as `Arc<Service>`; `Weak<RwLock<...>>` for circular refs).
 6. Migration: add `api/migrations/YYYYMMDDHHMMSS_description.{up,down}.sql` (`just api migrate-db`).
-7. Tests: add scenarios in `api/tests/features/` with a mock server (below).
+7. Web: add a module in `web/src/components/integrations/`, then the arms the compiler asks for in its
+   `registry.rs` (icon, settings panel, list item, preview, planning default). Dispatch on an
+   integration enum belongs in that file.
+8. Tests: add scenarios in `api/tests/features/` with a mock server (below).
 
 A new source must be wired into both the service registration (step 5) and a job handler
 (`api/src/jobs/`): implementing the trait alone won't make sync happen.

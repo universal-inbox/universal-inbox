@@ -13,7 +13,12 @@ use universal_inbox::{
 };
 
 use crate::{
-    components::{integrations::icons::IntegrationProviderIcon, loading::Loading},
+    components::{
+        integrations::registry::{
+            IntegrationProviderIcon, has_framed_notification_icon, provider_name,
+        },
+        loading::Loading,
+    },
     route::Route,
     services::audit_service::{AuditEventsQuery, fetch_audit_events},
     utils::markdown_to_plain_text,
@@ -104,21 +109,6 @@ fn actor_style(actor: &AuditActor) -> (&'static str, &'static str) {
     }
 }
 
-pub fn provider_name(provider: IntegrationProviderKind) -> &'static str {
-    match provider {
-        IntegrationProviderKind::Github => "GitHub",
-        IntegrationProviderKind::Linear => "Linear",
-        IntegrationProviderKind::GoogleCalendar => "Google Calendar",
-        IntegrationProviderKind::GoogleDrive => "Google Drive",
-        IntegrationProviderKind::GoogleMail => "Gmail",
-        IntegrationProviderKind::Notion => "Notion",
-        IntegrationProviderKind::Slack => "Slack",
-        IntegrationProviderKind::Todoist => "Todoist",
-        IntegrationProviderKind::TickTick => "TickTick",
-        IntegrationProviderKind::API => "API",
-    }
-}
-
 #[component]
 pub fn ActorChip(actor: AuditActor, actor_name: Option<String>) -> Element {
     let (label, meta) = actor_label(&actor, actor_name.as_deref());
@@ -153,19 +143,8 @@ pub fn AuditSourceIcon(entity_kind: AuditEntityKind, source_kind: Option<String>
     else {
         return rsx! { span { class: SOURCE_TILE } };
     };
-    let is_framed = entity_kind == AuditEntityKind::Notification
-        && match provider {
-            IntegrationProviderKind::Github
-            | IntegrationProviderKind::Linear
-            | IntegrationProviderKind::Slack
-            | IntegrationProviderKind::GoogleCalendar => true,
-            IntegrationProviderKind::GoogleDrive
-            | IntegrationProviderKind::GoogleMail
-            | IntegrationProviderKind::Notion
-            | IntegrationProviderKind::Todoist
-            | IntegrationProviderKind::TickTick
-            | IntegrationProviderKind::API => false,
-        };
+    let is_framed =
+        entity_kind == AuditEntityKind::Notification && has_framed_notification_icon(provider);
 
     rsx! {
         span { class: SOURCE_TILE, title: provider_name(provider),

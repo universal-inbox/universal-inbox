@@ -3,35 +3,16 @@ use dioxus::prelude::*;
 
 use universal_inbox::{
     HasHtmlUrl,
-    notification::{
-        NotificationId, NotificationSourceKind, NotificationStatus, NotificationWithTask,
-    },
-    third_party::{
-        integrations::{github::GithubNotificationItem, slack::SlackReactionItem},
-        item::ThirdPartyItemData,
-    },
+    notification::{NotificationId, NotificationStatus, NotificationWithTask},
 };
 
 use crate::{
     components::{
-        integrations::{
-            api::web_page::preview::WebPagePreview,
-            github::preview::{
-                GithubNotificationDefaultPreview, discussion::GithubDiscussionPreview,
-                pull_request::GithubPullRequestPreview,
-            },
-            google_calendar::preview::GoogleCalendarEventPreview,
-            google_drive::preview::GoogleDriveCommentPreview,
-            google_mail::preview::GoogleMailThreadPreview,
-            icons::{NotificationIcon, TaskIcon},
-            linear::preview::LinearNotificationPreview,
-            notion::preview::{NotionBlockPreview, NotionCommentPreview},
-            slack::preview::{
-                file::SlackFilePreview, message::SlackMessagePreview, thread::SlackThreadPreview,
-            },
+        integrations::registry::{
+            NotificationDetailsPreview, NotificationIcon, TaskDetailsPreview, TaskIcon,
+            notification_sub_type, source_display_name, task_source_display_name, task_sub_type,
         },
         notifications_list::NotificationListContext,
-        task_preview::{TaskDetailsPreview, task_source_display_name, task_sub_type},
         ui::{ActionButton, Button, ButtonVariant},
     },
     model::{PreviewPane, UniversalInboxUIModel},
@@ -343,142 +324,6 @@ pub fn NotificationPreview(
                     }
                 }
             }
-    }
-}
-
-#[component]
-fn NotificationDetailsPreview(
-    notification: ReadSignal<NotificationWithTask>,
-    expand_details: ReadSignal<bool>,
-) -> Element {
-    match notification().source_item.data {
-        ThirdPartyItemData::GithubNotification(github_notification) => {
-            match github_notification.item {
-                Some(GithubNotificationItem::GithubPullRequest(github_pull_request)) => rsx! {
-                    GithubPullRequestPreview {
-                        github_pull_request,
-                        title: notification().title,
-                        // Github's own marker ignores what was read in Universal Inbox
-                        last_read_at: github_notification
-                            .last_read_at
-                            .max(notification().last_read_at),
-                        expand_details
-                    }
-                },
-                Some(GithubNotificationItem::GithubDiscussion(github_discussion)) => rsx! {
-                    GithubDiscussionPreview {
-                        github_discussion,
-                        title: notification().title,
-                        // Github's own marker ignores what was read in Universal Inbox
-                        last_read_at: github_notification
-                            .last_read_at
-                            .max(notification().last_read_at),
-                        expand_details
-                    }
-                },
-                _ => rsx! {
-                    GithubNotificationDefaultPreview {
-                        notification,
-                        github_notification: *github_notification
-                    }
-                },
-            }
-        }
-        ThirdPartyItemData::SlackReaction(slack_reaction) => match slack_reaction.item {
-            SlackReactionItem::SlackMessage(slack_message) => rsx! {
-                SlackMessagePreview { slack_message, title: notification().title }
-            },
-            SlackReactionItem::SlackFile(slack_file) => rsx! {
-                SlackFilePreview { slack_file, title: notification().title }
-            },
-        },
-        ThirdPartyItemData::SlackThread(slack_thread) => rsx! {
-            SlackThreadPreview {
-                slack_thread: *slack_thread,
-                title: notification().title,
-                expand_details
-            }
-        },
-        ThirdPartyItemData::LinearNotification(linear_notification) => rsx! {
-            LinearNotificationPreview {
-                linear_notification: *linear_notification,
-                expand_details
-            }
-        },
-        ThirdPartyItemData::GoogleMailThread(google_mail_thread) => rsx! {
-            GoogleMailThreadPreview {
-                notification,
-                google_mail_thread: *google_mail_thread,
-                expand_details,
-            }
-        },
-        ThirdPartyItemData::GoogleCalendarEvent(google_calendar_event) => rsx! {
-            GoogleCalendarEventPreview {
-                notification,
-                google_calendar_event: *google_calendar_event,
-                expand_details
-            }
-        },
-        ThirdPartyItemData::GoogleDriveComment(google_drive_comment) => rsx! {
-            GoogleDriveCommentPreview {
-                notification,
-                google_drive_comment: *google_drive_comment,
-                expand_details
-            }
-        },
-        ThirdPartyItemData::WebPage(web_page) => rsx! {
-            WebPagePreview { notification, web_page: *web_page }
-        },
-        ThirdPartyItemData::NotionComment(notion_comment) => rsx! {
-            NotionCommentPreview {
-                notification,
-                notion_comment: *notion_comment,
-                expand_details
-            }
-        },
-        ThirdPartyItemData::NotionBlock(notion_block) => rsx! {
-            NotionBlockPreview { notion_block: *notion_block }
-        },
-        ThirdPartyItemData::LinearIssue(_)
-        | ThirdPartyItemData::TodoistItem(_)
-        | ThirdPartyItemData::TickTickItem(_) => rsx! {},
-    }
-}
-
-fn source_display_name(kind: NotificationSourceKind) -> &'static str {
-    // tag: New notification integration
-    match kind {
-        NotificationSourceKind::Github => "GitHub",
-        NotificationSourceKind::Linear => "Linear",
-        NotificationSourceKind::GoogleMail => "Gmail",
-        NotificationSourceKind::GoogleCalendar => "Google Calendar",
-        NotificationSourceKind::GoogleDrive => "Google Drive",
-        NotificationSourceKind::Notion => "Notion",
-        NotificationSourceKind::Slack => "Slack",
-        NotificationSourceKind::Todoist => "Todoist",
-        NotificationSourceKind::TickTick => "TickTick",
-        NotificationSourceKind::API => "Universal Inbox",
-    }
-}
-
-fn notification_sub_type(data: &ThirdPartyItemData) -> Option<&'static str> {
-    match data {
-        ThirdPartyItemData::GithubNotification(n) => match &n.item {
-            Some(GithubNotificationItem::GithubPullRequest(_)) => Some("Pull request"),
-            Some(GithubNotificationItem::GithubDiscussion(_)) => Some("Discussion"),
-            _ => Some("Notification"),
-        },
-        ThirdPartyItemData::LinearNotification(_) => Some("Notification"),
-        ThirdPartyItemData::GoogleMailThread(_) => Some("Email"),
-        ThirdPartyItemData::GoogleCalendarEvent(_) => Some("Event"),
-        ThirdPartyItemData::GoogleDriveComment(_) => Some("Comment"),
-        ThirdPartyItemData::NotionComment(_) => Some("Comment"),
-        ThirdPartyItemData::NotionBlock(_) => Some("Mention"),
-        ThirdPartyItemData::SlackReaction(_) => Some("Reaction"),
-        ThirdPartyItemData::SlackThread(_) => Some("Thread"),
-        ThirdPartyItemData::TodoistItem(_) | ThirdPartyItemData::TickTickItem(_) => Some("Task"),
-        ThirdPartyItemData::WebPage(_) => Some("Web page"),
-        ThirdPartyItemData::LinearIssue(_) => None,
     }
 }
 

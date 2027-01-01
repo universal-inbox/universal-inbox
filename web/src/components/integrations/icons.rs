@@ -1,19 +1,5 @@
 use dioxus::prelude::*;
 
-use universal_inbox::{
-    integration_connection::provider::IntegrationProviderKind,
-    notification::NotificationSourceKind, task::TaskSourceKind,
-};
-
-use crate::{
-    components::integrations::{
-        github::icons::Github, google_calendar::icons::GoogleCalendar,
-        google_drive::icons::GoogleDrive, google_mail::icons::GoogleMail, linear::icons::Linear,
-        todoist::icons::Todoist,
-    },
-    icons::UILogo,
-};
-
 #[component]
 pub fn Notion(class: Option<String>) -> Element {
     let class = class.unwrap_or_default();
@@ -47,52 +33,5 @@ pub fn TickTick(class: Option<String>) -> Element {
                 }
             }
         }
-    }
-}
-
-#[component]
-pub fn IntegrationProviderIcon(class: String, provider_kind: IntegrationProviderKind) -> Element {
-    // tag: New notification integration
-    match provider_kind {
-        IntegrationProviderKind::Github => rsx! { Github { class } },
-        IntegrationProviderKind::Linear => rsx! { Linear { class } },
-        IntegrationProviderKind::GoogleCalendar => rsx! { GoogleCalendar { class } },
-        IntegrationProviderKind::GoogleMail => rsx! { GoogleMail { class } },
-        IntegrationProviderKind::GoogleDrive => rsx! { GoogleDrive { class } },
-        IntegrationProviderKind::Notion => rsx! { Notion { class } },
-        IntegrationProviderKind::Slack => {
-            rsx! { span { class: "icon-[logos--slack-icon] {class}" } }
-        }
-        IntegrationProviderKind::Todoist => rsx! { Todoist { class } },
-        IntegrationProviderKind::TickTick => rsx! { TickTick { class } },
-        IntegrationProviderKind::API => rsx! { UILogo { class } },
-    }
-}
-
-#[component]
-pub fn NotificationIcon(kind: NotificationSourceKind) -> Element {
-    // tag: New notification integration
-    match kind {
-        NotificationSourceKind::Github => rsx! { Github { class: "h-5 w-5" } },
-        NotificationSourceKind::Linear => rsx! { Linear { class: "h-5 w-5" } },
-        NotificationSourceKind::GoogleCalendar => rsx! { GoogleCalendar { class: "h-8 w-8" } },
-        NotificationSourceKind::GoogleDrive => rsx! { GoogleDrive { class: "h-5 w-5" } },
-        NotificationSourceKind::GoogleMail => rsx! { GoogleMail { class: "h-5 w-5" } },
-        NotificationSourceKind::Notion => rsx! { Notion { class: "h-5 w-5" } },
-        NotificationSourceKind::Todoist => rsx! { Todoist { class: "h-5 w-5" } },
-        NotificationSourceKind::TickTick => rsx! { TickTick { class: "h-5 w-5" } },
-        NotificationSourceKind::Slack => rsx! { span { class: "icon-[logos--slack-icon] size-5" } },
-        NotificationSourceKind::API => rsx! { UILogo { class: "h-5 w-5".to_string() } },
-    }
-}
-
-#[component]
-pub fn TaskIcon(class: String, kind: TaskSourceKind) -> Element {
-    // tag: New notification integration
-    match kind {
-        TaskSourceKind::Todoist => rsx! { Todoist { class } },
-        TaskSourceKind::TickTick => rsx! { TickTick { class } },
-        TaskSourceKind::Linear => rsx! { Linear { class } },
-        TaskSourceKind::Slack => rsx! { span { class: "icon-[logos--slack-icon]" } },
     }
 }

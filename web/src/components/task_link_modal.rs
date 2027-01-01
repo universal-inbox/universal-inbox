@@ -13,7 +13,7 @@ use universal_inbox::{
 
 use crate::{
     components::{
-        integrations::icons::NotificationIcon,
+        integrations::registry::NotificationIcon,
         task_manager_picker::{default_task_manager_kind, user_default_task_manager_kind},
         ui::{
             ModalFooter, ModalHeader, ModalSourceRow, SEARCH_DEBOUNCE_MS, TaskAppTileSelect,

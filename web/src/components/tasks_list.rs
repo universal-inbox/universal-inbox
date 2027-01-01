@@ -2,18 +2,8 @@ use sorted_groups::SortedGroups;
 
 use dioxus::prelude::*;
 
-use universal_inbox::{task::Task, third_party::item::ThirdPartyItemData};
-
 use crate::{
-    components::{
-        integrations::{
-            linear::task_list_item::LinearTaskListItem,
-            slack::task_list_item::SlackReactionTaskListItem,
-            ticktick::task_list_item::TickTickTaskListItem,
-            todoist::task_list_item::TodoistTaskListItem,
-        },
-        list::List,
-    },
+    components::{integrations::registry::TaskListItem, list::List},
     model::UI_MODEL,
     pages::synced_tasks_page::TaskWithOrder,
     services::task_service::TaskCommand,
@@ -86,56 +76,5 @@ pub fn TasksList(tasks: ReadSignal<SortedGroups<String, TaskWithOrder>>) -> Elem
                 }
             }
         }
-    }
-}
-
-#[component]
-fn TaskListItem(
-    task: ReadSignal<Task>,
-    is_selected: ReadSignal<bool>,
-    on_select: EventHandler<()>,
-) -> Element {
-    match task().source_item.data {
-        ThirdPartyItemData::TodoistItem(todoist_item) => rsx! {
-            TodoistTaskListItem {
-                task,
-                todoist_item: *todoist_item,
-                is_selected,
-                on_select,
-            }
-        },
-        ThirdPartyItemData::LinearIssue(linear_issue) => rsx! {
-            LinearTaskListItem {
-                task,
-                linear_issue: *linear_issue,
-                is_selected,
-                on_select,
-            }
-        },
-        ThirdPartyItemData::SlackReaction(slack_reaction) => rsx! {
-            SlackReactionTaskListItem {
-                task,
-                slack_reaction: *slack_reaction,
-                is_selected,
-                on_select,
-            }
-        },
-        ThirdPartyItemData::TickTickItem(ticktick_item) => rsx! {
-            TickTickTaskListItem {
-                task,
-                ticktick_item: *ticktick_item,
-                is_selected,
-                on_select,
-            }
-        },
-        ThirdPartyItemData::SlackThread(_)
-        | ThirdPartyItemData::LinearNotification(_)
-        | ThirdPartyItemData::GithubNotification(_)
-        | ThirdPartyItemData::GoogleMailThread(_)
-        | ThirdPartyItemData::GoogleCalendarEvent(_)
-        | ThirdPartyItemData::GoogleDriveComment(_)
-        | ThirdPartyItemData::NotionComment(_)
-        | ThirdPartyItemData::NotionBlock(_)
-        | ThirdPartyItemData::WebPage(_) => rsx! {},
     }
 }

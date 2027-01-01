@@ -8,24 +8,20 @@ use web_sys::HtmlInputElement;
 use universal_inbox::{
     integration_connection::{
         IntegrationConnection, IntegrationConnectionId,
-        integrations::task_time_config::TaskTimeConfig,
-        integrations::ticktick::TickTickConfig,
-        integrations::todoist::TodoistConfig,
-        provider::{IntegrationProvider, IntegrationProviderKind},
+        integrations::task_time_config::TaskTimeConfig, provider::IntegrationProviderKind,
     },
     notification::{NotificationId, NotificationWithTask},
     task::{
         DueDate, ProjectId, ProjectSummary, TASK_TITLE_MAX_LENGTH, TaskCreation, TaskId,
-        TaskPlanning, TaskPriority, integrations::todoist::TODOIST_INBOX_PROJECT,
+        TaskPlanning, TaskPriority,
     },
-    third_party::integrations::ticktick::TICKTICK_INBOX_PROJECT,
 };
 use url::Url;
 
 use crate::{
     components::{
         datepicker::flatpickr,
-        integrations::icons::NotificationIcon,
+        integrations::registry::{NotificationIcon, default_planning_project},
         project_search_field::ProjectSearchField,
         task_manager_picker::{default_task_manager_kind, user_default_task_manager_kind},
         task_time_config_row::TaskTimeConfigRow,
@@ -111,53 +107,12 @@ pub fn TaskPlanningModal(
                 && let Some(connection) = connections
                     .iter()
                     .find(|c| c.provider.kind() == selected_kind)
+                && let Some(default_project) = default_planning_project(&connection.provider)
+                && Some(connection.id) != current_task_service_integration_connection_id()
             {
-                let connection_id = connection.id;
-                match &connection.provider {
-                    IntegrationProvider::Todoist {
-                        config:
-                            TodoistConfig {
-                                create_notification_from_inbox_task,
-                                ..
-                            },
-                        ..
-                    } if !create_notification_from_inbox_task
-                        && Some(connection_id)
-                            != current_task_service_integration_connection_id() =>
-                    {
-                        *current_task_service_integration_connection_id.write() =
-                            Some(connection_id);
-                        if project.peek().is_none() {
-                            *project.write() = Some(TODOIST_INBOX_PROJECT.to_string());
-                        }
-                    }
-                    IntegrationProvider::TickTick {
-                        config:
-                            TickTickConfig {
-                                create_notification_from_inbox_task,
-                                ..
-                            },
-                        ..
-                    } if !create_notification_from_inbox_task
-                        && Some(connection_id)
-                            != current_task_service_integration_connection_id() =>
-                    {
-                        *current_task_service_integration_connection_id.write() =
-                            Some(connection_id);
-                        if project.peek().is_none() {
-                            *project.write() = Some(TICKTICK_INBOX_PROJECT.to_string());
-                        }
-                    }
-                    IntegrationProvider::Todoist { .. }
-                    | IntegrationProvider::TickTick { .. }
-                    | IntegrationProvider::Github { .. }
-                    | IntegrationProvider::Linear { .. }
-                    | IntegrationProvider::GoogleCalendar { .. }
-                    | IntegrationProvider::GoogleDrive { .. }
-                    | IntegrationProvider::GoogleMail { .. }
-                    | IntegrationProvider::Notion { .. }
-                    | IntegrationProvider::Slack { .. }
-                    | IntegrationProvider::API => {}
+                *current_task_service_integration_connection_id.write() = Some(connection.id);
+                if project.peek().is_none() {
+                    *project.write() = Some(default_project.to_string());
                 }
             }
         }

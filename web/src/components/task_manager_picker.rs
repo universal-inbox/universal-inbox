@@ -4,29 +4,7 @@ use universal_inbox::integration_connection::{
     IntegrationConnection, provider::IntegrationProviderKind,
 };
 
-use crate::{
-    components::integrations::{icons::TickTick, todoist::icons::Todoist},
-    services::user_preferences_service::USER_PREFERENCES,
-};
-
-#[component]
-pub fn ProviderIcon(kind: Option<IntegrationProviderKind>) -> Element {
-    match kind {
-        Some(IntegrationProviderKind::Todoist) => rsx! { Todoist {} },
-        Some(IntegrationProviderKind::TickTick) => rsx! { TickTick {} },
-        Some(
-            IntegrationProviderKind::Github
-            | IntegrationProviderKind::Linear
-            | IntegrationProviderKind::GoogleCalendar
-            | IntegrationProviderKind::GoogleDrive
-            | IntegrationProviderKind::GoogleMail
-            | IntegrationProviderKind::Notion
-            | IntegrationProviderKind::Slack
-            | IntegrationProviderKind::API,
-        )
-        | None => rsx! {},
-    }
-}
+use crate::services::user_preferences_service::USER_PREFERENCES;
 
 /// Best default task manager for a picker: the user's configured preference
 /// when they actually have that service connected; otherwise the first

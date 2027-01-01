@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use universal_inbox::{Page, PageToken, task::Task};
 
 use crate::components::{
-    integrations::icons::TaskIcon,
+    integrations::registry::TaskIcon,
     markdown::Markdown,
     ui::button::{Button, ButtonVariant},
 };
