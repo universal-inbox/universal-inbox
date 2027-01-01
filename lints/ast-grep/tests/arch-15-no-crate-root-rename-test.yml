@@ -1,0 +1,63 @@
+id: arch-15-no-crate-root-rename
+valid:
+  - |
+    use crate::universal_inbox::UniversalInboxError as Error;
+  - |
+    use crate::{universal_inbox::UniversalInboxError, utils};
+  - |
+    use crate::{universal_inbox::{self as inbox}};
+  - |
+    use super::task::Task as T;
+  - |
+    use crate::routes::self as handlers;
+  - |
+    use super::*;
+  - |
+    use std::fmt::{self as f};
+  - |
+    extern crate serde as s;
+  - |
+    fn f(&self) { g(self as &dyn std::error::Error); }
+invalid:
+  - |
+    use crate as root;
+  - |
+    pub(crate) use crate as root;
+  - |
+    use {crate as root};
+  - |
+    use crate::{self as root};
+  - |
+    use crate::{{self as root}};
+  - |
+    use crate::{self as root, utils};
+  - |
+    use crate::self as root;
+  - |
+    use {crate::self as root};
+  - |
+    use super::super::self as root;
+  - |
+    use self::super::super::self as root;
+  - |
+    use self as here;
+  - |
+    use super as up;
+  - |
+    use super::super as root;
+  - |
+    use super::{super as root};
+  - |
+    use super::super::{self as root};
+  - |
+    use super::/**/super as root;
+  - |
+    use super::/**/super::{self as root};
+  - |
+    extern crate self as root;
+  - |
+    pub extern crate self as root;
+  - |
+    mod inner {
+        use crate as root;
+    }

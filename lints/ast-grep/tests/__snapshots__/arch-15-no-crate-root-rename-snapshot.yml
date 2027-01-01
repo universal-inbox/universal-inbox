@@ -1,0 +1,202 @@
+id: arch-15-no-crate-root-rename
+snapshots:
+  "extern crate self as root;\n":
+    labels:
+    - source: extern crate self as root;
+      style: primary
+      start: 0
+      end: 26
+    - source: self
+      style: secondary
+      start: 13
+      end: 17
+  "mod inner {\n    use crate as root;\n}\n":
+    labels:
+    - source: crate as root
+      style: primary
+      start: 20
+      end: 33
+    - source: crate
+      style: secondary
+      start: 20
+      end: 25
+  "pub extern crate self as root;\n":
+    labels:
+    - source: pub extern crate self as root;
+      style: primary
+      start: 0
+      end: 30
+    - source: self
+      style: secondary
+      start: 17
+      end: 21
+  "pub(crate) use crate as root;\n":
+    labels:
+    - source: crate as root
+      style: primary
+      start: 15
+      end: 28
+    - source: crate
+      style: secondary
+      start: 15
+      end: 20
+  "use crate as root;\n":
+    labels:
+    - source: crate as root
+      style: primary
+      start: 4
+      end: 17
+    - source: crate
+      style: secondary
+      start: 4
+      end: 9
+  "use crate::self as root;\n":
+    labels:
+    - source: crate::self as root
+      style: primary
+      start: 4
+      end: 23
+    - source: crate::self
+      style: secondary
+      start: 4
+      end: 15
+  "use crate::{self as root, utils};\n":
+    labels:
+    - source: self as root
+      style: primary
+      start: 12
+      end: 24
+    - source: self
+      style: secondary
+      start: 12
+      end: 16
+  "use crate::{self as root};\n":
+    labels:
+    - source: self as root
+      style: primary
+      start: 12
+      end: 24
+    - source: self
+      style: secondary
+      start: 12
+      end: 16
+  "use crate::{{self as root}};\n":
+    labels:
+    - source: self as root
+      style: primary
+      start: 13
+      end: 25
+    - source: self
+      style: secondary
+      start: 13
+      end: 17
+  "use self as here;\n":
+    labels:
+    - source: self as here
+      style: primary
+      start: 4
+      end: 16
+    - source: self
+      style: secondary
+      start: 4
+      end: 8
+  "use self::super::super::self as root;\n":
+    labels:
+    - source: self::super::super::self as root
+      style: primary
+      start: 4
+      end: 36
+    - source: self::super::super::self
+      style: secondary
+      start: 4
+      end: 28
+  "use super as up;\n":
+    labels:
+    - source: super as up
+      style: primary
+      start: 4
+      end: 15
+    - source: super
+      style: secondary
+      start: 4
+      end: 9
+  "use super::/**/super as root;\n":
+    labels:
+    - source: super::/**/super as root
+      style: primary
+      start: 4
+      end: 28
+    - source: super::/**/super
+      style: secondary
+      start: 4
+      end: 20
+  "use super::/**/super::{self as root};\n":
+    labels:
+    - source: self as root
+      style: primary
+      start: 23
+      end: 35
+    - source: self
+      style: secondary
+      start: 23
+      end: 27
+  "use super::super as root;\n":
+    labels:
+    - source: super::super as root
+      style: primary
+      start: 4
+      end: 24
+    - source: super::super
+      style: secondary
+      start: 4
+      end: 16
+  "use super::super::self as root;\n":
+    labels:
+    - source: super::super::self as root
+      style: primary
+      start: 4
+      end: 30
+    - source: super::super::self
+      style: secondary
+      start: 4
+      end: 22
+  "use super::super::{self as root};\n":
+    labels:
+    - source: self as root
+      style: primary
+      start: 19
+      end: 31
+    - source: self
+      style: secondary
+      start: 19
+      end: 23
+  "use super::{super as root};\n":
+    labels:
+    - source: super as root
+      style: primary
+      start: 12
+      end: 25
+    - source: super
+      style: secondary
+      start: 12
+      end: 17
+  "use {crate as root};\n":
+    labels:
+    - source: crate as root
+      style: primary
+      start: 5
+      end: 18
+    - source: crate
+      style: secondary
+      start: 5
+      end: 10
+  "use {crate::self as root};\n":
+    labels:
+    - source: crate::self as root
+      style: primary
+      start: 5
+      end: 24
+    - source: crate::self
+      style: secondary
+      start: 5
+      end: 16
