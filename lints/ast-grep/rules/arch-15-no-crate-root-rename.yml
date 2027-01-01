@@ -1,0 +1,44 @@
+id: arch-15-no-crate-root-rename
+language: rust
+severity: error
+message: no `as` rename of crate, self or super
+note: |
+  `use crate as root` and `extern crate self as root` give the crate root a
+  second name, and `use super as up` does the same for a parent module. Paths
+  that start with that name hide the crate::repository and crate::integrations
+  paths that ARCH-06 and ARCH-15 match. Write the path from `crate` or `super`.
+files:
+  - api/src/**
+  - crates/**
+  - integrations/**
+utils:
+  root-path:
+    any:
+      - kind: crate
+      - kind: self
+      - kind: super
+      - kind: scoped_identifier
+        not:
+          has:
+            kind: identifier
+            not:
+              regex: '^self$'
+            stopBy: end
+rule:
+  any:
+    - kind: extern_crate_declaration
+      has:
+        field: name
+        regex: '^self$'
+    - kind: use_as_clause
+      has:
+        field: path
+        matches: root-path
+      not:
+        inside:
+          kind: scoped_use_list
+          stopBy: end
+          has:
+            field: path
+            not:
+              matches: root-path
