@@ -28,7 +28,7 @@ use universal_inbox::{
             slack::{SlackMessageSenderDetails, SlackReactionItem, SlackReactionState},
             todoist::{TodoistItem, TodoistItemPriority},
         },
-        item::{ThirdPartyItemData, ThirdPartyItemKind, ThirdPartyItemSource},
+        item::{ThirdPartyItemData, ThirdPartyItemKind},
     },
 };
 
@@ -289,15 +289,12 @@ async fn i_get_one_active_task_and_no_notification(world: &mut ApiWorld) {
     );
     assert_eq!(tasks[0].source_item.source_id, MESSAGE_TS);
     assert_eq!(
-        tasks[0].source_item.get_third_party_item_source_kind(),
+        tasks[0].source_item.kind(),
         ThirdPartyItemKind::SlackReaction
     );
     let sink_item = tasks[0].sink_item.as_ref().unwrap();
     assert_eq!(sink_item.source_id, todoist_item().id);
-    assert_eq!(
-        sink_item.get_third_party_item_source_kind(),
-        ThirdPartyItemKind::TodoistItem
-    );
+    assert_eq!(sink_item.kind(), ThirdPartyItemKind::TodoistItem);
     let synced = list_synced_tasks(&client, &app.api_address, TaskStatus::Active, false).await;
     assert_eq!(synced.len(), 1);
     assert_eq!(synced[0].id, tasks[0].id);

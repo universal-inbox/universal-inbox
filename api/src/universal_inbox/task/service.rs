@@ -25,10 +25,7 @@ use universal_inbox::{
     },
     third_party::{
         integrations::slack::SlackReaction,
-        item::{
-            ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemFromSource, ThirdPartyItemKind,
-            ThirdPartyItemSource,
-        },
+        item::{ThirdPartyItem, ThirdPartyItemData, ThirdPartyItemFromSource, ThirdPartyItemKind},
     },
     user::UserId,
 };
@@ -141,7 +138,7 @@ impl TaskService {
             Some(TaskStatus::Deleted) => {
                 debug!(
                     "Deleting {} task {}",
-                    third_party_item.get_third_party_item_source_kind(),
+                    third_party_item.kind(),
                     third_party_item.source_id
                 );
                 match third_party_task_service
@@ -156,7 +153,7 @@ impl TaskService {
             Some(TaskStatus::Done) => {
                 debug!(
                     "Completing {} task {}",
-                    third_party_item.get_third_party_item_source_kind(),
+                    third_party_item.kind(),
                     third_party_item.source_id
                 );
                 third_party_task_service
@@ -166,7 +163,7 @@ impl TaskService {
             Some(TaskStatus::Active) => {
                 debug!(
                     "Uncompleting {} task {}",
-                    third_party_item.get_third_party_item_source_kind(),
+                    third_party_item.kind(),
                     third_party_item.source_id
                 );
                 third_party_task_service
@@ -178,7 +175,7 @@ impl TaskService {
 
         debug!(
             "Updating {} task {}",
-            third_party_item.get_third_party_item_source_kind(),
+            third_party_item.kind(),
             third_party_item.source_id
         );
         third_party_task_service
@@ -1509,7 +1506,7 @@ impl TaskService {
             return Ok(());
         }
 
-        match third_party_item.get_third_party_item_source_kind() {
+        match third_party_item.kind() {
             ThirdPartyItemKind::TodoistItem => {
                 self.apply_updated_task_side_effect(
                     executor,

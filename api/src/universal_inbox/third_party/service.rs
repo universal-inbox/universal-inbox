@@ -16,7 +16,7 @@ use universal_inbox::{
         integrations::slack::SlackReaction,
         item::{
             ThirdPartyItem, ThirdPartyItemCreationResult, ThirdPartyItemData,
-            ThirdPartyItemFromSource, ThirdPartyItemKind, ThirdPartyItemSource,
+            ThirdPartyItemFromSource, ThirdPartyItemKind,
         },
     },
     user::UserId,
@@ -158,7 +158,7 @@ impl ThirdPartyItemService {
             .create_or_update_third_party_item(executor, Box::new(new_third_party_item))
             .await?;
         let third_party_item = upserted_third_party_item.value();
-        let task_creation = match third_party_item.get_third_party_item_source_kind() {
+        let task_creation = match third_party_item.kind() {
             ThirdPartyItemKind::TodoistItem => {
                 self.task_service
                     .upgrade()
@@ -272,7 +272,7 @@ impl ThirdPartyItemService {
             .await?;
         let third_party_item = upserted_third_party_item.value();
 
-        let notification = match third_party_item.get_third_party_item_source_kind() {
+        let notification = match third_party_item.kind() {
             ThirdPartyItemKind::WebPage => {
                 self.notification_service
                     .upgrade()
