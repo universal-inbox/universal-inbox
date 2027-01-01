@@ -10,7 +10,7 @@ use lettre::{
     message::{Mailbox, MultiPart},
     transport::smtp::authentication::Credentials,
 };
-use mailgen::{Action, Branding, Email, EmailBuilder, Greeting, Mailgen, themes::DefaultTheme};
+use mailgen::{Action, Branding, Email, EmailBuilder, Greeting, Mailgen};
 use secrecy::{ExposeSecret, SecretBox};
 use serde::Serialize;
 use tracing::{info, warn};
@@ -22,6 +22,10 @@ use universal_inbox::{integration_connection::IntegrationConnectionPausedReason,
 use crate::observability::RecordSpanError;
 use crate::observability::attr;
 use crate::universal_inbox::UniversalInboxError;
+
+mod theme;
+
+use theme::EmailTheme;
 
 #[async_trait]
 pub trait Mailer {
@@ -380,7 +384,7 @@ impl SmtpMailer {
                 user.id
             )
         })?;
-        let theme = DefaultTheme::new().context("Failed to create default theme")?;
+        let theme = EmailTheme::new().context("Failed to create email theme")?;
         let branding = Branding {
             logo: Some(
                 "https://www.universal-inbox.com/images/ui-logo-transparent.png".to_string(),
@@ -507,15 +511,62 @@ mod tests {
         assert_eq!(mailbox.to_string(), expected);
     }
 
-    fn render(template: &EmailTemplate) -> String {
-        let mailgen = Mailgen::new(
-            DefaultTheme::new().unwrap(),
+    fn mailgen() -> Mailgen<EmailTheme> {
+        Mailgen::new(
+            EmailTheme::new().unwrap(),
             Branding::new("Universal Inbox", "https://www.universal-inbox.com"),
-        );
+        )
+    }
+
+    fn render(template: &EmailTemplate) -> String {
         let intro = template.intro();
-        mailgen
+        mailgen()
             .render_text(&template.build_email_body(&intro))
             .unwrap()
+    }
+
+    fn email_verification_with_hostile_first_name() -> EmailTemplate {
+        EmailTemplate::EmailVerification {
+            first_name: Some(Pii::new(
+                "<a href=\"https://evil.example/\u{1b}[31m\">John</a>\r\n\u{9b}31m".to_string(),
+            )),
+            email_verification_url: "https://app.universal-inbox.com/users/11111111-1111-1111-1111-111111111111/email-verification/22222222-2222-2222-2222-222222222222"
+                .parse()
+                .unwrap(),
+        }
+    }
+
+    #[rstest]
+    fn test_text_email_keeps_first_name_as_text_and_links_on_one_line() {
+        assert_eq!(
+            render(&email_verification_with_hostile_first_name()),
+            r#"Hey <a href="https://evil.example/[31m">John</a>31m,
+
+Please verify your email address to start using Universal Inbox
+
+Verify your email:
+https://app.universal-inbox.com/users/11111111-1111-1111-1111-111111111111/email-verification/22222222-2222-2222-2222-222222222222
+
+Welcome to Universal Inbox
+
+Best
+Universal Inbox - https://www.universal-inbox.com
+
+Copyright © Universal Inbox. All rights reserved.
+"#
+        );
+    }
+
+    #[rstest]
+    fn test_html_email_escapes_first_name() {
+        let template = email_verification_with_hostile_first_name();
+        let intro = template.intro();
+        let html = mailgen()
+            .render_html(&template.build_email_body(&intro))
+            .unwrap();
+
+        assert!(html.contains("Hey &lt;a href="), "{html}");
+        assert!(!html.contains("<a href=\"https://evil.example"), "{html}");
     }
 
     #[rstest]

@@ -113,7 +113,7 @@ version = "0.2.22"
 criteria = "safe-to-deploy"
 
 [[exemptions.ammonia]]
-version = "4.2.7"
+version = "4.2.9"
 criteria = "safe-to-deploy"
 
 [[exemptions.android_system_properties]]
@@ -1536,14 +1536,6 @@ criteria = "safe-to-deploy"
 version = "0.3.1"
 criteria = "safe-to-deploy"
 
-[[exemptions.html2text]]
-version = "0.16.7"
-criteria = "safe-to-deploy"
-
-[[exemptions.html5ever]]
-version = "0.38.0"
-criteria = "safe-to-deploy"
-
 [[exemptions.html5ever]]
 version = "0.39.0"
 criteria = "safe-to-deploy"
@@ -1966,10 +1958,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.maplit]]
 version = "1.0.2"
-criteria = "safe-to-deploy"
-
-[[exemptions.markup5ever]]
-version = "0.38.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.markup5ever]]
