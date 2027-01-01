@@ -47,8 +47,9 @@ A new source must be wired into both the service registration (step 5) and a job
 
 ## Matching on integration enums
 
-Enums marked `IntegrationEnum` (`src/lib.rs`) must fail to compile wherever a new variant is not
-handled. Two dylint lints check it, in tests too:
+A new variant of an enum marked `IntegrationEnum` (`src/lib.rs`) should fail to compile in every
+`match` that does not handle it. Two dylint lints refuse the usual ways around that, in tests too;
+their doc comments list what they don't see:
 
 - `integration_enum_wildcard`: no `_`, catch-all name or `matches!` in a `match` that names a
   variant. List the remaining variants, or use `let ... else` to extract a single one.

@@ -79,5 +79,17 @@ LL |         self == Self::Todoist
    |
    = help: use a `match` that lists every variant
 
-error: aborting due to 10 previous errors
+error: this comparison with one integration hides the others
+  --> $DIR/main.rs:106:5
+   |
+LL | /     *source
+LL | |         == (Source {
+LL | |             kind: IntegrationProviderKind::Todoist,
+LL | |             id,
+LL | |         })
+   | |__________^
+   |
+   = help: use a `match` that lists every variant
+
+error: aborting due to 11 previous errors
 

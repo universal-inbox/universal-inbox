@@ -154,4 +154,14 @@ fn option_without_a_variant(kind: Option<IntegrationProviderKind>) -> bool {
     }
 }
 
+type Kind = IntegrationProviderKind;
+
+fn through_a_type_alias(kind: Option<Kind>) -> bool {
+    match kind {
+        Some(Kind::Todoist) => true,
+        Some(_) => false,
+        None => false,
+    }
+}
+
 fn main() {}

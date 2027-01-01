@@ -82,5 +82,13 @@ LL |         _ => false,
    |
    = help: list the remaining variants by name, or use `let ... else` to extract a single one
 
-error: aborting due to 10 previous errors
+error: this catch-all hides the integrations that the `match` does not handle
+  --> $DIR/main.rs:162:9
+   |
+LL |         Some(_) => false,
+   |         ^^^^^^^
+   |
+   = help: list the remaining variants by name, or use `let ... else` to extract a single one
+
+error: aborting due to 11 previous errors
 

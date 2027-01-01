@@ -96,4 +96,22 @@ fn variant_given_to_a_function(status: Status) -> bool {
     parse(IntegrationProviderKind::Todoist) == status
 }
 
+#[derive(PartialEq)]
+struct Source {
+    kind: IntegrationProviderKind,
+    id: u32,
+}
+
+fn in_a_struct(source: &Source, id: u32) -> bool {
+    *source
+        == (Source {
+            kind: IntegrationProviderKind::Todoist,
+            id,
+        })
+}
+
+fn struct_without_a_variant(source: &Source, kind: IntegrationProviderKind) -> bool {
+    *source == (Source { kind, id: 1 })
+}
+
 fn main() {}

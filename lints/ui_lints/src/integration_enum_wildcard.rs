@@ -13,8 +13,9 @@ rustc_session::declare_tool_lint! {
     /// name, guarded or not. `matches!` always has one. The enum may be inside a tuple, an
     /// `Option` or a struct.
     ///
-    /// Out of reach: `if let Variant(..) = value { .. } else { .. }`, and a `..` that skips the
-    /// field holding the enum.
+    /// Out of reach: `if let Variant(..) = value { .. } else { .. }`, a `..` that skips the field
+    /// holding the enum, and a catch-all on a struct holding the enum inside a larger pattern, such
+    /// as `Some(_)` on an `Option<Connection>`.
     pub ui_lints::INTEGRATION_ENUM_WILDCARD,
     Allow,
     "a catch-all arm in a `match` on an integration enum"

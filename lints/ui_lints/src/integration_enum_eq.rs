@@ -12,12 +12,12 @@ use rustc_lint::{LateContext, LateLintPass};
 use crate::integration_enum::Marker;
 
 rustc_session::declare_tool_lint! {
-    /// One side of an `==` or `!=` names a variant of an `IntegrationEnum` type, alone, in a tuple
-    /// or in another constructor such as `Some(..)`. Comparing two values is fine: it leaves no
-    /// integration out.
+    /// One side of an `==` or `!=` names a variant of an `IntegrationEnum` type, alone, in a
+    /// tuple, in a struct or in another constructor such as `Some(..)`. Comparing two values is
+    /// fine: it leaves no integration out.
     ///
-    /// Out of reach: a variant held in a variable or a constant, `.eq()`, and
-    /// `[A, B].contains(&kind)`.
+    /// Out of reach: a variant held in a variable, a constant, an array or the `..base` of a struct,
+    /// `.eq()`, `[A, B].contains(&kind)`, `assert_eq!` and `assert_ne!`.
     pub ui_lints::INTEGRATION_ENUM_EQ,
     Allow,
     "`==` or `!=` with a named variant of an integration enum"
@@ -63,7 +63,12 @@ impl IntegrationEnumEq {
         let is_marked = || self.marker.is_on(cx, cx.typeck_results().expr_ty(expr));
         match expr.kind {
             ExprKind::Path(..) => is_constructor(cx, expr) && is_marked(),
-            ExprKind::Struct(..) => is_marked(),
+            ExprKind::Struct(_, fields, _) => {
+                is_marked()
+                    || fields
+                        .iter()
+                        .any(|field| self.names_variant(cx, field.expr))
+            }
             ExprKind::Call(callee, args) => {
                 is_constructor(cx, callee)
                     && (is_marked() || args.iter().any(|arg| self.names_variant(cx, arg)))
