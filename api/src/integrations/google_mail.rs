@@ -317,11 +317,11 @@ impl GoogleMailService {
         auth_header_value.set_sensitive(true);
         headers.insert("Authorization", auth_header_value);
 
-        ApiClient::build(
+        Ok(ApiClient::build(
             headers,
             otel_known_paths(&self.google_mail_base_path),
             self.max_retry_duration,
-        )
+        )?)
     }
 
     pub async fn get_user_profile(

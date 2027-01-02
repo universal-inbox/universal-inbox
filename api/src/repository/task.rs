@@ -1315,12 +1315,12 @@ enum PgTaskStatus {
 const TASK_BODY_AAD: &str = "task.body";
 
 fn encrypt_task_body(body: &str, id: TaskId) -> Result<Vec<u8>, UniversalInboxError> {
-    data_keyring()?.encrypt(body.as_bytes(), &aad(TASK_BODY_AAD, id.0))
+    Ok(data_keyring()?.encrypt(body.as_bytes(), &aad(TASK_BODY_AAD, id.0))?)
 }
 
 /// Decrypt `task.body_enc` of the task `id`
 fn decrypt_task_body(body_enc: &[u8], id: Uuid) -> Result<String, UniversalInboxError> {
-    data_keyring()?.decrypt_string(body_enc, &aad(TASK_BODY_AAD, id))
+    Ok(data_keyring()?.decrypt_string(body_enc, &aad(TASK_BODY_AAD, id))?)
 }
 
 #[derive(Debug)]

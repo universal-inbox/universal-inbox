@@ -1,15 +1,23 @@
+//! OAuth2 connection to the providers.
+
 use std::fmt;
 
 use secrecy::{CloneableSecret, SerializableSecret, zeroize::Zeroize};
 use serde::{Deserialize, Serialize};
 
+/// The OAuth2 flow and what a provider must define.
 pub mod provider;
 
+/// Token giving access to the account of a user at a provider.
 #[derive(Serialize, Deserialize, PartialEq, Clone, Eq, Hash, Default)]
 #[serde(transparent)]
-pub struct AccessToken(pub String);
+pub struct AccessToken(
+    /// The raw secret.
+    pub String,
+);
 
 impl AccessToken {
+    /// The raw secret.
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -29,11 +37,16 @@ impl fmt::Debug for AccessToken {
     }
 }
 
+/// Token used to get a new [`AccessToken`].
 #[derive(Serialize, Deserialize, PartialEq, Clone, Eq, Hash)]
 #[serde(transparent)]
-pub struct RefreshToken(pub String);
+pub struct RefreshToken(
+    /// The raw secret.
+    pub String,
+);
 
 impl RefreshToken {
+    /// The raw secret.
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -53,11 +66,16 @@ impl fmt::Debug for RefreshToken {
     }
 }
 
+/// Secret of our OAuth2 application at a provider.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct ClientSecret(pub String);
+pub struct ClientSecret(
+    /// The raw secret.
+    pub String,
+);
 
 impl ClientSecret {
+    /// The raw secret.
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -77,11 +95,16 @@ impl fmt::Debug for ClientSecret {
     }
 }
 
+/// Code a provider hands over after the user agreed, exchanged for the tokens.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct AuthorizationCode(pub String);
+pub struct AuthorizationCode(
+    /// The raw secret.
+    pub String,
+);
 
 impl AuthorizationCode {
+    /// The raw secret.
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -101,11 +124,16 @@ impl fmt::Debug for AuthorizationCode {
     }
 }
 
+/// Secret proving that the code exchange comes from who started the flow (PKCE).
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct PkceVerifier(pub String);
+pub struct PkceVerifier(
+    /// The raw secret.
+    pub String,
+);
 
 impl PkceVerifier {
+    /// The raw secret.
     pub fn as_str(&self) -> &str {
         &self.0
     }

@@ -156,17 +156,17 @@ impl DataEncryptionService {
             EncryptedColumnFormat::Envelope {
                 aad_name,
                 compressed: true,
-            } => self
+            } => Ok(self
                 .keyring
-                .encrypt_compressed(plaintext, &aad(aad_name, id)),
+                .encrypt_compressed(plaintext, &aad(aad_name, id))?),
             EncryptedColumnFormat::Envelope {
                 aad_name,
                 compressed: false,
-            } => self.keyring.encrypt(plaintext, &aad(aad_name, id)),
+            } => Ok(self.keyring.encrypt(plaintext, &aad(aad_name, id))?),
             EncryptedColumnFormat::Token => {
                 let plaintext = std::str::from_utf8(plaintext)
                     .map_err(|err| anyhow!("Token to encrypt is not valid UTF-8: {err}"))?;
-                encrypt_token(plaintext, id.as_bytes(), &self.keyring)
+                Ok(encrypt_token(plaintext, id.as_bytes(), &self.keyring)?)
             }
         }
     }
@@ -179,7 +179,7 @@ impl DataEncryptionService {
     ) -> Result<Vec<u8>, UniversalInboxError> {
         match column.format {
             EncryptedColumnFormat::Envelope { aad_name, .. } => {
-                self.keyring.decrypt(value, &aad(aad_name, id))
+                Ok(self.keyring.decrypt(value, &aad(aad_name, id))?)
             }
             EncryptedColumnFormat::Token => {
                 Ok(decrypt_token(value, id.as_bytes(), &self.keyring)?.into_bytes())

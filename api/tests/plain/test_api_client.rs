@@ -8,7 +8,7 @@ use wiremock::{
     matchers::{header, method, path},
 };
 
-use universal_inbox_api::utils::api::{ApiClient, HttpClient, build_http_client};
+use universal_inbox_api::utils::api::{APP_USER_AGENT, ApiClient, HttpClient, build_http_client};
 
 fn client_of(http_client: &HttpClient, authorization: &str) -> ApiClient {
     let mut headers = HeaderMap::new();
@@ -60,4 +60,12 @@ async fn test_clients_sharing_an_http_client_keep_their_own_headers_on_retries()
 
     assert_eq!(response_a, json!({ "token": "token-a" }));
     assert_eq!(response_b, json!({ "token": "token-b" }));
+}
+
+#[test]
+fn test_user_agent_names_the_api() {
+    assert_eq!(
+        APP_USER_AGENT,
+        concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"))
+    );
 }

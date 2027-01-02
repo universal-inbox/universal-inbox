@@ -42,7 +42,7 @@ check-pii-logging:
     set -euo pipefail
     macro='\b(?:trace|debug|info|warn|error|event|span|(?:trace|debug|info|warn|error)_span)!\([^;]*?\.(?:expose|into_inner)\(\)'
     attribute='#\[(?:tracing::)?instrument\([^\]]*?\.(?:expose|into_inner)\(\)'
-    if rg --multiline --line-number --glob '*.rs' "$macro|$attribute" src api web; then
+    if rg --multiline --line-number --glob '*.rs' "$macro|$attribute" src crates api web; then
         echo "error: Pii::expose()/into_inner() inside tracing leaks personal data to telemetry" >&2
         exit 1
     fi

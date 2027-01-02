@@ -33,8 +33,9 @@ use ring::{
 use serde::{Serialize, de::DeserializeOwned};
 use uuid::Uuid;
 
-use crate::universal_inbox::UniversalInboxError;
+use crate::error::IntegrationError;
 
+/// Number naming a key of a [`DataKeyring`].
 pub type KeyId = u8;
 
 /// Key id used by ciphertexts written before the envelope format existed.
@@ -78,13 +79,13 @@ impl DataKeyring {
     pub fn new<'a>(
         active_key_id: KeyId,
         hex_keys: impl IntoIterator<Item = (KeyId, &'a str)>,
-    ) -> Result<Self, UniversalInboxError> {
+    ) -> Result<Self, IntegrationError> {
         let mut keys = BTreeMap::new();
         for (key_id, hex_key) in hex_keys {
             let mut key_bytes = hex::decode(hex_key.trim())
                 .with_context(|| format!("Data encryption key {key_id} is not valid hex"))?;
             if key_bytes.len() != 32 {
-                return Err(UniversalInboxError::Unexpected(anyhow!(
+                return Err(IntegrationError::Unexpected(anyhow!(
                     "Data encryption key {key_id} must be 32 bytes (64 hex chars, `openssl rand -hex 32`), got {} bytes",
                     key_bytes.len()
                 )));
@@ -96,7 +97,7 @@ impl DataKeyring {
         }
 
         if !keys.contains_key(&active_key_id) {
-            return Err(UniversalInboxError::Unexpected(anyhow!(
+            return Err(IntegrationError::Unexpected(anyhow!(
                 "Active data encryption key {active_key_id} is not configured"
             )));
         }
@@ -111,11 +112,11 @@ impl DataKeyring {
 
     /// Set the hex-encoded 32-byte key of the blind indexes. It is independent from the
     /// encryption keys: rotating them must not change the blind indexes.
-    pub fn with_blind_index_key(mut self, hex_key: &str) -> Result<Self, UniversalInboxError> {
+    pub fn with_blind_index_key(mut self, hex_key: &str) -> Result<Self, IntegrationError> {
         let mut key_bytes =
             hex::decode(hex_key.trim()).context("Blind index key is not valid hex")?;
         if key_bytes.len() != 32 {
-            return Err(UniversalInboxError::Unexpected(anyhow!(
+            return Err(IntegrationError::Unexpected(anyhow!(
                 "Blind index key must be 32 bytes (64 hex chars, `openssl rand -hex 32`), got {} bytes",
                 key_bytes.len()
             )));
@@ -127,32 +128,35 @@ impl DataKeyring {
 
     /// Keyed, deterministic digest (hex HMAC-SHA256) of `value`, stored next to an encrypted
     /// value to look it up by equality or enforce its uniqueness without decrypting it.
-    pub fn blind_index(&self, value: &str) -> Result<String, UniversalInboxError> {
+    pub fn blind_index(&self, value: &str) -> Result<String, IntegrationError> {
         let key = self.blind_index_key.as_ref().ok_or_else(|| {
-            UniversalInboxError::Unexpected(anyhow!("Blind index key is not configured"))
+            IntegrationError::Unexpected(anyhow!("Blind index key is not configured"))
         })?;
         Ok(hex::encode(hmac::sign(key, value.as_bytes()).as_ref()))
     }
 
     /// Blind index of an email address, case-insensitive
-    pub fn email_blind_index(&self, email: &str) -> Result<String, UniversalInboxError> {
+    pub fn email_blind_index(&self, email: &str) -> Result<String, IntegrationError> {
         self.blind_index(&normalize_email(email))
     }
 
+    /// Key sealing the new values.
     pub fn active_key_id(&self) -> KeyId {
         self.active_key_id
     }
 
+    /// Every configured key.
     pub fn key_ids(&self) -> Vec<KeyId> {
         self.keys.keys().copied().collect()
     }
 
+    /// Whether this key is configured.
     pub fn has_key(&self, key_id: KeyId) -> bool {
         self.keys.contains_key(&key_id)
     }
 
     /// Seal `plaintext` with the active key.
-    pub fn encrypt(&self, plaintext: &[u8], aad: &[u8]) -> Result<Vec<u8>, UniversalInboxError> {
+    pub fn encrypt(&self, plaintext: &[u8], aad: &[u8]) -> Result<Vec<u8>, IntegrationError> {
         self.seal(plaintext, aad, 0)
     }
 
@@ -161,7 +165,7 @@ impl DataKeyring {
         &self,
         plaintext: &[u8],
         aad: &[u8],
-    ) -> Result<Vec<u8>, UniversalInboxError> {
+    ) -> Result<Vec<u8>, IntegrationError> {
         let compressed = zstd::encode_all(plaintext, ZSTD_LEVEL)
             .context("Failed to compress data before encryption")?;
         self.seal(&compressed, aad, FLAG_ZSTD)
@@ -172,19 +176,19 @@ impl DataKeyring {
         &self,
         value: &T,
         aad: &[u8],
-    ) -> Result<Vec<u8>, UniversalInboxError> {
+    ) -> Result<Vec<u8>, IntegrationError> {
         let json = serde_json::to_vec(value).context("Failed to serialize data to encrypt")?;
         self.encrypt_compressed(&json, aad)
     }
 
     /// Open an envelope sealed by [`encrypt`](Self::encrypt) or
     /// [`encrypt_compressed`](Self::encrypt_compressed).
-    pub fn decrypt(&self, envelope: &[u8], aad: &[u8]) -> Result<Vec<u8>, UniversalInboxError> {
+    pub fn decrypt(&self, envelope: &[u8], aad: &[u8]) -> Result<Vec<u8>, IntegrationError> {
         let header = EnvelopeHeader::parse(envelope).ok_or_else(|| {
-            UniversalInboxError::Unexpected(anyhow!("Encrypted value has an invalid envelope"))
+            IntegrationError::Unexpected(anyhow!("Encrypted value has an invalid envelope"))
         })?;
         let key = self.keys.get(&header.key_id).ok_or_else(|| {
-            UniversalInboxError::Unexpected(anyhow!(
+            IntegrationError::Unexpected(anyhow!(
                 "Encrypted value uses data encryption key {} which is not configured",
                 header.key_id
             ))
@@ -201,7 +205,7 @@ impl DataKeyring {
                 &mut in_out,
             )
             .map_err(|_| {
-                UniversalInboxError::Unexpected(anyhow!(
+                IntegrationError::Unexpected(anyhow!(
                     "Failed to decrypt value: invalid key or corrupted ciphertext"
                 ))
             })?;
@@ -218,28 +222,19 @@ impl DataKeyring {
         &self,
         envelope: &[u8],
         aad: &[u8],
-    ) -> Result<T, UniversalInboxError> {
+    ) -> Result<T, IntegrationError> {
         let json = self.decrypt(envelope, aad)?;
         Ok(serde_json::from_slice(&json).context("Failed to deserialize decrypted data")?)
     }
 
     /// Open an envelope holding UTF-8 text.
-    pub fn decrypt_string(
-        &self,
-        envelope: &[u8],
-        aad: &[u8],
-    ) -> Result<String, UniversalInboxError> {
+    pub fn decrypt_string(&self, envelope: &[u8], aad: &[u8]) -> Result<String, IntegrationError> {
         String::from_utf8(self.decrypt(envelope, aad)?).map_err(|err| {
-            UniversalInboxError::Unexpected(anyhow!("Decrypted value is not valid UTF-8: {err}"))
+            IntegrationError::Unexpected(anyhow!("Decrypted value is not valid UTF-8: {err}"))
         })
     }
 
-    fn seal(
-        &self,
-        plaintext: &[u8],
-        aad: &[u8],
-        flags: u8,
-    ) -> Result<Vec<u8>, UniversalInboxError> {
+    fn seal(&self, plaintext: &[u8], aad: &[u8], flags: u8) -> Result<Vec<u8>, IntegrationError> {
         let key = self
             .keys
             .get(&self.active_key_id)
@@ -264,18 +259,14 @@ impl DataKeyring {
         Ok(envelope)
     }
 
-    fn decrypt_legacy(
-        &self,
-        ciphertext: &[u8],
-        aad: &[u8],
-    ) -> Result<Vec<u8>, UniversalInboxError> {
+    fn decrypt_legacy(&self, ciphertext: &[u8], aad: &[u8]) -> Result<Vec<u8>, IntegrationError> {
         if ciphertext.len() < NONCE_LEN + TAG_LEN {
-            return Err(UniversalInboxError::Unexpected(anyhow!(
+            return Err(IntegrationError::Unexpected(anyhow!(
                 "Ciphertext too short to contain nonce and tag"
             )));
         }
         let key = self.keys.get(&LEGACY_KEY_ID).ok_or_else(|| {
-            UniversalInboxError::Unexpected(anyhow!(
+            IntegrationError::Unexpected(anyhow!(
                 "Legacy encrypted value needs data encryption key {LEGACY_KEY_ID} which is not configured"
             ))
         })?;
@@ -286,7 +277,7 @@ impl DataKeyring {
         let opened = key
             .open_in_place(nonce, Aad::from(aad), &mut in_out)
             .map_err(|_| {
-                UniversalInboxError::Unexpected(anyhow!(
+                IntegrationError::Unexpected(anyhow!(
                     "Failed to decrypt token: invalid key or corrupted ciphertext"
                 ))
             })?;
@@ -324,6 +315,7 @@ impl EnvelopeHeader {
 /// Key that sealed a stored token, as found by [`token_key`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TokenKey {
+    /// Envelope format, sealed with this key
     Envelope(KeyId),
     /// Pre-envelope format, sealed with [`LEGACY_KEY_ID`]
     Legacy,
@@ -336,7 +328,7 @@ pub fn encrypt_token(
     plaintext: &str,
     aad_context: &[u8],
     keyring: &DataKeyring,
-) -> Result<Vec<u8>, UniversalInboxError> {
+) -> Result<Vec<u8>, IntegrationError> {
     keyring.encrypt(plaintext.as_bytes(), aad_context)
 }
 
@@ -346,13 +338,13 @@ pub fn decrypt_token(
     ciphertext: &[u8],
     aad_context: &[u8],
     keyring: &DataKeyring,
-) -> Result<String, UniversalInboxError> {
+) -> Result<String, IntegrationError> {
     let plaintext = match token_key(ciphertext, aad_context, keyring) {
         Some(TokenKey::Envelope(_)) => keyring.decrypt(ciphertext, aad_context)?,
         _ => keyring.decrypt_legacy(ciphertext, aad_context)?,
     };
     String::from_utf8(plaintext).map_err(|err| {
-        UniversalInboxError::Unexpected(anyhow!("Decrypted token is not valid UTF-8: {err}"))
+        IntegrationError::Unexpected(anyhow!("Decrypted token is not valid UTF-8: {err}"))
     })
 }
 
@@ -388,9 +380,9 @@ pub fn install_data_keyring(keyring: Arc<DataKeyring>) -> Arc<DataKeyring> {
 }
 
 /// The keyring installed by [`install_data_keyring`].
-pub fn data_keyring() -> Result<&'static Arc<DataKeyring>, UniversalInboxError> {
+pub fn data_keyring() -> Result<&'static Arc<DataKeyring>, IntegrationError> {
     DATA_KEYRING.get().ok_or_else(|| {
-        UniversalInboxError::Unexpected(anyhow!("Data encryption keyring is not installed"))
+        IntegrationError::Unexpected(anyhow!("Data encryption keyring is not installed"))
     })
 }
 

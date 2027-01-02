@@ -14,7 +14,7 @@ use universal_inbox::{
 
 use crate::{integrations::oauth2::AccessToken, universal_inbox::UniversalInboxError};
 
-static APP_USER_AGENT: &str = concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"),);
+pub use universal_inbox_core::{mock, oauth2};
 
 // tag: New notification integration
 pub mod api;
@@ -25,9 +25,7 @@ pub mod google_mail;
 pub mod google_oauth;
 pub mod icalendar;
 pub mod linear;
-pub mod mock;
 pub mod notion;
-pub mod oauth2;
 pub mod slack;
 pub mod slack_oauth;
 pub mod ticktick;

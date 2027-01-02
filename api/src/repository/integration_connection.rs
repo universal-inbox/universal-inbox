@@ -2250,7 +2250,7 @@ fn encrypt_integration_connection_context(
     context: &IntegrationConnectionContext,
     integration_connection_id: IntegrationConnectionId,
 ) -> Result<Vec<u8>, UniversalInboxError> {
-    data_keyring()?.encrypt_json(context, &aad(CONTEXT_AAD, integration_connection_id.0))
+    Ok(data_keyring()?.encrypt_json(context, &aad(CONTEXT_AAD, integration_connection_id.0))?)
 }
 
 /// Decrypt `integration_connection.context_enc`. Also used for the copy kept by a pending
@@ -2259,7 +2259,7 @@ pub fn decrypt_integration_connection_context(
     context_enc: &[u8],
     integration_connection_id: Uuid,
 ) -> Result<IntegrationConnectionContext, UniversalInboxError> {
-    data_keyring()?.decrypt_json(context_enc, &aad(CONTEXT_AAD, integration_connection_id))
+    Ok(data_keyring()?.decrypt_json(context_enc, &aad(CONTEXT_AAD, integration_connection_id))?)
 }
 
 #[derive(Debug, sqlx::FromRow)]

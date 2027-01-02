@@ -9,6 +9,8 @@ note: |
   taken directly from the read is allowed.
 files:
   - src/**
+  - crates/**
+  - integrations/**
   - api/**
   - web/**
 utils:

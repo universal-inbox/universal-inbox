@@ -287,11 +287,11 @@ impl GoogleDriveService {
         auth_header_value.set_sensitive(true);
         headers.insert("Authorization", auth_header_value);
 
-        ApiClient::build(
+        Ok(ApiClient::build(
             headers,
             otel_known_paths(&self.google_drive_base_path),
             self.max_retry_duration,
-        )
+        )?)
     }
 
     async fn fetch_files_modified_since(

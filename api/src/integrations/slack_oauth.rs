@@ -8,12 +8,11 @@ use universal_inbox::integration_connection::{
 };
 use url::Url;
 
-use crate::{
-    integrations::oauth2::{
-        AccessToken, ClientSecret, RefreshToken,
-        provider::{OAuth2Provider, OAuthTokenResponse, TokenRevocationError},
-    },
-    universal_inbox::UniversalInboxError,
+use universal_inbox_core::error::IntegrationError;
+
+use crate::integrations::oauth2::{
+    AccessToken, ClientSecret, RefreshToken,
+    provider::{OAuth2Provider, OAuthTokenResponse, TokenRevocationError},
 };
 
 /// `auth.revoke` errors meaning the token no longer works, so there is nothing
@@ -113,9 +112,9 @@ impl OAuth2Provider for SlackOAuth2Provider {
                 Err(TokenRevocationError::TokenDead(detail))
             }
             Some("token_expired") => Err(TokenRevocationError::AccessTokenExpired(detail)),
-            _ => Err(TokenRevocationError::Failed(
-                UniversalInboxError::Unexpected(anyhow::anyhow!(detail)),
-            )),
+            _ => Err(TokenRevocationError::Failed(IntegrationError::Unexpected(
+                anyhow::anyhow!(detail),
+            ))),
         }
     }
     fn provider_kind(&self) -> IntegrationProviderKind {
@@ -154,7 +153,7 @@ impl OAuth2Provider for SlackOAuth2Provider {
     fn extract_registered_scopes(
         &self,
         raw_response: &Value,
-    ) -> Result<Vec<String>, UniversalInboxError> {
+    ) -> Result<Vec<String>, IntegrationError> {
         Ok(raw_response["authed_user"]["scope"]
             .as_str()
             .unwrap_or_default()
@@ -197,12 +196,12 @@ impl OAuth2Provider for SlackOAuth2Provider {
         cleaned
     }
 
-    fn parse_token_response(&self, body: &str) -> Result<OAuthTokenResponse, UniversalInboxError> {
+    fn parse_token_response(&self, body: &str) -> Result<OAuthTokenResponse, IntegrationError> {
         // Slack OAuth v2 returns `{ "ok": true, "authed_user": { "access_token": "...", ... }, ... }`
         // when user scopes are requested. The bot token (top-level access_token) may or may not
         // be present. We persist the user token.
         let raw: Value = serde_json::from_str(body)
-            .map_err(|err| UniversalInboxError::from_json_serde_error(err, body.to_string()))?;
+            .map_err(|err| IntegrationError::from_json_serde_error(err, body.to_string()))?;
 
         if raw.get("ok").and_then(|v| v.as_bool()) != Some(true) {
             let err_msg = raw
@@ -212,9 +211,9 @@ impl OAuth2Provider for SlackOAuth2Provider {
             // Slack answers a dead refresh token with a 200 and one of these
             // errors instead of RFC 6749's HTTP 400 `invalid_grant`.
             if matches!(err_msg, "invalid_refresh_token" | "invalid_grant") {
-                return Err(UniversalInboxError::OAuth2InvalidGrant(err_msg.to_string()));
+                return Err(IntegrationError::OAuth2InvalidGrant(err_msg.to_string()));
             }
-            return Err(UniversalInboxError::Unexpected(anyhow::anyhow!(
+            return Err(IntegrationError::Unexpected(anyhow::anyhow!(
                 "Slack token exchange failed: {err_msg} (body: {body})"
             )));
         }
@@ -223,7 +222,7 @@ impl OAuth2Provider for SlackOAuth2Provider {
             .as_str()
             .or_else(|| raw["access_token"].as_str())
             .ok_or_else(|| {
-                UniversalInboxError::Unexpected(anyhow::anyhow!(
+                IntegrationError::Unexpected(anyhow::anyhow!(
                     "Slack token response missing access_token (body: {body})"
                 ))
             })?
@@ -372,7 +371,7 @@ mod tests {
         let body = r#"{ "ok": false, "error": "invalid_code" }"#;
         assert!(matches!(
             provider().parse_token_response(body),
-            Err(UniversalInboxError::Unexpected(_))
+            Err(IntegrationError::Unexpected(_))
         ));
     }
 
@@ -383,7 +382,7 @@ mod tests {
         let body = format!(r#"{{ "ok": false, "error": "{error}" }}"#);
         assert!(matches!(
             provider().parse_token_response(&body),
-            Err(UniversalInboxError::OAuth2InvalidGrant(_))
+            Err(IntegrationError::OAuth2InvalidGrant(_))
         ));
     }
 

@@ -7,7 +7,10 @@ use uuid::Uuid;
 
 use universal_inbox_api::utils::cache::{Cache, build_redis_cache};
 
-async fn with_test_namespace() {
+use crate::common::settings;
+
+async fn set_up_cache() {
+    Cache::new(&settings().redis).await.unwrap();
     Cache::set_namespace(Uuid::new_v4().to_string()).await;
 }
 
@@ -16,7 +19,7 @@ async fn with_test_namespace() {
 /// as `SlackBlock::Unknown`. Cached values are JSON and must round-trip unchanged.
 #[tokio::test]
 async fn test_cached_slack_blocks_round_trip() {
-    with_test_namespace().await;
+    set_up_cache().await;
     let cache =
         build_redis_cache::<Vec<SlackBlock>>("test:slack_blocks", Duration::from_secs(60), false)
             .await;
@@ -54,7 +57,7 @@ async fn test_cached_slack_blocks_round_trip() {
 
 #[tokio::test]
 async fn test_undecodable_cached_value_is_a_cache_miss() {
-    with_test_namespace().await;
+    set_up_cache().await;
     let prefix = "test:undecodable";
     // Same prefix and key, but a value of another type
     build_redis_cache::<String>(prefix, Duration::from_secs(60), false)

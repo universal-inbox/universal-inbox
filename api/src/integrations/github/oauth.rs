@@ -7,9 +7,10 @@ use universal_inbox::integration_connection::provider::{
 };
 use url::Url;
 
-use crate::{
-    integrations::oauth2::{AccessToken, ClientSecret, RefreshToken, provider::OAuth2Provider},
-    universal_inbox::UniversalInboxError,
+use universal_inbox_core::error::IntegrationError;
+
+use crate::integrations::oauth2::{
+    AccessToken, ClientSecret, RefreshToken, provider::OAuth2Provider,
 };
 
 pub struct GithubOAuth2Provider {
@@ -116,7 +117,7 @@ impl OAuth2Provider for GithubOAuth2Provider {
     fn extract_registered_scopes(
         &self,
         raw_response: &Value,
-    ) -> Result<Vec<String>, UniversalInboxError> {
+    ) -> Result<Vec<String>, IntegrationError> {
         Ok(raw_response
             .get("scope")
             .and_then(|s| s.as_str())

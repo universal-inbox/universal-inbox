@@ -394,11 +394,11 @@ impl TodoistService {
         auth_header_value.set_sensitive(true);
         headers.insert("Authorization", auth_header_value);
 
-        ApiClient::build(
+        Ok(ApiClient::build(
             headers,
             otel_known_paths(&self.todoist_base_path),
             self.max_retry_duration,
-        )
+        )?)
     }
 
     pub async fn sync_resources(

@@ -18,7 +18,7 @@ front_base_url = "https://dev.universal-inbox.com"
 enabled = true
 
 [application.observability.logging]
-log_directive = "info,universal_inbox_api=debug,sqlx=debug,lettre=info,slack_morphism=debug,mockito=debug,wiremock=debug"
+log_directive = "info,universal_inbox_api=debug,universal_inbox_core=debug,sqlx=debug,lettre=info,slack_morphism=debug,mockito=debug,wiremock=debug"
 dependencies_log_level = "debug"
 
 [application.http_session]

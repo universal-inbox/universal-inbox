@@ -47,14 +47,10 @@ async-stripe-checkout = { workspace = true }
 async-stripe-core = { workspace = true }
 async-stripe-shared = { workspace = true }
 async-stripe-webhook = { workspace = true }
-async-trait = "0.1.92"
+async-trait = { workspace = true }
 base64 = { workspace = true }
 bytes = "1.12.2"
-cached = { version = "4.2", features = [
-  "async",
-  "redis_tokio",
-  "redis_connection_manager",
-] }
+cached = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 chrono-tz = { workspace = true }
 clap = { workspace = true }
@@ -68,17 +64,12 @@ csp = "3.0.0"
 css-inline = { version = "0.20.2", default-features = false }
 email_address = { workspace = true }
 enum-display = "0.2.1"
-format_serde_error = { version = "0.3.0", default-features = false, features = [
-  "serde_json",
-  "colored",
-  "graphemes_support",
-] }
 futures = "0.3.34"
 # Without the default `quanta` feature: its `QuantaClock` calibrates the TSC (~200ms) once per
 # process, which every test pays since nextest runs one process per test.
 governor = { version = "0.10", default-features = false, features = ["std", "dashmap", "jitter"] }
-graphql_client = "0.16.1"
-hex = "0.4.3"
+graphql_client = { workspace = true }
+hex = { workspace = true }
 http = { workspace = true }
 humantime = "2.4"
 hyper-rustls = { version = "0.27.11", features = ["rustls-native-certs", "http2"] } # synced with slack-morphism
@@ -98,7 +89,6 @@ log = { workspace = true }
 mailgen = { version = "0.4.2", default-features = false }
 minijinja = "2.24.0"
 oauth2 = "5.0.0"
-once_cell = "1.21.4"
 openidconnect = { workspace = true }
 opentelemetry = { version = "0.32", features = ["trace", "logs", "metrics"] }
 opentelemetry_sdk = { version = "0.32", features = [
@@ -124,12 +114,8 @@ opentelemetry-otlp = { version = "0.32", features = [
 ] }
 rand = { version = "0.10" }
 ratatui = "0.30"
-ring = { version = "0.17.14", features = ["std"] }
-redis = { version = "1.8", features = [
-  "tokio-comp",
-  "tokio-native-tls-comp",
-  "connection-manager",
-] }
+ring = { workspace = true }
+redis = { workspace = true }
 # apalis-redis 0.7 still pins redis 0.32: scripts run on its storage connection
 # (see jobs/cron.rs) must use the matching redis version.
 # TLS features are required here: apalis-redis connects through this redis
@@ -143,8 +129,8 @@ redis_apalis = { package = "redis", version = "0.32.7", default-features = false
 ] }
 regex = { workspace = true }
 reqwest = { workspace = true, features = ["rustls", "gzip", "stream"] }
-reqwest-middleware = { version = "0.5.2", features = ["json", "form"] }
-reqwest-tracing = { version = "0.7.1", features = ["opentelemetry_0_32"] }
+reqwest-middleware = { workspace = true }
+reqwest-tracing = { workspace = true }
 rpassword = "7"
 rmcp = { version = "3", features = [
   "transport-streamable-http-server",
@@ -185,7 +171,7 @@ sqlx = { version = "0.9", default-features = false, features = [
 ] }
 tabled = "0.22"
 thiserror = { workspace = true }
-tokio = { version = "1.55", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
 tonic = { version = "0.14.11", features = ["gzip", "tls-native-roots"] }
 tracing = { workspace = true }
 tracing-actix-web = { version = "0.7.26", features = [
@@ -195,24 +181,18 @@ tracing-actix-web = { version = "0.7.26", features = [
 ] }
 tracing-log = "0.2.0"
 tracing-opentelemetry = { version = "0.33", features = ["tracing-log"] }
-tracing-subscriber = { version = "0.3.24", features = [
-  "std",
-  "env-filter",
-  "fmt",
-  "json",
-] }
+tracing-subscriber = { workspace = true }
 universal-inbox = { path = ".." }
+universal-inbox-core = { path = "../crates/core" }
 url = { workspace = true, features = ["serde"] }
 urlencoding = "2"
 uuid = { workspace = true, features = ["serde"] }
 validator = { workspace = true }
 tokio-retry = "0.3.2"
 vec1 = { workspace = true }
-wiremock = "0.6.5"
+wiremock = { workspace = true }
 webauthn-rs = { workspace = true, features = ["danger-allow-state-serialisation"] }
-reqwest-retry = "0.9.1"
 playwright-rs = { version = "0.20.1", optional = true }
-zstd = "0.14.5"
 
 [features]
 default = []

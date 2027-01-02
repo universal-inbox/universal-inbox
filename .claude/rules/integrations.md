@@ -2,6 +2,7 @@
 paths:
   - "api/src/integrations/**"
   - "api/src/jobs/**"
+  - "crates/core/**"
   - "src/third_party/**"
   - "web/src/components/integrations/**"
 ---
@@ -9,7 +10,7 @@ paths:
 # Integrations
 
 How third-party sources (GitHub, Linear, TickTick, Notion, Slack, Todoist, Google Mail/Calendar/Drive)
-plug into Universal Inbox. `api/src/integrations/oauth2/` holds the generic OAuth2 provider and
+plug into Universal Inbox. `crates/core/src/oauth2/` holds the generic OAuth2 provider and
 `api/src/integrations/google_oauth.rs` serves the three Google services.
 
 ## The source traits
@@ -27,6 +28,14 @@ Methods are async and take `&mut Transaction<'_, Postgres>`. Mapping into the do
 `Notification` / `Task` happens in `NotificationService` / `TaskService`, which own the upsert
 (`UpsertStatus<T>`); the client returns raw third-party shapes. Decide the final status before
 upserting, or a re-sync can flip it (see the Linear auto-deleted fix).
+
+## Errors
+
+`crates/core` must not depend on the API crate (`scripts/check-crate-graph`), so its code returns
+`IntegrationError`, which the API converts to the matching `UniversalInboxError` variant. Wrap an API
+error that crosses core in `IntegrationError::Host`: the conversion gives it back unchanged. An
+`OAuth2Provider` never uses `Host`: a dead refresh token must stay `OAuth2InvalidGrant`, or the
+connection is not marked `Failing`.
 
 ## Adding a new integration
 

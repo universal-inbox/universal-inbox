@@ -33,6 +33,8 @@ use universal_inbox::{
     user::{User, UserId},
 };
 
+use universal_inbox_core::error::IntegrationError;
+
 use crate::observability::RecordSpanError;
 use crate::observability::attr;
 use crate::{
@@ -1330,7 +1332,7 @@ impl IntegrationConnectionService {
                 tokens.access_token_expires_at = response.expires_at();
                 Ok(())
             }
-            Err(UniversalInboxError::OAuth2InvalidGrant(detail)) => Err(RefreshFailure::Dead(
+            Err(IntegrationError::OAuth2InvalidGrant(detail)) => Err(RefreshFailure::Dead(
                 format!("refresh token rejected: {detail}"),
             )),
             Err(err) => Err(RefreshFailure::Failed(format!(
@@ -2805,7 +2807,7 @@ impl IntegrationConnectionService {
                 .await
             {
                 Ok(resp) => resp,
-                Err(UniversalInboxError::OAuth2InvalidGrant(detail)) => {
+                Err(IntegrationError::OAuth2InvalidGrant(detail)) => {
                     warn!(
                         { attr::INTEGRATION_CONNECTION_ID } = %conn_id,
                         { attr::INTEGRATION_PROVIDER_KIND } = %pk,

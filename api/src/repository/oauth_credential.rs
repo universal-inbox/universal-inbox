@@ -21,10 +21,10 @@ fn encrypt_raw_token_response(
     raw_token_response: &serde_json::Value,
     integration_connection_id: IntegrationConnectionId,
 ) -> Result<Vec<u8>, UniversalInboxError> {
-    data_keyring()?.encrypt_json(
+    Ok(data_keyring()?.encrypt_json(
         raw_token_response,
         &aad(RAW_TOKEN_RESPONSE_AAD, integration_connection_id.into()),
-    )
+    )?)
 }
 
 /// Decrypt `oauth_credential.raw_token_response_enc`. A credential without a stored response
@@ -34,10 +34,10 @@ fn decrypt_raw_token_response(
     integration_connection_id: Uuid,
 ) -> Result<serde_json::Value, UniversalInboxError> {
     match raw_token_response_enc {
-        Some(raw_token_response_enc) => data_keyring()?.decrypt_json(
+        Some(raw_token_response_enc) => Ok(data_keyring()?.decrypt_json(
             raw_token_response_enc,
             &aad(RAW_TOKEN_RESPONSE_AAD, integration_connection_id),
-        ),
+        )?),
         None => Ok(serde_json::json!({})),
     }
 }

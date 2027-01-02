@@ -800,7 +800,7 @@ fn encrypt_third_party_item_data(
     data: &ThirdPartyItemData,
     id: ThirdPartyItemId,
 ) -> Result<Vec<u8>, UniversalInboxError> {
-    data_keyring()?.encrypt_json(data, &aad(THIRD_PARTY_ITEM_DATA_AAD, id.0))
+    Ok(data_keyring()?.encrypt_json(data, &aad(THIRD_PARTY_ITEM_DATA_AAD, id.0))?)
 }
 
 /// Decrypt `third_party_item.data_enc` of the item `id`
@@ -808,7 +808,7 @@ pub fn decrypt_third_party_item_data(
     data_enc: &[u8],
     id: Uuid,
 ) -> Result<ThirdPartyItemData, UniversalInboxError> {
-    data_keyring()?.decrypt_json(data_enc, &aad(THIRD_PARTY_ITEM_DATA_AAD, id))
+    Ok(data_keyring()?.decrypt_json(data_enc, &aad(THIRD_PARTY_ITEM_DATA_AAD, id))?)
 }
 
 #[derive(Debug, Clone)]

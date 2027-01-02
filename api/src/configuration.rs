@@ -20,6 +20,8 @@ use universal_inbox::{
     user::UserAuthKind,
 };
 
+pub use universal_inbox_core::configuration::RedisSettings;
+
 use crate::{
     ExecutionContext,
     integrations::oauth2::ClientSecret,
@@ -900,21 +902,6 @@ pub struct DatabaseSettings {
 }
 
 #[derive(Deserialize, Clone, Debug)]
-pub struct RedisSettings {
-    pub port: u16,
-    pub host: String,
-    pub user: Option<String>,
-    pub password: Option<String>,
-    pub use_tls: bool,
-    /// Per-command response timeout for the shared Redis connection manager.
-    /// `None` keeps the redis-rs default (500ms). Tests raise it: hundreds of
-    /// test processes share one local Redis and a single command can stall
-    /// past 500ms under full-suite load.
-    #[serde(default)]
-    pub response_timeout_in_milliseconds: Option<u64>,
-}
-
-#[derive(Deserialize, Clone, Debug)]
 pub struct Oauth2Settings {
     /// Hex-encoded 32-byte AES-256 key for encrypting OAuth tokens at rest.
     pub token_encryption_key: String,
@@ -1379,30 +1366,6 @@ impl DatabaseSettings {
     }
 }
 
-impl RedisSettings {
-    pub fn connection_string(&self) -> String {
-        let scheme = if self.use_tls { "rediss" } else { "redis" };
-        if let Some(password) = &self.password {
-            format!(
-                "{scheme}://{}:{password}@{}:{}",
-                self.user.clone().unwrap_or_default(),
-                self.host,
-                self.port
-            )
-        } else {
-            format!("{scheme}://{}:{}", self.host, self.port)
-        }
-    }
-
-    pub fn safe_connection_string(&self) -> String {
-        if let Some(password) = &self.password {
-            self.connection_string().replace(password, "********")
-        } else {
-            self.connection_string()
-        }
-    }
-}
-
 impl Settings {
     pub fn new_from_file(file: Option<String>) -> Result<Self, ConfigError> {
         let config_path = env::var("CONFIG_PATH").unwrap_or_else(|_| "config".into());
@@ -1454,8 +1417,9 @@ impl Settings {
                      `openssl rand -hex 32`, see doc/src/config/data_encryption.md)"
                 )
             })?;
-        self.data_keyring_without_blind_index()?
-            .with_blind_index_key(blind_index_key)
+        Ok(self
+            .data_keyring_without_blind_index()?
+            .with_blind_index_key(blind_index_key)?)
     }
 
     fn data_keyring_without_blind_index(&self) -> Result<DataKeyring, UniversalInboxError> {
@@ -1489,7 +1453,7 @@ impl Settings {
                     })
             })
             .collect::<Result<Vec<_>, _>>()?;
-        DataKeyring::new(active_key_id, keys)
+        Ok(DataKeyring::new(active_key_id, keys)?)
     }
 
     /// Refuse to run with secrets committed to the repository (signing keys,

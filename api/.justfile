@@ -46,6 +46,9 @@ clean-test-db:
 test test-filter="" $RUST_LOG="info":
     cargo nextest run -E 'not binary(browser_features)' --color always {{test-filter}}
 
+test-coverage:
+    cargo llvm-cov nextest -p universal-inbox-api -p universal-inbox-core --all-features --lcov --output-path lcov.info --profile ci
+
 test-browser test-filter="" $RUST_LOG="info":
     #!/usr/bin/env bash
 
@@ -61,10 +64,10 @@ run *command="serve --embed-async-workers": ensure-db
     cargo run --color always -- {{ command }}
 
 run-api: ensure-db
-    exec watchexec --shell=none --stop-timeout 10 --debounce 500 --exts toml,rs --restart --watch src cargo run --color always -- serve
+    exec watchexec --shell=none --stop-timeout 10 --debounce 500 --exts toml,rs --restart --watch src --watch ../crates cargo run --color always -- serve
 
 run-workers: ensure-db
-    exec watchexec --shell=none --stop-timeout 10 --debounce 500 --exts toml,rs --restart --watch src cargo run --color always -- start-workers
+    exec watchexec --shell=none --stop-timeout 10 --debounce 500 --exts toml,rs --restart --watch src --watch ../crates cargo run --color always -- start-workers
 
 sync-tasks $RUST_LOG="info":
     cargo run -- sync-tasks
