@@ -1,0 +1,155 @@
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:29:11
+   |
+LL |     info!(address);
+   |           ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+   = note: requested on the command line with `-D ui-lints::pii-in-tracing`
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:30:12
+   |
+LL |     info!(?address);
+   |            ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:31:12
+   |
+LL |     info!(%address);
+   |            ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:32:18
+   |
+LL |     info!(a = 1, address, "x");
+   |                  ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:37:21
+   |
+LL |     info_span!("s", address);
+   |                     ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:38:29
+   |
+LL |     span!(Level::INFO, "s", address);
+   |                             ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:39:26
+   |
+LL |     event!(Level::INFO, %address);
+   |                          ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:40:13
+   |
+LL |     debug!(%address, "x");
+   |             ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:45:24
+   |
+LL |     info!(target: "t", address);
+   |                        ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:46:26
+   |
+LL |     info!(target: "t", { address }, "x");
+   |                          ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:47:27
+   |
+LL |     info!(parent: None, { address }, "x");
+   |                           ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:52:11
+   |
+LL |     info!(user.email);
+   |           ^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:53:12
+   |
+LL |     info!(?user.email);
+   |            ^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:54:12
+   |
+LL |     info!(%user.email);
+   |            ^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:59:12
+   |
+LL |     info!(?account.owner.email);
+   |            ^^^^^^^^^^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:68:12
+   |
+LL |     info!(?user);
+   |            ^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:74:16
+   |
+LL |         info!(%self.email);
+   |                ^^^^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:81:24
+   |
+LL |     let log = || info!(address);
+   |                        ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: personal data read out of a `Pii` reaches tracing
+  --> $DIR/pii_in_tracing_shorthand.rs:88:11
+   |
+LL |     info!(address, id);
+   |           ^^^^^^^
+   |
+   = help: log an id or a redacted value instead
+
+error: aborting due to 19 previous errors
+

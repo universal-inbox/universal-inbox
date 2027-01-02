@@ -83,14 +83,14 @@ impl<'tcx> LateLintPass<'tcx> for PiiInTracing {
         let mut reported = FxHashSet::default();
         for_each_expr(cx.tcx, body.value, |expr| {
             if is_personal(cx, expr, &tainted)
-                && written_in_source(expr.span)
-                && reaches_tracing(cx, expr)
-                && reported.insert(expr.span)
+                && let Some(span) = source_span(expr)
+                && reaches_tracing(cx, expr, span)
+                && reported.insert(span)
             {
                 span_lint_and_help(
                     cx,
                     PII_IN_TRACING,
-                    expr.span,
+                    span,
                     "personal data read out of a `Pii` reaches tracing",
                     None,
                     "log an id or a redacted value instead",
@@ -850,12 +850,12 @@ fn is_pii_accessor(cx: &LateContext<'_>, def_id: DefId) -> bool {
 }
 
 /// Whether `expr` is an argument of a logging macro or of a span sink.
-fn reaches_tracing(cx: &LateContext<'_>, expr: &Expr<'_>) -> bool {
+fn reaches_tracing(cx: &LateContext<'_>, expr: &Expr<'_>, written: Span) -> bool {
     let mut child = expr.hir_id;
     for (parent_id, node) in cx.tcx.hir_parent_iter(expr.hir_id) {
         match node {
             Node::Expr(parent) => {
-                if logging_macro_takes(cx, parent.span, expr.span)
+                if logging_macro_takes(cx, parent.span, written)
                     || is_span_sink_arg(cx, parent, child)
                 {
                     return true;
@@ -899,6 +899,20 @@ fn logging_macro_takes(cx: &LateContext<'_>, span: Span, argument: Span) -> bool
         (name.as_str() == INSTRUMENT || LOGGING_MACROS.contains(&name.as_str()))
             && call.span.contains(argument.shrink_to_lo())
     })
+}
+
+/// Where `expr` is written in the source. `info!(user.email)` rebuilds `user.email` from its names, so
+/// only the names keep their place in the source.
+fn source_span(expr: &Expr<'_>) -> Option<Span> {
+    if written_in_source(expr.span) {
+        return Some(expr.span);
+    }
+    let span = match expr.kind {
+        ExprKind::Path(QPath::Resolved(None, path)) => path.segments.last()?.ident.span,
+        ExprKind::Field(base, field) => source_span(base)?.to(field.span),
+        _ => return None,
+    };
+    written_in_source(span).then_some(span)
 }
 
 fn written_in_source(span: Span) -> bool {
