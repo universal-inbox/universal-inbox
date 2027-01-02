@@ -1,7 +1,10 @@
 use dioxus::prelude::*;
 
-use universal_inbox::third_party::integrations::linear::{
-    LinearComment, LinearIssue, LinearIssuePriority, LinearNotification,
+use universal_inbox::{
+    task::Task,
+    third_party::integrations::linear::{
+        LinearComment, LinearIssue, LinearIssuePriority, LinearNotification,
+    },
 };
 
 use crate::{
@@ -11,6 +14,7 @@ use crate::{
         markdown::Markdown,
         preview_card_header::PreviewCardHeader,
         priority_field::{PriorityField, PriorityLevel},
+        task_preview::task_manager_title_subtitle,
         thread::{Thread, ThreadChildren, ThreadItem},
         threaded_message::ThreadedMessage,
         ui::{Card, CardVariant, MetadataGrid, MetadataItem},
@@ -27,6 +31,29 @@ fn linear_priority(issue: &LinearIssue) -> Option<(String, PriorityLevel)> {
         LinearIssuePriority::NoPriority => return None,
     };
     Some((issue.priority.to_string(), level))
+}
+
+#[component]
+pub fn LinearIssueTaskPreview(
+    linear_issue: ReadSignal<LinearIssue>,
+    task: ReadSignal<Task>,
+    expand_details: ReadSignal<bool>,
+) -> Element {
+    // Show the issue's own title, so the name reads the same as it does in
+    // Linear, and hand any renamed task-manager title to the subtitle so both
+    // names stay visible.
+    let source_title = linear_issue().render_task_title();
+    let subtitle = task_manager_title_subtitle(&task(), &source_title);
+
+    rsx! {
+        LinearIssuePreview {
+            title: source_title,
+            subtitle,
+            linear_issue,
+            linear_notification: None,
+            expand_details
+        }
+    }
 }
 
 /// Preview pane for a Linear issue, shared by the task preview and the

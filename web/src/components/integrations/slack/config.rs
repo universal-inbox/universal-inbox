@@ -1,6 +1,5 @@
 use dioxus::prelude::*;
 use log::error;
-use reqwest::Method;
 use slack_morphism::SlackReactionName;
 
 use chrono::{Local, SecondsFormat};
@@ -18,15 +17,13 @@ use universal_inbox::{
         },
         provider::IntegrationProviderKind,
     },
-    slack_bridge::SlackBridgeStatus,
     task::{PresetDueDate, ProjectSummary, TaskPriority},
 };
 
 use crate::{
     components::{
-        emoji_search_field::EmojiSearchField,
         flyonui::tooltip::{Tooltip, TooltipPlacement},
-        integrations::registry::ProviderIcon,
+        integrations::{registry::ProviderIcon, slack::emoji_search_field::EmojiSearchField},
         project_search_field::ProjectSearchField,
         settings_controls::{SegmentedChoice, SegmentedChoiceOption, SettingRow},
         task_manager_picker::resolve_task_manager_kind,
@@ -39,7 +36,8 @@ use crate::{
     config::get_api_base_url,
     model::{LoadState, UniversalInboxUIModel},
     services::{
-        api::call_api, integration_connection_service::TASK_SERVICE_INTEGRATION_CONNECTIONS,
+        integration_connection_service::TASK_SERVICE_INTEGRATION_CONNECTIONS,
+        slack_service::fetch_slack_bridge_status,
     },
 };
 
@@ -541,15 +539,7 @@ fn SlackExtensionConfiguration(
             return None;
         }
         let api_base_url = get_api_base_url().ok()?;
-        let result: Result<SlackBridgeStatus, _> = call_api(
-            Method::GET,
-            &api_base_url,
-            "slack-bridge/status",
-            None::<()>,
-            None,
-        )
-        .await;
-        match result {
+        match fetch_slack_bridge_status(&api_base_url).await {
             Ok(status) => Some(status),
             Err(err) => {
                 error!("Failed to fetch bridge status: {err}");

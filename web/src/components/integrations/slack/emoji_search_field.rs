@@ -12,15 +12,21 @@ use universal_inbox::integration_connection::{
     IntegrationConnectionId, integrations::slack::SlackEmojiSuggestion,
 };
 
-use crate::components::ui::{
-    EmojiOption, EmojiValue, SEARCH_DEBOUNCE_MS, UISearchSelect, UISelectOption,
-    search_slack_emojis,
+use crate::{
+    components::ui::{EmojiOption, EmojiValue, SEARCH_DEBOUNCE_MS, UISearchSelect, UISelectOption},
+    services::slack_service::search_slack_emojis,
 };
 
 fn emoji_glyph(name: &str) -> String {
     emojis::get_by_shortcode(name)
         .map(|e| e.as_str().to_string())
         .unwrap_or_default()
+}
+
+fn emoji_option(suggestion: SlackEmojiSuggestion) -> UISelectOption<SlackEmojiSuggestion> {
+    let label = format!(":{}:", suggestion.name);
+    let search_text = format!("{} {}", suggestion.name, suggestion.display_name);
+    UISelectOption::new(suggestion, label).with_search_text(search_text)
 }
 
 #[component]
@@ -52,7 +58,7 @@ pub fn EmojiSearchField(
             return;
         }
         match search_slack_emojis(&api_base_url(), connection_id(), &q).await {
-            Ok(results) => options.set(results),
+            Ok(emojis) => options.set(emojis.into_iter().map(emoji_option).collect()),
             Err(err) => {
                 error!("Failed to search Slack emojis: {err:?}");
                 options.set(Vec::new());
@@ -103,5 +109,26 @@ pub fn EmojiSearchField(
             render_value,
             render_option,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use pretty_assertions::assert_eq;
+    use wasm_bindgen_test::*;
+
+    #[wasm_bindgen_test]
+    fn test_emoji_option_shows_the_shortcode_and_matches_both_names() {
+        let suggestion = SlackEmojiSuggestion {
+            name: "+1".to_string(),
+            display_name: "thumbs up".to_string(),
+        };
+
+        assert_eq!(
+            emoji_option(suggestion.clone()),
+            UISelectOption::new(suggestion, ":+1:").with_search_text("+1 thumbs up")
+        );
     }
 }

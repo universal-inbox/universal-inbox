@@ -20,12 +20,14 @@ use crate::{
             UISearchSelect, UISelectOption,
             button::{Button, ButtonSize, ButtonVariant},
             kbd::Kbd,
-            search_tasks,
         },
     },
     config::get_api_base_url,
     model::{LoadState, UniversalInboxUIModel},
-    services::flyonui::{close_flyonui_modal, forget_flyonui_modal, init_flyonui_modal},
+    services::{
+        flyonui::{close_flyonui_modal, forget_flyonui_modal, init_flyonui_modal},
+        task_service::search_tasks,
+    },
     utils::focus_element,
 };
 
@@ -208,7 +210,16 @@ fn TaskSearchField(
             return;
         }
         match search_tasks(&api_base_url(), &q, kind).await {
-            Ok(results) => options.set(results),
+            Ok(tasks) => options.set(
+                tasks
+                    .into_iter()
+                    .map(|task| {
+                        let label = task.title.clone();
+                        let search_text = format!("{} {}", task.title, task.project);
+                        UISelectOption::new(task, label).with_search_text(search_text)
+                    })
+                    .collect(),
+            ),
             Err(err) => {
                 error!("Failed to search tasks: {err:?}");
                 options.set(Vec::new());

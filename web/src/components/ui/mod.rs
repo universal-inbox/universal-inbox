@@ -1,4 +1,3 @@
-pub mod async_loaders;
 pub mod option_presets;
 pub mod select;
 pub mod select_renderers;
@@ -19,7 +18,6 @@ pub mod task_app_tile_select;
 pub mod thread_message;
 pub mod toggle;
 
-pub use async_loaders::*;
 pub use option_presets::*;
 pub use select::*;
 pub use select_renderers::*;

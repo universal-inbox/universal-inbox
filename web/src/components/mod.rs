@@ -2,8 +2,6 @@ use chrono::{DateTime, Utc};
 use dioxus::prelude::*;
 use url::Url;
 
-use universal_inbox::third_party::integrations::todoist::TodoistLabel;
-
 use crate::utils::format_elapsed_time;
 
 pub mod ai_agents_card;
@@ -15,7 +13,6 @@ pub mod banner_strip;
 pub mod datepicker;
 pub mod delete_account_card;
 pub mod delete_all_confirmation_modal;
-pub mod emoji_search_field;
 pub mod export_data_card;
 pub mod field_grid;
 pub mod floating_label_inputs;
@@ -146,15 +143,6 @@ pub enum Tag {
 impl From<String> for Tag {
     fn from(name: String) -> Self {
         Tag::Default { name }
-    }
-}
-
-impl From<TodoistLabel> for Tag {
-    fn from(label: TodoistLabel) -> Self {
-        Tag::Colored {
-            name: label.name,
-            color: label.color.to_hex().to_string(),
-        }
     }
 }
 
