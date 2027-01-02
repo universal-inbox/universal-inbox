@@ -1,0 +1,90 @@
+id: arch-15-no-parent-module-glob
+language: rust
+severity: error
+message: no glob import of the crate root or of a parent module
+note: |
+  A glob of a parent module brings its names into scope, and the parent can be
+  the crate root. A bare `integrations::slack` or `repository::task` path then
+  hides from ARCH-06 and ARCH-15. Import the items by their own names.
+  `use super::*` stays allowed inside an inline `mod tests { ... }`; in a nested
+  module, write it at each level instead of `use super::super::*`.
+files:
+  - api/src/**
+  - crates/**
+  - integrations/**
+utils:
+  relative-path:
+    any:
+      - kind: crate
+      - kind: self
+      - kind: super
+      - kind: scoped_identifier
+        not:
+          has:
+            kind: identifier
+            not:
+              regex: '^self$'
+            stopBy: end
+  one-up:
+    matches: relative-path
+    regex: 'super'
+  far-up:
+    matches: relative-path
+    regex: 'super[\s\S]*super|crate'
+  group-one-up:
+    kind: scoped_use_list
+    has:
+      field: path
+      matches: one-up
+  group-far-up:
+    kind: scoped_use_list
+    has:
+      field: path
+      matches: far-up
+rule:
+  kind: use_wildcard
+  all:
+    - not:
+        has:
+          any:
+            - kind: identifier
+            - kind: scoped_identifier
+          not:
+            matches: relative-path
+    - not:
+        inside:
+          kind: scoped_use_list
+          stopBy: end
+          has:
+            field: path
+            not:
+              matches: relative-path
+    - any:
+        - has:
+            matches: far-up
+        - inside:
+            matches: group-far-up
+            stopBy: end
+        - all:
+            - has:
+                matches: one-up
+            - inside:
+                matches: group-one-up
+                stopBy: end
+        - inside:
+            stopBy: end
+            matches: group-one-up
+            inside:
+              stopBy: end
+              matches: group-one-up
+        - all:
+            - any:
+                - has:
+                    matches: one-up
+                - inside:
+                    matches: group-one-up
+                    stopBy: end
+            - not:
+                inside:
+                  kind: mod_item
+                  stopBy: end

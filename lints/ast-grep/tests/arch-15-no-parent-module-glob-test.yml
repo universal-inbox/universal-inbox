@@ -1,0 +1,87 @@
+id: arch-15-no-parent-module-glob
+valid:
+  - |
+    use super::super::universal_inbox::*;
+  - |
+    use super::config::*;
+  - |
+    use super::{config::*, X};
+  - |
+    use super::super::{universal_inbox::*, X};
+  - |
+    use crate::universal_inbox::*;
+  - |
+    use apalis::prelude::*;
+  - |
+    use self::inner::*;
+  - |
+    use self::*;
+  - |
+    use super::Thing;
+  - |
+    mod tests { use super::*; }
+  - |
+    mod tests { use super::{super::hub::CAP, *}; }
+  - |
+    mod tests { use super::{super::hub::*, X}; }
+  - |
+    mod tests { mod n { use super::*; } }
+  - |
+    use super::super::{config::{*}, X};
+invalid:
+  - |
+    use super::super::*;
+  - |
+    pub use super::super::*;
+  - |
+    use super::{super::*};
+  - |
+    use super::super::{*};
+  - |
+    use super::{super::{*}};
+  - |
+    use super::{{super::*}};
+  - |
+    use {super::super::*};
+  - |
+    use self::super::super::*;
+  - |
+    use super::super::{self::*};
+  - |
+    use super::/**/super::*;
+  - |
+    use super::super::{routes::X, *};
+  - |
+    use super::*;
+  - |
+    use super::{*};
+  - |
+    use super::{config::X, *};
+  - |
+    use self::super::*;
+  - |
+    use super::super::super::*;
+  - |
+    mod a { use super::super::*; }
+  - |
+    mod b { use super::{super::*, config::X}; }
+  - |
+    mod c { mod d { use super::super::*; } }
+  - |
+    fn f() { use super::super::*; }
+  - |
+    use crate::*;
+  - |
+    use crate::{{*}};
+  - |
+    use crate::{self::*};
+  - |
+    use crate::/**/*;
+  - |
+    use crate::self::*;
+  - |
+    use {crate::*};
+  - |
+    mod e { use crate::*; }
+  - |
+    mod f { use super::{super::{*}}; }

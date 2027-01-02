@@ -1,0 +1,358 @@
+id: arch-15-no-parent-module-glob
+snapshots:
+  "fn f() { use super::super::*; }\n":
+    labels:
+    - source: super::super::*
+      style: primary
+      start: 13
+      end: 28
+    - source: super::super
+      style: secondary
+      start: 13
+      end: 25
+  "mod a { use super::super::*; }\n":
+    labels:
+    - source: super::super::*
+      style: primary
+      start: 12
+      end: 27
+    - source: super::super
+      style: secondary
+      start: 12
+      end: 24
+  "mod b { use super::{super::*, config::X}; }\n":
+    labels:
+    - source: super::*
+      style: primary
+      start: 20
+      end: 28
+    - source: super
+      style: secondary
+      start: 20
+      end: 25
+    - source: super
+      style: secondary
+      start: 12
+      end: 17
+    - source: super::{super::*, config::X}
+      style: secondary
+      start: 12
+      end: 40
+  "mod c { mod d { use super::super::*; } }\n":
+    labels:
+    - source: super::super::*
+      style: primary
+      start: 20
+      end: 35
+    - source: super::super
+      style: secondary
+      start: 20
+      end: 32
+  "mod e { use crate::*; }\n":
+    labels:
+    - source: crate::*
+      style: primary
+      start: 12
+      end: 20
+    - source: crate
+      style: secondary
+      start: 12
+      end: 17
+  "mod f { use super::{super::{*}}; }\n":
+    labels:
+    - source: "*"
+      style: primary
+      start: 28
+      end: 29
+    - source: super
+      style: secondary
+      start: 20
+      end: 25
+    - source: super
+      style: secondary
+      start: 12
+      end: 17
+    - source: super::{super::{*}}
+      style: secondary
+      start: 12
+      end: 31
+    - source: super::{*}
+      style: secondary
+      start: 20
+      end: 30
+  "pub use super::super::*;\n":
+    labels:
+    - source: super::super::*
+      style: primary
+      start: 8
+      end: 23
+    - source: super::super
+      style: secondary
+      start: 8
+      end: 20
+  "use crate::*;\n":
+    labels:
+    - source: crate::*
+      style: primary
+      start: 4
+      end: 12
+    - source: crate
+      style: secondary
+      start: 4
+      end: 9
+  "use crate::/**/*;\n":
+    labels:
+    - source: crate::/**/*
+      style: primary
+      start: 4
+      end: 16
+    - source: crate
+      style: secondary
+      start: 4
+      end: 9
+  "use crate::self::*;\n":
+    labels:
+    - source: crate::self::*
+      style: primary
+      start: 4
+      end: 18
+    - source: crate::self
+      style: secondary
+      start: 4
+      end: 15
+  "use crate::{self::*};\n":
+    labels:
+    - source: self::*
+      style: primary
+      start: 12
+      end: 19
+    - source: crate
+      style: secondary
+      start: 4
+      end: 9
+    - source: crate::{self::*}
+      style: secondary
+      start: 4
+      end: 20
+  "use crate::{{*}};\n":
+    labels:
+    - source: "*"
+      style: primary
+      start: 13
+      end: 14
+    - source: crate
+      style: secondary
+      start: 4
+      end: 9
+    - source: crate::{{*}}
+      style: secondary
+      start: 4
+      end: 16
+  "use self::super::*;\n":
+    labels:
+    - source: self::super::*
+      style: primary
+      start: 4
+      end: 18
+    - source: self::super
+      style: secondary
+      start: 4
+      end: 15
+  "use self::super::super::*;\n":
+    labels:
+    - source: self::super::super::*
+      style: primary
+      start: 4
+      end: 25
+    - source: self::super::super
+      style: secondary
+      start: 4
+      end: 22
+  "use super::*;\n":
+    labels:
+    - source: super::*
+      style: primary
+      start: 4
+      end: 12
+    - source: super
+      style: secondary
+      start: 4
+      end: 9
+  "use super::/**/super::*;\n":
+    labels:
+    - source: super::/**/super::*
+      style: primary
+      start: 4
+      end: 23
+    - source: super::/**/super
+      style: secondary
+      start: 4
+      end: 20
+  "use super::super::*;\n":
+    labels:
+    - source: super::super::*
+      style: primary
+      start: 4
+      end: 19
+    - source: super::super
+      style: secondary
+      start: 4
+      end: 16
+  "use super::super::super::*;\n":
+    labels:
+    - source: super::super::super::*
+      style: primary
+      start: 4
+      end: 26
+    - source: super::super::super
+      style: secondary
+      start: 4
+      end: 23
+  "use super::super::{*};\n":
+    labels:
+    - source: "*"
+      style: primary
+      start: 19
+      end: 20
+    - source: super::super
+      style: secondary
+      start: 4
+      end: 16
+    - source: super::super::{*}
+      style: secondary
+      start: 4
+      end: 21
+  "use super::super::{routes::X, *};\n":
+    labels:
+    - source: "*"
+      style: primary
+      start: 30
+      end: 31
+    - source: super::super
+      style: secondary
+      start: 4
+      end: 16
+    - source: super::super::{routes::X, *}
+      style: secondary
+      start: 4
+      end: 32
+  "use super::super::{self::*};\n":
+    labels:
+    - source: self::*
+      style: primary
+      start: 19
+      end: 26
+    - source: super::super
+      style: secondary
+      start: 4
+      end: 16
+    - source: super::super::{self::*}
+      style: secondary
+      start: 4
+      end: 27
+  "use super::{*};\n":
+    labels:
+    - source: "*"
+      style: primary
+      start: 12
+      end: 13
+    - source: super
+      style: secondary
+      start: 4
+      end: 9
+    - source: super::{*}
+      style: secondary
+      start: 4
+      end: 14
+  "use super::{config::X, *};\n":
+    labels:
+    - source: "*"
+      style: primary
+      start: 23
+      end: 24
+    - source: super
+      style: secondary
+      start: 4
+      end: 9
+    - source: super::{config::X, *}
+      style: secondary
+      start: 4
+      end: 25
+  "use super::{super::*};\n":
+    labels:
+    - source: super::*
+      style: primary
+      start: 12
+      end: 20
+    - source: super
+      style: secondary
+      start: 12
+      end: 17
+    - source: super
+      style: secondary
+      start: 4
+      end: 9
+    - source: super::{super::*}
+      style: secondary
+      start: 4
+      end: 21
+  "use super::{super::{*}};\n":
+    labels:
+    - source: "*"
+      style: primary
+      start: 20
+      end: 21
+    - source: super
+      style: secondary
+      start: 12
+      end: 17
+    - source: super
+      style: secondary
+      start: 4
+      end: 9
+    - source: super::{super::{*}}
+      style: secondary
+      start: 4
+      end: 23
+    - source: super::{*}
+      style: secondary
+      start: 12
+      end: 22
+  "use super::{{super::*}};\n":
+    labels:
+    - source: super::*
+      style: primary
+      start: 13
+      end: 21
+    - source: super
+      style: secondary
+      start: 13
+      end: 18
+    - source: super
+      style: secondary
+      start: 4
+      end: 9
+    - source: super::{{super::*}}
+      style: secondary
+      start: 4
+      end: 23
+  "use {crate::*};\n":
+    labels:
+    - source: crate::*
+      style: primary
+      start: 5
+      end: 13
+    - source: crate
+      style: secondary
+      start: 5
+      end: 10
+  "use {super::super::*};\n":
+    labels:
+    - source: super::super::*
+      style: primary
+      start: 5
+      end: 20
+    - source: super::super
+      style: secondary
+      start: 5
+      end: 17
