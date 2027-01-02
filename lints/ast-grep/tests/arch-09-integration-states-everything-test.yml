@@ -1,0 +1,64 @@
+id: arch-09-integration-states-everything
+valid:
+  - |
+    pub trait Integration: Send + Sync {
+        fn kind(&self) -> Kind;
+        fn capabilities(&self) -> Capabilities;
+    }
+  - |
+    pub trait ItemSync {
+        fn is_incremental(&self) -> bool { false }
+    }
+  - |
+    impl Integration for Github {
+        fn kind(&self) -> Kind { Kind::Github }
+    }
+  - |
+    pub struct Capabilities { pub webhook: Option<Webhook> }
+  - |
+    #[derive(Clone, Debug)]
+    pub struct Capabilities { pub webhook: Option<Webhook> }
+  - |
+    #[derive(Default)]
+    pub struct Settings;
+    pub struct Capabilities { pub webhook: Option<Webhook> }
+  - |
+    impl Default for Settings {
+        fn default() -> Self { Self }
+    }
+  - |
+    impl Clone for Capabilities {
+        fn clone(&self) -> Self { Self }
+    }
+invalid:
+  - |
+    pub trait Integration: Send + Sync {
+        fn kind(&self) -> Kind;
+        fn capabilities(&self) -> Capabilities { Capabilities { webhook: None } }
+    }
+  - |
+    trait Integration {
+        async fn start(&self) {}
+    }
+  - |
+    #[derive(Default)]
+    pub struct Capabilities { pub webhook: Option<Webhook> }
+  - |
+    #[derive(Clone, std::default::Default)]
+    pub struct Capabilities { pub webhook: Option<Webhook> }
+  - |
+    #[derive(Default)]
+    /// What an integration can do.
+    #[non_exhaustive]
+    pub struct Capabilities { pub webhook: Option<Webhook> }
+  - |
+    #[cfg_attr(test, derive(Default))]
+    pub struct Capabilities { pub webhook: Option<Webhook> }
+  - |
+    impl Default for Capabilities {
+        fn default() -> Self { Self { webhook: None } }
+    }
+  - |
+    impl std::default::Default for crate::integration::Capabilities {
+        fn default() -> Self { Self { webhook: None } }
+    }

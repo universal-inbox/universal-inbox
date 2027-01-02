@@ -202,6 +202,12 @@ impl TryFrom<ThirdPartyItem> for TodoistItem {
     }
 }
 
+impl From<TodoistItem> for ThirdPartyItemData {
+    fn from(item: TodoistItem) -> Self {
+        Self::TodoistItem(Box::new(item))
+    }
+}
+
 impl ThirdPartyItemFromSource for TodoistItem {
     fn into_third_party_item(
         self,

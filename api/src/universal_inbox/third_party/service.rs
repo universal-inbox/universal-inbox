@@ -355,7 +355,7 @@ impl ThirdPartyItemService {
     ) -> Result<Vec<UpsertStatus<Box<ThirdPartyItem>>>, UniversalInboxError>
     where
         T: TryFrom<ThirdPartyItem> + Debug,
-        U: ThirdPartyItemSourceService<T> + Send + Sync,
+        U: ThirdPartyItemSourceService<T, Error = UniversalInboxError> + Send + Sync,
         <T as TryFrom<ThirdPartyItem>>::Error: Send + Sync,
     {
         // Skip syncing items from external sources for test accounts
@@ -538,7 +538,10 @@ impl ThirdPartyItemService {
     ) -> Result<Box<ThirdPartyItem>, UniversalInboxError>
     where
         T: ThirdPartyItemFromSource,
-        U: ThirdPartyTaskSourceService<T> + IntegrationProviderSource + Send + Sync,
+        U: ThirdPartyTaskSourceService<T, Error = UniversalInboxError>
+            + IntegrationProviderSource
+            + Send
+            + Sync,
     {
         let user_id = task.user_id;
         let integration_provider_kind = third_party_task_service.get_integration_provider_kind();

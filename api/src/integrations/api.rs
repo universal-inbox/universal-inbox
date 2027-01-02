@@ -37,6 +37,8 @@ impl Default for APIService {
 
 #[async_trait]
 impl ThirdPartyItemSourceService<WebPage> for APIService {
+    type Error = UniversalInboxError;
+
     async fn fetch_items(
         &self,
         _executor: &mut Transaction<'_, Postgres>,
@@ -57,6 +59,8 @@ impl ThirdPartyItemSourceService<WebPage> for APIService {
 
 #[async_trait]
 impl ThirdPartyNotificationSourceService<WebPage> for APIService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_notification(
         &self,
         source: &WebPage,

@@ -17,4 +17,5 @@ mod test_cimd_settings;
 mod test_connect_pool;
 mod test_cron;
 mod test_enum_types;
+mod test_erased_integration;
 mod test_fixtures;

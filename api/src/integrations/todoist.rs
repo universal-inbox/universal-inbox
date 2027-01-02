@@ -891,6 +891,8 @@ fn hydrate_item_label_colors(item: &mut TodoistItem, index: &HashMap<String, Tod
 
 #[async_trait]
 impl ThirdPartyItemSourceService<TodoistItem> for TodoistService {
+    type Error = UniversalInboxError;
+
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -989,6 +991,8 @@ impl ThirdPartyItemSourceService<TodoistItem> for TodoistService {
 
 #[async_trait]
 impl ThirdPartyTaskService<TodoistItem> for TodoistService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_task(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -1203,6 +1207,8 @@ impl ThirdPartyTaskService<TodoistItem> for TodoistService {
 
 #[async_trait]
 impl ThirdPartyTaskSourceService<TodoistItem> for TodoistService {
+    type Error = UniversalInboxError;
+
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1399,6 +1405,8 @@ impl ThirdPartyTaskSourceService<TodoistItem> for TodoistService {
 
 #[async_trait]
 impl ThirdPartyNotificationSourceService<TodoistItem> for TodoistService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_notification(
         &self,
         source: &TodoistItem,

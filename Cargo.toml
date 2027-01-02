@@ -159,6 +159,7 @@ serde_urlencoded = { version = "0.7.1" }
 serde_with = { version = "3.25.0" }
 slack-blocks-render = { version = "0.5.4" }
 slack-morphism = { version = "2.35" }
+sqlx = { version = "0.9", default-features = false }
 strum = { version = "0.28", features = ["derive"] }
 thiserror = { version = "2.0" }
 tokio = { version = "1.55" }

@@ -1,19 +1,3 @@
-use async_trait::async_trait;
-use chrono::{DateTime, Utc};
-use sqlx::{Postgres, Transaction};
-
-use universal_inbox::{
-    notification::{Notification, NotificationSource},
-    task::{
-        CreateOrUpdateTaskRequest, ProjectSummary, TaskCreation, TaskCreationConfig,
-        service::TaskPatch,
-    },
-    third_party::item::{ThirdPartyItem, ThirdPartyItemKind},
-    user::UserId,
-};
-
-use crate::{integrations::oauth2::AccessToken, universal_inbox::UniversalInboxError};
-
 pub use universal_inbox_core::{mock, oauth2};
 
 // tag: New notification integration
@@ -33,116 +17,100 @@ pub mod todoist;
 pub mod todoist_oauth;
 
 pub mod third_party {
-    use super::*;
-
-    #[async_trait]
-    pub trait ThirdPartyItemSourceService<T> {
-        async fn fetch_items(
-            &self,
-            executor: &mut Transaction<'_, Postgres>,
-            user_id: UserId,
-            last_sync_completed_at: Option<DateTime<Utc>>,
-        ) -> Result<Vec<ThirdPartyItem>, UniversalInboxError>;
-
-        fn is_sync_incremental(&self) -> bool;
-
-        fn get_third_party_item_source_kind(&self) -> ThirdPartyItemKind;
-    }
+    pub use universal_inbox_core::integration::source::ThirdPartyItemSourceService;
 }
 
 pub mod notification {
-    use super::*;
-
-    #[async_trait]
-    pub trait ThirdPartyNotificationSourceService<T>: NotificationSource {
-        async fn third_party_item_into_notification(
-            &self,
-            source: &T,
-            source_third_party_item: &ThirdPartyItem,
-            user_id: UserId,
-        ) -> Result<Box<Notification>, UniversalInboxError>;
-        async fn delete_notification_from_source(
-            &self,
-            executor: &mut Transaction<'_, Postgres>,
-            source_item: &ThirdPartyItem,
-            user_id: UserId,
-        ) -> Result<(), UniversalInboxError>;
-        async fn unsubscribe_notification_from_source(
-            &self,
-            executor: &mut Transaction<'_, Postgres>,
-            source_item: &ThirdPartyItem,
-            user_id: UserId,
-        ) -> Result<(), UniversalInboxError>;
-        async fn snooze_notification_from_source(
-            &self,
-            executor: &mut Transaction<'_, Postgres>,
-            source_item: &ThirdPartyItem,
-            snoozed_until_at: DateTime<Utc>,
-            user_id: UserId,
-        ) -> Result<(), UniversalInboxError>;
-    }
+    pub use universal_inbox_core::integration::source::ThirdPartyNotificationSourceService;
 }
 
 pub mod task {
-    use super::*;
+    pub use universal_inbox_core::integration::source::{
+        ThirdPartyTaskService, ThirdPartyTaskSourceService,
+    };
+}
 
-    #[async_trait]
-    pub trait ThirdPartyTaskService<T> {
-        async fn third_party_item_into_task(
-            &self,
-            executor: &mut Transaction<'_, Postgres>,
-            source: &T,
-            source_third_party_item: &ThirdPartyItem,
-            task_creation_config: Option<TaskCreationConfig>,
-            user_id: UserId,
-        ) -> Result<Box<CreateOrUpdateTaskRequest>, UniversalInboxError>;
-        async fn delete_task(
-            &self,
-            executor: &mut Transaction<'_, Postgres>,
-            third_party_item: &ThirdPartyItem,
-            user_id: UserId,
-        ) -> Result<(), UniversalInboxError>;
-        async fn complete_task(
-            &self,
-            executor: &mut Transaction<'_, Postgres>,
-            third_party_item: &ThirdPartyItem,
-            user_id: UserId,
-        ) -> Result<(), UniversalInboxError>;
-        async fn uncomplete_task(
-            &self,
-            executor: &mut Transaction<'_, Postgres>,
-            third_party_item: &ThirdPartyItem,
-            user_id: UserId,
-        ) -> Result<(), UniversalInboxError>;
-        async fn update_task(
-            &self,
-            executor: &mut Transaction<'_, Postgres>,
-            third_party_item: &ThirdPartyItem,
-            patch: &TaskPatch,
-            user_id: UserId,
-        ) -> Result<(), UniversalInboxError>;
+#[cfg(test)]
+mod tests {
+    use universal_inbox::third_party::integrations::{
+        api::WebPage,
+        github::GithubNotification,
+        google_calendar::GoogleCalendarEvent,
+        google_drive::GoogleDriveComment,
+        google_mail::GoogleMailThread,
+        linear::{LinearIssue, LinearNotification},
+        notion::{NotionBlock, NotionComment},
+        slack::{SlackReaction, SlackThread},
+        ticktick::TickTickItem,
+        todoist::TodoistItem,
+    };
+    use universal_inbox_core::integration::{
+        Erased, ItemSync, NotificationItemHandler, TaskCreator, TaskItemHandler,
+    };
+
+    use super::{
+        api::APIService, github::GithubService, google_calendar::GoogleCalendarService,
+        google_drive::GoogleDriveService, google_mail::GoogleMailService, linear::LinearService,
+        notion::NotionService, slack::SlackService, ticktick::TickTickService,
+        todoist::TodoistService,
+    };
+
+    fn syncs_items<S, T>()
+    where
+        Erased<S, T>: ItemSync + 'static,
+    {
     }
 
-    #[async_trait]
-    pub trait ThirdPartyTaskSourceService<T> {
-        async fn create_task(
-            &self,
-            executor: &mut Transaction<'_, Postgres>,
-            task: &TaskCreation,
-            user_id: UserId,
-        ) -> Result<T, UniversalInboxError>;
-        async fn search_projects(
-            &self,
-            executor: &mut Transaction<'_, Postgres>,
-            matches: &str,
-            user_id: UserId,
-        ) -> Result<Vec<ProjectSummary>, UniversalInboxError>;
-        async fn get_or_create_project(
-            &self,
-            executor: &mut Transaction<'_, Postgres>,
-            project_name: &str,
-            user_id: UserId,
-            access_token: Option<&AccessToken>,
-        ) -> Result<ProjectSummary, UniversalInboxError>;
+    fn handles_notifications<S, T>()
+    where
+        Erased<S, T>: NotificationItemHandler + 'static,
+    {
+    }
+
+    fn handles_tasks<S, T>()
+    where
+        Erased<S, T>: TaskItemHandler + 'static,
+    {
+    }
+
+    fn creates_tasks<S, T>()
+    where
+        Erased<S, T>: TaskCreator + 'static,
+    {
+    }
+
+    #[test]
+    fn every_integration_can_be_erased() {
+        syncs_items::<APIService, WebPage>();
+        syncs_items::<GithubService, GithubNotification>();
+        syncs_items::<GoogleDriveService, GoogleDriveComment>();
+        syncs_items::<GoogleMailService, GoogleMailThread>();
+        syncs_items::<LinearService, LinearIssue>();
+        syncs_items::<LinearService, LinearNotification>();
+        syncs_items::<NotionService, NotionComment>();
+        syncs_items::<SlackService, SlackThread>();
+        syncs_items::<TickTickService, TickTickItem>();
+        syncs_items::<TodoistService, TodoistItem>();
+
+        handles_notifications::<APIService, WebPage>();
+        handles_notifications::<GithubService, GithubNotification>();
+        handles_notifications::<GoogleCalendarService, GoogleCalendarEvent>();
+        handles_notifications::<GoogleDriveService, GoogleDriveComment>();
+        handles_notifications::<GoogleMailService, GoogleMailThread>();
+        handles_notifications::<LinearService, LinearNotification>();
+        handles_notifications::<NotionService, NotionBlock>();
+        handles_notifications::<NotionService, NotionComment>();
+        handles_notifications::<SlackService, SlackReaction>();
+        handles_notifications::<SlackService, SlackThread>();
+        handles_notifications::<TickTickService, TickTickItem>();
+        handles_notifications::<TodoistService, TodoistItem>();
+
+        handles_tasks::<LinearService, LinearIssue>();
+        handles_tasks::<SlackService, SlackReaction>();
+        handles_tasks::<TickTickService, TickTickItem>();
+        handles_tasks::<TodoistService, TodoistItem>();
+
+        creates_tasks::<TickTickService, TickTickItem>();
+        creates_tasks::<TodoistService, TodoistItem>();
     }
 }

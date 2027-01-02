@@ -1668,7 +1668,10 @@ pub async fn create_notification_from_source_item<T, U>(
 ) -> Result<Box<Notification>, UniversalInboxError>
 where
     T: TryFrom<ThirdPartyItem> + Debug,
-    U: ThirdPartyNotificationSourceService<T> + NotificationSource + Send + Sync,
+    U: ThirdPartyNotificationSourceService<T, Error = UniversalInboxError>
+        + NotificationSource
+        + Send
+        + Sync,
     <T as TryFrom<ThirdPartyItem>>::Error: Send + Sync,
 {
     let third_party_item = Box::new(ThirdPartyItem::new(
@@ -1717,7 +1720,11 @@ pub async fn create_task_from_source_item<T, U>(
 ) -> Result<Box<Task>, UniversalInboxError>
 where
     T: TryFrom<ThirdPartyItem> + Debug,
-    U: ThirdPartyTaskService<T> + NotificationSource + TaskSource + Send + Sync,
+    U: ThirdPartyTaskService<T, Error = UniversalInboxError>
+        + NotificationSource
+        + TaskSource
+        + Send
+        + Sync,
     <T as TryFrom<ThirdPartyItem>>::Error: Send + Sync,
 {
     let third_party_item = Box::new(ThirdPartyItem::new(

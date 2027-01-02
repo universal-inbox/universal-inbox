@@ -174,6 +174,41 @@ impl From<IntegrationError> for UniversalInboxError {
     }
 }
 
+impl From<UniversalInboxError> for IntegrationError {
+    fn from(error: UniversalInboxError) -> Self {
+        match error {
+            UniversalInboxError::InvalidInputData {
+                source: None,
+                user_error,
+            } => Self::InvalidInputData { user_error },
+            UniversalInboxError::UnsupportedAction(action) => Self::UnsupportedAction(action),
+            UniversalInboxError::ItemNotFound(item) => Self::ItemNotFound(item),
+            UniversalInboxError::Forbidden(reason) => Self::Forbidden(reason),
+            UniversalInboxError::Recoverable(error) => Self::Recoverable(error),
+            UniversalInboxError::OAuth2InvalidGrant(detail) => Self::OAuth2InvalidGrant(detail),
+            UniversalInboxError::Unexpected(error) => Self::Unexpected(error),
+            error @ (UniversalInboxError::InvalidInputData {
+                source: Some(_), ..
+            }
+            | UniversalInboxError::InvalidEnumData { .. }
+            | UniversalInboxError::InvalidUrlData { .. }
+            | UniversalInboxError::InvalidParameters(_)
+            | UniversalInboxError::AlreadyExists { .. }
+            | UniversalInboxError::Conflict(_)
+            | UniversalInboxError::DatabaseError { .. }
+            | UniversalInboxError::DatabaseUnavailable { .. }
+            | UniversalInboxError::SessionStoreUnavailable(_)
+            | UniversalInboxError::Unauthorized(_)
+            | UniversalInboxError::ReauthenticationRequired
+            | UniversalInboxError::TooManyLoginAttempts { .. }
+            | UniversalInboxError::TooManyRequests { .. }
+            | UniversalInboxError::EmailDisabled
+            | UniversalInboxError::PaymentRequired { .. }
+            | UniversalInboxError::UpstreamServiceError { .. }) => Self::Host(error.into()),
+        }
+    }
+}
+
 /// HTTP-status class for [`UniversalInboxError::UpstreamServiceError`]. Keeps
 /// the status decision in the producing subsystem while the core type stays
 /// free of `actix` / `http` imports.

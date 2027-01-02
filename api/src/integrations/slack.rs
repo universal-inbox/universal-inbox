@@ -1642,6 +1642,8 @@ impl IntegrationProviderSource for SlackService {
 
 #[async_trait]
 impl ThirdPartyItemSourceService<SlackThread> for SlackService {
+    type Error = UniversalInboxError;
+
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1794,6 +1796,8 @@ impl NotificationSource for SlackService {
 
 #[async_trait]
 impl ThirdPartyNotificationSourceService<SlackReaction> for SlackService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_notification(
         &self,
         source: &SlackReaction,
@@ -1894,6 +1898,8 @@ impl ThirdPartyNotificationSourceService<SlackReaction> for SlackService {
 
 #[async_trait]
 impl ThirdPartyNotificationSourceService<SlackThread> for SlackService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_notification(
         &self,
         source: &SlackThread,
@@ -1994,6 +2000,8 @@ impl ThirdPartyNotificationSourceService<SlackThread> for SlackService {
 
 #[async_trait]
 impl ThirdPartyTaskService<SlackReaction> for SlackService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_task(
         &self,
         _executor: &mut Transaction<'_, Postgres>,

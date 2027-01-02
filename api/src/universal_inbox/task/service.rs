@@ -132,7 +132,7 @@ impl TaskService {
         user_id: UserId,
     ) -> Result<(), UniversalInboxError>
     where
-        U: ThirdPartyTaskService<T> + Send + Sync,
+        U: ThirdPartyTaskService<T, Error = UniversalInboxError> + Send + Sync,
     {
         match patch.status {
             Some(TaskStatus::Deleted) => {
@@ -539,8 +539,8 @@ impl TaskService {
     ) -> Result<Box<Task>, UniversalInboxError>
     where
         T: TryFrom<ThirdPartyItem> + ThirdPartyItemFromSource + Debug,
-        U: ThirdPartyTaskSourceService<T>
-            + ThirdPartyTaskService<T>
+        U: ThirdPartyTaskSourceService<T, Error = UniversalInboxError>
+            + ThirdPartyTaskService<T, Error = UniversalInboxError>
             + NotificationSource
             + TaskSource
             + Send
@@ -636,7 +636,11 @@ impl TaskService {
     ) -> Result<Option<TaskCreationResult>, UniversalInboxError>
     where
         T: TryFrom<ThirdPartyItem> + Debug,
-        U: ThirdPartyTaskService<T> + NotificationSource + TaskSource + Send + Sync,
+        U: ThirdPartyTaskService<T, Error = UniversalInboxError>
+            + NotificationSource
+            + TaskSource
+            + Send
+            + Sync,
         <T as TryFrom<ThirdPartyItem>>::Error: Send + Sync,
     {
         let integration_provider_kind = third_party_item.get_integration_provider_kind();
@@ -760,8 +764,8 @@ impl TaskService {
     ) -> Result<Vec<TaskCreationResult>, UniversalInboxError>
     where
         T: TryFrom<ThirdPartyItem> + Debug,
-        U: ThirdPartyTaskService<T>
-            + ThirdPartyItemSourceService<T>
+        U: ThirdPartyTaskService<T, Error = UniversalInboxError>
+            + ThirdPartyItemSourceService<T, Error = UniversalInboxError>
             + NotificationSource
             + TaskSource
             + Send
@@ -785,8 +789,8 @@ impl TaskService {
     ) -> Result<Vec<TaskCreationResult>, UniversalInboxError>
     where
         T: TryFrom<ThirdPartyItem> + Debug,
-        U: ThirdPartyTaskService<T>
-            + ThirdPartyItemSourceService<T>
+        U: ThirdPartyTaskService<T, Error = UniversalInboxError>
+            + ThirdPartyItemSourceService<T, Error = UniversalInboxError>
             + NotificationSource
             + TaskSource
             + Send
@@ -802,8 +806,8 @@ impl TaskService {
         ) -> Result<Vec<TaskCreationResult>, UniversalInboxError>
         where
             T: TryFrom<ThirdPartyItem> + Debug,
-            U: ThirdPartyTaskService<T>
-                + ThirdPartyItemSourceService<T>
+            U: ThirdPartyTaskService<T, Error = UniversalInboxError>
+                + ThirdPartyItemSourceService<T, Error = UniversalInboxError>
                 + NotificationSource
                 + TaskSource
                 + Send
@@ -1012,7 +1016,7 @@ impl TaskService {
     ) -> Result<UpsertStatus<Box<Task>>, UniversalInboxError>
     where
         T: TryFrom<ThirdPartyItem> + Debug,
-        U: ThirdPartyTaskService<T> + TaskSource + Send + Sync,
+        U: ThirdPartyTaskService<T, Error = UniversalInboxError> + TaskSource + Send + Sync,
         <T as TryFrom<ThirdPartyItem>>::Error: Send + Sync,
     {
         let sink_provider_kind_hint = task_creation_config
@@ -1102,7 +1106,7 @@ impl TaskService {
     ) -> Result<UpsertStatus<Box<Task>>, UniversalInboxError>
     where
         T: TryFrom<ThirdPartyItem> + Debug,
-        U: ThirdPartyTaskService<T> + TaskSource + Send + Sync,
+        U: ThirdPartyTaskService<T, Error = UniversalInboxError> + TaskSource + Send + Sync,
         <T as TryFrom<ThirdPartyItem>>::Error: Send + Sync,
     {
         let data: T = third_party_item.clone().try_into().map_err(|_| {

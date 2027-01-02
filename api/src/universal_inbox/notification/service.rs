@@ -374,7 +374,10 @@ impl NotificationService {
     ) -> Result<(), UniversalInboxError>
     where
         T: TryFrom<ThirdPartyItem> + Debug,
-        U: ThirdPartyNotificationSourceService<T> + NotificationSource + Send + Sync,
+        U: ThirdPartyNotificationSourceService<T, Error = UniversalInboxError>
+            + NotificationSource
+            + Send
+            + Sync,
         <T as TryFrom<ThirdPartyItem>>::Error: Send + Sync,
     {
         match patch.status {
@@ -1358,7 +1361,10 @@ impl NotificationService {
     ) -> Result<Option<Notification>, UniversalInboxError>
     where
         T: TryFrom<ThirdPartyItem> + Debug,
-        U: ThirdPartyNotificationSourceService<T> + NotificationSource + Send + Sync,
+        U: ThirdPartyNotificationSourceService<T, Error = UniversalInboxError>
+            + NotificationSource
+            + Send
+            + Sync,
         <T as TryFrom<ThirdPartyItem>>::Error: Send + Sync,
     {
         let upsert_notification = self
@@ -1398,7 +1404,10 @@ impl NotificationService {
     ) -> Result<UpsertStatus<Box<Notification>>, UniversalInboxError>
     where
         T: TryFrom<ThirdPartyItem> + Debug,
-        U: ThirdPartyNotificationSourceService<T> + NotificationSource + Send + Sync,
+        U: ThirdPartyNotificationSourceService<T, Error = UniversalInboxError>
+            + NotificationSource
+            + Send
+            + Sync,
         <T as TryFrom<ThirdPartyItem>>::Error: Send + Sync,
     {
         self.save_third_party_item_as_notification(
@@ -1481,8 +1490,8 @@ impl NotificationService {
     ) -> Result<Vec<Notification>, UniversalInboxError>
     where
         T: TryFrom<ThirdPartyItem> + Debug,
-        U: ThirdPartyNotificationSourceService<T>
-            + ThirdPartyItemSourceService<T>
+        U: ThirdPartyNotificationSourceService<T, Error = UniversalInboxError>
+            + ThirdPartyItemSourceService<T, Error = UniversalInboxError>
             + NotificationSource
             + Send
             + Sync,
@@ -1510,8 +1519,8 @@ impl NotificationService {
     ) -> Result<Vec<Notification>, UniversalInboxError>
     where
         T: TryFrom<ThirdPartyItem> + Debug,
-        U: ThirdPartyNotificationSourceService<T>
-            + ThirdPartyItemSourceService<T>
+        U: ThirdPartyNotificationSourceService<T, Error = UniversalInboxError>
+            + ThirdPartyItemSourceService<T, Error = UniversalInboxError>
             + NotificationSource
             + Send
             + Sync,
@@ -1526,8 +1535,8 @@ impl NotificationService {
         ) -> Result<Vec<Notification>, UniversalInboxError>
         where
             T: TryFrom<ThirdPartyItem> + Debug,
-            U: ThirdPartyNotificationSourceService<T>
-                + ThirdPartyItemSourceService<T>
+            U: ThirdPartyNotificationSourceService<T, Error = UniversalInboxError>
+                + ThirdPartyItemSourceService<T, Error = UniversalInboxError>
                 + NotificationSource
                 + Send
                 + Sync,
@@ -1782,7 +1791,10 @@ impl NotificationService {
     ) -> Result<UpsertStatus<Box<Notification>>, UniversalInboxError>
     where
         T: TryFrom<ThirdPartyItem> + Debug,
-        U: ThirdPartyNotificationSourceService<T> + NotificationSource + Send + Sync,
+        U: ThirdPartyNotificationSourceService<T, Error = UniversalInboxError>
+            + NotificationSource
+            + Send
+            + Sync,
         <T as TryFrom<ThirdPartyItem>>::Error: Send + Sync,
     {
         let data: T = third_party_item.clone().try_into().map_err(|_| {
@@ -1924,7 +1936,10 @@ impl NotificationService {
     ) -> Result<Option<UpsertStatus<Box<Notification>>>, UniversalInboxError>
     where
         T: TryFrom<ThirdPartyItem> + Debug,
-        U: ThirdPartyNotificationSourceService<T> + NotificationSource + Send + Sync,
+        U: ThirdPartyNotificationSourceService<T, Error = UniversalInboxError>
+            + NotificationSource
+            + Send
+            + Sync,
         <T as TryFrom<ThirdPartyItem>>::Error: Send + Sync,
     {
         let existing_notifications = self
