@@ -7,6 +7,7 @@ use universal_inbox::third_party::integrations::slack::SlackMessageSenderDetails
 use crate::components::UserWithAvatar;
 
 pub mod config;
+pub mod emoji_search_field;
 pub mod notification_list_item;
 pub mod preview;
 pub mod task_list_item;

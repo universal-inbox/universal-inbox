@@ -3,12 +3,15 @@ use dioxus::prelude::*;
 
 use futures_util::StreamExt;
 use reqwest::Method;
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 use universal_inbox::{
     Page,
+    integration_connection::provider::IntegrationProviderKind,
     task::{
-        Task, TaskCreationResult, TaskId, TaskPlanning, TaskStatus, TaskSyncSourceKind,
+        ProjectSummary, Task, TaskCreationResult, TaskId, TaskPlanning, TaskStatus, TaskSummary,
+        TaskSyncSourceKind,
         service::{SyncTasksParameters, TaskPatch},
     },
 };
@@ -161,4 +164,50 @@ async fn complete_task(
         "Successfully completed task",
     )
     .await;
+}
+
+#[derive(Serialize)]
+struct SearchParams<'a> {
+    matches: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    provider_kind: Option<IntegrationProviderKind>,
+}
+
+pub async fn search_tasks(
+    api_base_url: &Url,
+    query: &str,
+    provider_kind: Option<IntegrationProviderKind>,
+) -> Result<Vec<TaskSummary>> {
+    search(api_base_url, "tasks/search", query, provider_kind).await
+}
+
+pub async fn search_projects(
+    api_base_url: &Url,
+    query: &str,
+    provider_kind: Option<IntegrationProviderKind>,
+) -> Result<Vec<ProjectSummary>> {
+    search(api_base_url, "tasks/projects/search", query, provider_kind).await
+}
+
+async fn search<T>(
+    api_base_url: &Url,
+    path: &str,
+    query: &str,
+    provider_kind: Option<IntegrationProviderKind>,
+) -> Result<Vec<T>>
+where
+    T: for<'de> Deserialize<'de>,
+{
+    let params = serde_urlencoded::to_string(SearchParams {
+        matches: query,
+        provider_kind,
+    })?;
+    call_api(
+        Method::GET,
+        api_base_url,
+        &format!("{path}?{params}"),
+        None::<()>,
+        None,
+    )
+    .await
 }

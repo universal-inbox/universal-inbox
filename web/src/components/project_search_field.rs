@@ -14,7 +14,10 @@ use universal_inbox::{
     integration_connection::provider::IntegrationProviderKind, task::ProjectSummary,
 };
 
-use crate::components::ui::{SEARCH_DEBOUNCE_MS, UISearchSelect, UISelectOption, search_projects};
+use crate::{
+    components::ui::{SEARCH_DEBOUNCE_MS, UISearchSelect, UISelectOption},
+    services::task_service::search_projects,
+};
 
 #[component]
 pub fn ProjectSearchField(
@@ -40,7 +43,15 @@ pub fn ProjectSearchField(
             return;
         }
         match search_projects(&api_base_url(), &q, kind).await {
-            Ok(results) => options.set(results),
+            Ok(projects) => options.set(
+                projects
+                    .into_iter()
+                    .map(|project| {
+                        let label = project.name.clone();
+                        UISelectOption::new(project, label)
+                    })
+                    .collect(),
+            ),
             Err(err) => {
                 error!("Failed to search projects: {err:?}");
                 options.set(Vec::new());

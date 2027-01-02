@@ -66,6 +66,9 @@ use web_sys::Element as WebElement;
 
 use crate::components::ui::kbd::Kbd;
 
+/// Default debounce window between a keystroke and the actual API call.
+pub const SEARCH_DEBOUNCE_MS: u32 = 200;
+
 // ─── Types ──────────────────────────────────────────────────────────────────
 
 #[derive(Clone, PartialEq, Debug)]

@@ -24,70 +24,66 @@ use universal_inbox::{
 };
 
 use crate::{
-    components::{
-        integrations::{
-            api::web_page::{
-                notification_list_item::WebPageNotificationListItem, preview::WebPagePreview,
-            },
-            github::{
-                config::GithubProviderConfiguration,
-                icons::Github,
-                notification_list_item::GithubNotificationListItem,
-                preview::{
-                    GithubNotificationDefaultPreview, discussion::GithubDiscussionPreview,
-                    pull_request::GithubPullRequestPreview,
-                },
-            },
-            google_calendar::{
-                config::GoogleCalendarProviderConfiguration, icons::GoogleCalendar,
-                notification_list_item::GoogleCalendarEventListItem,
-                preview::GoogleCalendarEventPreview,
-            },
-            google_drive::{
-                config::GoogleDriveProviderConfiguration, icons::GoogleDrive,
-                notification_list_item::GoogleDriveCommentListItem,
-                preview::GoogleDriveCommentPreview,
-            },
-            google_mail::{
-                config::GoogleMailProviderConfiguration, icons::GoogleMail,
-                notification_list_item::GoogleMailThreadListItem, preview::GoogleMailThreadPreview,
-            },
-            icons::{Notion, TickTick},
-            linear::{
-                config::LinearProviderConfiguration,
-                icons::Linear,
-                notification_list_item::LinearNotificationListItem,
-                preview::{LinearNotificationPreview, issue::LinearIssuePreview},
-                task_list_item::LinearTaskListItem,
-            },
-            notion::{
-                config::NotionProviderConfiguration,
-                notification_list_item::{NotionBlockListItem, NotionCommentListItem},
-                preview::{NotionBlockPreview, NotionCommentPreview},
-            },
-            slack::{
-                config::SlackProviderConfiguration,
-                notification_list_item::{
-                    SlackReactionNotificationListItem, SlackThreadNotificationListItem,
-                },
-                preview::{
-                    file::SlackFilePreview, message::SlackMessagePreview,
-                    slack_reaction::SlackReactionTaskPreview, thread::SlackThreadPreview,
-                },
-                task_list_item::SlackReactionTaskListItem,
-            },
-            ticktick::{
-                config::TickTickProviderConfiguration,
-                notification_list_item::TickTickNotificationListItem, preview::TickTickTaskPreview,
-                task_list_item::TickTickTaskListItem,
-            },
-            todoist::{
-                config::TodoistProviderConfiguration, icons::Todoist,
-                notification_list_item::TodoistNotificationListItem, preview::TodoistTaskPreview,
-                task_list_item::TodoistTaskListItem,
+    components::integrations::{
+        api::web_page::{
+            notification_list_item::WebPageNotificationListItem, preview::WebPagePreview,
+        },
+        github::{
+            config::GithubProviderConfiguration,
+            icons::Github,
+            notification_list_item::GithubNotificationListItem,
+            preview::{
+                GithubNotificationDefaultPreview, discussion::GithubDiscussionPreview,
+                pull_request::GithubPullRequestPreview,
             },
         },
-        task_preview::task_manager_title_subtitle,
+        google_calendar::{
+            config::GoogleCalendarProviderConfiguration, icons::GoogleCalendar,
+            notification_list_item::GoogleCalendarEventListItem,
+            preview::GoogleCalendarEventPreview,
+        },
+        google_drive::{
+            config::GoogleDriveProviderConfiguration, icons::GoogleDrive,
+            notification_list_item::GoogleDriveCommentListItem, preview::GoogleDriveCommentPreview,
+        },
+        google_mail::{
+            config::GoogleMailProviderConfiguration, icons::GoogleMail,
+            notification_list_item::GoogleMailThreadListItem, preview::GoogleMailThreadPreview,
+        },
+        icons::{Notion, TickTick},
+        linear::{
+            config::LinearProviderConfiguration,
+            icons::Linear,
+            notification_list_item::LinearNotificationListItem,
+            preview::{LinearNotificationPreview, issue::LinearIssueTaskPreview},
+            task_list_item::LinearTaskListItem,
+        },
+        notion::{
+            config::NotionProviderConfiguration,
+            notification_list_item::{NotionBlockListItem, NotionCommentListItem},
+            preview::{NotionBlockPreview, NotionCommentPreview},
+        },
+        slack::{
+            config::SlackProviderConfiguration,
+            notification_list_item::{
+                SlackReactionNotificationListItem, SlackThreadNotificationListItem,
+            },
+            preview::{
+                file::SlackFilePreview, message::SlackMessagePreview,
+                slack_reaction::SlackReactionTaskPreview, thread::SlackThreadPreview,
+            },
+            task_list_item::SlackReactionTaskListItem,
+        },
+        ticktick::{
+            config::TickTickProviderConfiguration,
+            notification_list_item::TickTickNotificationListItem, preview::TickTickTaskPreview,
+            task_list_item::TickTickTaskListItem,
+        },
+        todoist::{
+            config::TodoistProviderConfiguration, icons::Todoist,
+            notification_list_item::TodoistNotificationListItem, preview::TodoistTaskPreview,
+            task_list_item::TodoistTaskListItem,
+        },
     },
     icons::UILogo,
     model::UniversalInboxUIModel,
@@ -657,22 +653,9 @@ pub fn TaskDetailsPreview(task: ReadSignal<Task>, expand_details: ReadSignal<boo
         ThirdPartyItemData::SlackReaction(slack_reaction) => rsx! {
             SlackReactionTaskPreview { slack_reaction: *slack_reaction, task }
         },
-        ThirdPartyItemData::LinearIssue(linear_issue) => {
-            // Show the issue's own title, so the name reads the same as it does
-            // in Linear, and hand any renamed task-manager title to the
-            // subtitle so both names stay visible.
-            let source_title = linear_issue.render_task_title();
-            let subtitle = task_manager_title_subtitle(&task(), &source_title);
-            rsx! {
-                LinearIssuePreview {
-                    title: source_title,
-                    subtitle,
-                    linear_issue: *linear_issue,
-                    linear_notification: None,
-                    expand_details
-                }
-            }
-        }
+        ThirdPartyItemData::LinearIssue(linear_issue) => rsx! {
+            LinearIssueTaskPreview { linear_issue: *linear_issue, task, expand_details }
+        },
         ThirdPartyItemData::SlackThread(_)
         | ThirdPartyItemData::LinearNotification(_)
         | ThirdPartyItemData::GithubNotification(_)
