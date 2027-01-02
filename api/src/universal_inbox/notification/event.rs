@@ -16,7 +16,7 @@ use crate::observability::attr;
 use crate::{
     integrations::slack::{SlackFetchResult, SlackService},
     universal_inbox::{
-        UniversalInboxError,
+        UniversalInboxError, UpsertStatus,
         notification::{
             NotificationEventOutcome, NotificationEventService, service::NotificationService,
         },
@@ -79,9 +79,23 @@ impl NotificationEventService<SlackPushEventCallback> for NotificationService {
             .context("Unable to access third_party_item_service from notification_service")?
             .read()
             .await
-            .create_or_update_third_party_item(executor, Box::new(third_party_item.clone()))
+            .create_or_update_third_party_item(executor, Box::new(third_party_item))
             .await?;
 
+        self.save_notification_from_upserted_item(executor, upsert_item, user_id)
+            .await
+    }
+}
+
+impl NotificationService {
+    /// Saves the user's notification about an item that was just upserted from an event.
+    // no-span: covered by the spans of the item upsert and of the notification upsert
+    pub async fn save_notification_from_upserted_item(
+        &self,
+        executor: &mut Transaction<'_, Postgres>,
+        upsert_item: UpsertStatus<Box<ThirdPartyItem>>,
+        user_id: UserId,
+    ) -> Result<NotificationEventOutcome, UniversalInboxError> {
         let third_party_item_id = upsert_item.value_ref().id;
         let Some(third_party_item) = upsert_item.modified_value() else {
             debug!("Third party item {third_party_item_id} is already up to date");

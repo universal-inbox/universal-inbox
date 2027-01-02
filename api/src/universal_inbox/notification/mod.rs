@@ -1,25 +1,13 @@
 use async_trait::async_trait;
 use sqlx::{Postgres, Transaction};
 
-use universal_inbox::{
-    notification::Notification, third_party::item::ThirdPartyItem, user::UserId,
-};
+use universal_inbox::{third_party::item::ThirdPartyItem, user::UserId};
+pub use universal_inbox_core::status::NotificationEventOutcome;
 
-use crate::universal_inbox::{UniversalInboxError, UpsertStatus};
+use crate::universal_inbox::UniversalInboxError;
 
 pub mod event;
 pub mod service;
-
-/// What saving a notification from an event did.
-#[derive(Debug)]
-pub enum NotificationEventOutcome {
-    /// The event is about nothing to notify (eg. a thread the user cannot see), with a
-    /// low-cardinality reason.
-    Skipped(&'static str),
-    /// The item the event is about did not change: the notification was left as is.
-    ItemUnchanged,
-    Saved(UpsertStatus<Box<Notification>>),
-}
 
 #[async_trait]
 pub trait NotificationEventService<T> {

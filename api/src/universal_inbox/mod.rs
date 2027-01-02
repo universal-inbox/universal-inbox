@@ -1,4 +1,5 @@
 use universal_inbox_core::error::{IntegrationError, fmt_error_chain};
+pub use universal_inbox_core::status::{UpdateStatus, UpsertStatus};
 use url::ParseError;
 use uuid::Uuid;
 use validator::ValidationErrors;
@@ -9,6 +10,7 @@ pub mod data_encryption;
 pub mod integration_connection;
 pub mod notification;
 pub mod oauth2;
+pub mod ports;
 pub mod realtime;
 pub mod slack_bridge;
 pub mod task;
@@ -296,71 +298,4 @@ where
         |error: &UniversalInboxError| error.is_transient_database_error(),
     )
     .await
-}
-
-#[derive(Debug, PartialEq)]
-pub struct UpdateStatus<T> {
-    pub updated: bool,
-    pub result: Option<T>,
-}
-
-impl<T> UpdateStatus<T> {
-    /// The value, when the update changed it.
-    pub fn changed_value(&self) -> Option<&T> {
-        self.result.as_ref().filter(|_| self.updated)
-    }
-}
-
-#[derive(Debug, Clone)]
-pub enum UpsertStatus<T: Clone> {
-    Created(T),
-    Updated { old: T, new: T },
-    Untouched(T),
-}
-
-impl<T: Clone> UpsertStatus<T> {
-    /// The value, when the upsert created or updated it.
-    pub fn changed_value(&self) -> Option<&T> {
-        match self {
-            UpsertStatus::Created(inner) | UpsertStatus::Updated { new: inner, .. } => Some(inner),
-            UpsertStatus::Untouched(_) => None,
-        }
-    }
-
-    pub fn value(self: UpsertStatus<T>) -> T {
-        match self {
-            UpsertStatus::Created(inner)
-            | UpsertStatus::Updated { new: inner, .. }
-            | UpsertStatus::Untouched(inner) => inner,
-        }
-    }
-
-    pub fn value_ref(self: &UpsertStatus<T>) -> &T {
-        match self {
-            UpsertStatus::Created(inner)
-            | UpsertStatus::Updated { new: inner, .. }
-            | UpsertStatus::Untouched(inner) => inner,
-        }
-    }
-
-    pub fn modified_value(self: UpsertStatus<T>) -> Option<T> {
-        match self {
-            UpsertStatus::Created(inner) | UpsertStatus::Updated { new: inner, .. } => Some(inner),
-            UpsertStatus::Untouched(_) => None,
-        }
-    }
-
-    pub fn modified_value_ref(self: &UpsertStatus<T>) -> Option<&T> {
-        match self {
-            UpsertStatus::Created(inner) | UpsertStatus::Updated { new: inner, .. } => Some(inner),
-            UpsertStatus::Untouched(_) => None,
-        }
-    }
-
-    pub fn is_modified(&self) -> bool {
-        matches!(
-            self,
-            UpsertStatus::Created(_) | UpsertStatus::Updated { .. }
-        )
-    }
 }

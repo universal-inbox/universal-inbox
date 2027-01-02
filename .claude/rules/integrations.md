@@ -41,6 +41,21 @@ yet (`universal-inbox-rvao.33`).
 `Integration` has no default method and `Capabilities` no `Default` (ast-grep rule
 `arch-09-integration-states-everything`): a new capability must be answered by every integration.
 
+## Ports to the API
+
+An integration reaches the API through two traits of `crates/core/src/ports.rs`, never through a
+service. The API implements them in `api/src/universal_inbox/ports.rs`. Take them as `&dyn`
+arguments of the call and don't store them: that is what removes the `Weak` pointers.
+
+- `ConnectionStore`: access tokens, connection lookups and the sync context, over
+  `IntegrationConnectionService`.
+- `InboxStore`: third-party items, notifications and realtime events. Build a `ServicesInboxStore`
+  for the call. It saves an item as given: with one-way sync, the Slack caller keeps an unsubscribed
+  thread unsubscribed before it saves.
+
+The integrations of `api/src/integrations/` still call the services: they move to the ports as
+they migrate.
+
 ## Errors
 
 `crates/core` must not depend on the API crate (`scripts/check-crate-graph`), so its code returns
