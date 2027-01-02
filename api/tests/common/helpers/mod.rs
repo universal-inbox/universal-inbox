@@ -48,6 +48,7 @@ pub use crate::common::{db_connection, redis_storage, settings, tracing_setup};
 
 pub mod auth;
 pub mod billing;
+pub mod context;
 pub mod data_encryption;
 pub mod integration_connection;
 pub mod jobs;
