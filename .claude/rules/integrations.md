@@ -44,14 +44,15 @@ yet (`universal-inbox-rvao.33`).
 ## Ports to the API
 
 A migrated integration reaches the API through two traits of `crates/core/src/ports.rs`, never
-through a service. The API implements them in `api/src/universal_inbox/ports.rs`. Take them as
-`&dyn` arguments of the call and don't store them: that is what removes the `Weak` pointers.
+through a service. The API implements them in `api/src/universal_inbox/ports.rs`.
 
 - `ConnectionStore`: access tokens, connection lookups and the sync context, over
-  `IntegrationConnectionService`.
-- `InboxStore`: third-party items, notifications and realtime events. Build a `ServicesInboxStore`
-  for the call. It saves an item as given: with one-way sync, the Slack caller keeps an unsubscribed
-  thread unsubscribed before it saves.
+  `IntegrationConnectionService`. An integration may hold it: that service is built before the
+  integrations and holds none of them.
+- `InboxStore`: third-party items, notifications and realtime events. Take it as a `&dyn` argument of
+  the call and never store it: that is what removes the `Weak` pointers. Build a `ServicesInboxStore`
+  for the call. The handlers of `Integration` don't receive one yet. It saves an item as given: with
+  one-way sync, the Slack caller keeps an unsubscribed thread unsubscribed before it saves.
 
 The integrations of `api/src/integrations/` still call the services: they move to the ports as
 they migrate.

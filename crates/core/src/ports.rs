@@ -1,8 +1,9 @@
 //! What an integration asks of its host: the user's connections and their inbox.
 //!
-//! The API implements these traits over its services and passes them to an integration as `&dyn`
-//! references, for the duration of one call. An integration never stores them, so it holds no
-//! pointer back to the services that hold it.
+//! The API implements these traits over its services. An integration may hold a [`ConnectionStore`]:
+//! the connection service is built before the integrations and holds none of them. It takes an
+//! [`InboxStore`] as a `&dyn` argument of the call and never stores it, so it holds no pointer back
+//! to the services that hold it.
 //!
 //! The methods read and write in the transaction of the caller. An error that only the host knows
 //! comes back as [`IntegrationError::Host`]: return it as is, the host gets its own error back.
