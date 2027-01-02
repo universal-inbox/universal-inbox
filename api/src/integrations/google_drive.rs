@@ -406,6 +406,8 @@ impl GoogleDriveService {
 
 #[async_trait]
 impl ThirdPartyItemSourceService<GoogleDriveComment> for GoogleDriveService {
+    type Error = UniversalInboxError;
+
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -571,6 +573,8 @@ impl ThirdPartyItemSourceService<GoogleDriveComment> for GoogleDriveService {
 
 #[async_trait]
 impl ThirdPartyNotificationSourceService<GoogleDriveComment> for GoogleDriveService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_notification(
         &self,
         source: &GoogleDriveComment,

@@ -460,6 +460,8 @@ impl LinearService {
 
 #[async_trait]
 impl ThirdPartyItemSourceService<LinearNotification> for LinearService {
+    type Error = UniversalInboxError;
+
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -533,6 +535,8 @@ impl ThirdPartyItemSourceService<LinearNotification> for LinearService {
 
 #[async_trait]
 impl ThirdPartyNotificationSourceService<LinearNotification> for LinearService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_notification(
         &self,
         source: &LinearNotification,
@@ -726,6 +730,8 @@ impl TaskSource for LinearService {
 
 #[async_trait]
 impl ThirdPartyItemSourceService<LinearIssue> for LinearService {
+    type Error = UniversalInboxError;
+
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -767,6 +773,8 @@ impl ThirdPartyItemSourceService<LinearIssue> for LinearService {
 
 #[async_trait]
 impl ThirdPartyTaskService<LinearIssue> for LinearService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_task(
         &self,
         _executor: &mut Transaction<'_, Postgres>,

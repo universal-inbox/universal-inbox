@@ -636,6 +636,8 @@ impl GoogleMailService {
 
 #[async_trait]
 impl ThirdPartyItemSourceService<GoogleMailThread> for GoogleMailService {
+    type Error = UniversalInboxError;
+
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -841,6 +843,8 @@ impl ThirdPartyItemSourceService<GoogleMailThread> for GoogleMailService {
 
 #[async_trait]
 impl ThirdPartyNotificationSourceService<GoogleMailThread> for GoogleMailService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_notification(
         &self,
         source: &GoogleMailThread,

@@ -6,6 +6,7 @@
 
 pub mod configuration;
 pub mod error;
+pub mod integration;
 pub mod mock;
 pub mod oauth2;
 pub mod observability;

@@ -286,6 +286,8 @@ pub enum GoogleCalendarAccessRole {
 
 #[async_trait]
 impl ThirdPartyNotificationSourceService<GoogleCalendarEvent> for GoogleCalendarService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_notification(
         &self,
         source: &GoogleCalendarEvent,

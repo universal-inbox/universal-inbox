@@ -1076,6 +1076,8 @@ impl NotionService {
 
 #[async_trait]
 impl ThirdPartyNotificationSourceService<NotionComment> for NotionService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_notification(
         &self,
         source: &NotionComment,
@@ -1164,6 +1166,8 @@ impl ThirdPartyNotificationSourceService<NotionComment> for NotionService {
 
 #[async_trait]
 impl ThirdPartyNotificationSourceService<NotionBlock> for NotionService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_notification(
         &self,
         source: &NotionBlock,
@@ -1247,6 +1251,8 @@ impl ThirdPartyNotificationSourceService<NotionBlock> for NotionService {
 
 #[async_trait]
 impl ThirdPartyItemSourceService<NotionComment> for NotionService {
+    type Error = UniversalInboxError;
+
     /// A safety net for the webhooks, which Notion delivers at most once. It
     /// returns only the items whose notification must change: the generic
     /// sync would otherwise reopen notifications the user already handled.

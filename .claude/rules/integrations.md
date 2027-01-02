@@ -15,8 +15,9 @@ plug into Universal Inbox. `crates/core/src/oauth2/` holds the generic OAuth2 pr
 
 ## The source traits
 
-Every integration implements one or both of these, defined in `api/src/integrations/mod.rs`. They
-let a generic sync pipeline pull items without knowing the provider:
+Every integration implements one or both of these, defined in `crates/core/src/integration/source.rs`
+and re-exported by `api/src/integrations/mod.rs`. They let a generic sync pipeline pull items without
+knowing the provider:
 
 - `ThirdPartyItemSourceService<T>`: `fetch_items(executor, user_id, last_sync_completed_at)`
   returns `ThirdPartyItem`s (Todoist, TickTick, Linear issues).
@@ -29,11 +30,22 @@ Methods are async and take `&mut Transaction<'_, Postgres>`. Mapping into the do
 (`UpsertStatus<T>`); the client returns raw third-party shapes. Decide the final status before
 upserting, or a re-sync can flip it (see the Linear auto-deleted fix).
 
+## The `Integration` trait
+
+`crates/core/src/integration/mod.rs` describes an integration to the host application: `Integration`
+gives its `Capabilities`, whose handlers (`ItemSync`, `NotificationItemHandler`, `TaskItemHandler`,
+`TaskCreator`, `WebhookHandler`) are object-safe. Integrations keep implementing the typed traits
+above: `Erased<Service, Item>` turns them into handlers. The registry that will use them is not there
+yet (`universal-inbox-rvao.33`).
+
+`Integration` has no default method and `Capabilities` no `Default` (ast-grep rule
+`arch-09-integration-states-everything`): a new capability must be answered by every integration.
+
 ## Errors
 
 `crates/core` must not depend on the API crate (`scripts/check-crate-graph`), so its code returns
-`IntegrationError`, which the API converts to the matching `UniversalInboxError` variant. Wrap an API
-error that crosses core in `IntegrationError::Host`: the conversion gives it back unchanged. An
+`IntegrationError`. `From` converts both ways with `UniversalInboxError`, to the matching variant. An
+API error without one crosses core in `IntegrationError::Host` and comes back unchanged. An
 `OAuth2Provider` never uses `Host`: a dead refresh token must stay `OAuth2InvalidGrant`, or the
 connection is not marked `Failing`.
 

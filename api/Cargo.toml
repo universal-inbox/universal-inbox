@@ -159,7 +159,7 @@ slack-blocks-render = { workspace = true }
 slack-morphism = { workspace = true, features = ["hyper"] }
 strum = { workspace = true }
 subtle = "2.6"
-sqlx = { version = "0.9", default-features = false, features = [
+sqlx = { workspace = true, features = [
   "runtime-tokio",
   "tls-native-tls",
   "macros",

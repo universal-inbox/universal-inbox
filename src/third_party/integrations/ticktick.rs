@@ -247,6 +247,12 @@ impl TryFrom<ThirdPartyItem> for TickTickItem {
     }
 }
 
+impl From<TickTickItem> for ThirdPartyItemData {
+    fn from(item: TickTickItem) -> Self {
+        Self::TickTickItem(Box::new(item))
+    }
+}
+
 impl ThirdPartyItemFromSource for TickTickItem {
     fn into_third_party_item(
         self,

@@ -1,0 +1,174 @@
+id: arch-09-integration-states-everything
+snapshots:
+  "#[cfg_attr(test, derive(Default))]\npub struct Capabilities { pub webhook: Option<Webhook> }\n":
+    labels:
+    - source: "pub struct Capabilities { pub webhook: Option<Webhook> }"
+      style: primary
+      start: 35
+      end: 91
+    - source: Capabilities
+      style: secondary
+      start: 46
+      end: 58
+    - source: derive
+      style: secondary
+      start: 17
+      end: 23
+    - source: Default
+      style: secondary
+      start: 24
+      end: 31
+    - source: "#[cfg_attr(test, derive(Default))]"
+      style: secondary
+      start: 0
+      end: 34
+  "#[derive(Clone, std::default::Default)]\npub struct Capabilities { pub webhook: Option<Webhook> }\n":
+    labels:
+    - source: "pub struct Capabilities { pub webhook: Option<Webhook> }"
+      style: primary
+      start: 40
+      end: 96
+    - source: Capabilities
+      style: secondary
+      start: 51
+      end: 63
+    - source: derive
+      style: secondary
+      start: 2
+      end: 8
+    - source: Default
+      style: secondary
+      start: 30
+      end: 37
+    - source: "#[derive(Clone, std::default::Default)]"
+      style: secondary
+      start: 0
+      end: 39
+  "#[derive(Default)]\n/// What an integration can do.\n#[non_exhaustive]\npub struct Capabilities { pub webhook: Option<Webhook> }\n":
+    labels:
+    - source: "pub struct Capabilities { pub webhook: Option<Webhook> }"
+      style: primary
+      start: 69
+      end: 125
+    - source: Capabilities
+      style: secondary
+      start: 80
+      end: 92
+    - source: derive
+      style: secondary
+      start: 2
+      end: 8
+    - source: Default
+      style: secondary
+      start: 9
+      end: 16
+    - source: "#[derive(Default)]"
+      style: secondary
+      start: 0
+      end: 18
+  "#[derive(Default)]\npub struct Capabilities { pub webhook: Option<Webhook> }\n":
+    labels:
+    - source: "pub struct Capabilities { pub webhook: Option<Webhook> }"
+      style: primary
+      start: 19
+      end: 75
+    - source: Capabilities
+      style: secondary
+      start: 30
+      end: 42
+    - source: derive
+      style: secondary
+      start: 2
+      end: 8
+    - source: Default
+      style: secondary
+      start: 9
+      end: 16
+    - source: "#[derive(Default)]"
+      style: secondary
+      start: 0
+      end: 18
+  "impl Default for Capabilities {\n    fn default() -> Self { Self { webhook: None } }\n}\n":
+    labels:
+    - source: |-
+        impl Default for Capabilities {
+            fn default() -> Self { Self { webhook: None } }
+        }
+      style: primary
+      start: 0
+      end: 85
+    - source: Default
+      style: secondary
+      start: 5
+      end: 12
+    - source: Capabilities
+      style: secondary
+      start: 17
+      end: 29
+  "impl std::default::Default for crate::integration::Capabilities {\n    fn default() -> Self { Self { webhook: None } }\n}\n":
+    labels:
+    - source: |-
+        impl std::default::Default for crate::integration::Capabilities {
+            fn default() -> Self { Self { webhook: None } }
+        }
+      style: primary
+      start: 0
+      end: 119
+    - source: std::default::Default
+      style: secondary
+      start: 5
+      end: 26
+    - source: crate::integration::Capabilities
+      style: secondary
+      start: 31
+      end: 63
+  "pub trait Integration: Send + Sync {\n    fn kind(&self) -> Kind;\n    fn capabilities(&self) -> Capabilities { Capabilities { webhook: None } }\n}\n":
+    labels:
+    - source: "fn capabilities(&self) -> Capabilities { Capabilities { webhook: None } }"
+      style: primary
+      start: 69
+      end: 142
+    - source: Integration
+      style: secondary
+      start: 10
+      end: 21
+    - source: |-
+        pub trait Integration: Send + Sync {
+            fn kind(&self) -> Kind;
+            fn capabilities(&self) -> Capabilities { Capabilities { webhook: None } }
+        }
+      style: secondary
+      start: 0
+      end: 144
+    - source: |-
+        {
+            fn kind(&self) -> Kind;
+            fn capabilities(&self) -> Capabilities { Capabilities { webhook: None } }
+        }
+      style: secondary
+      start: 35
+      end: 144
+  "trait Integration {\n    async fn start(&self) {}\n}\n":
+    labels:
+    - source: async fn start(&self) {}
+      style: primary
+      start: 24
+      end: 48
+    - source: Integration
+      style: secondary
+      start: 6
+      end: 17
+    - source: |-
+        trait Integration {
+            async fn start(&self) {}
+        }
+      style: secondary
+      start: 0
+      end: 50
+    - source: |-
+        {
+            async fn start(&self) {}
+        }
+      style: secondary
+      start: 18
+      end: 50

@@ -22,6 +22,7 @@ use universal_inbox::{
 use universal_inbox_api::{
     integrations::notification::ThirdPartyNotificationSourceService,
     repository::{notification::NotificationRepository, third_party::ThirdPartyItemRepository},
+    universal_inbox::UniversalInboxError,
 };
 
 use crate::helpers::{TestedApp, auth::AuthenticatedApp};
@@ -318,7 +319,10 @@ pub async fn create_notification_from_source_item<T, U>(
 ) -> Box<Notification>
 where
     T: TryFrom<ThirdPartyItem> + Debug,
-    U: ThirdPartyNotificationSourceService<T> + NotificationSource + Send + Sync,
+    U: ThirdPartyNotificationSourceService<T, Error = UniversalInboxError>
+        + NotificationSource
+        + Send
+        + Sync,
     <T as TryFrom<ThirdPartyItem>>::Error: Send + Sync,
 {
     let mut transaction = app.repository.begin().await.unwrap();

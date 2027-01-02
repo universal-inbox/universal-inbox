@@ -605,6 +605,8 @@ async fn cached_fetch_all_ticktick_projects(
 
 #[async_trait]
 impl ThirdPartyItemSourceService<TickTickItem> for TickTickService {
+    type Error = UniversalInboxError;
+
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -663,6 +665,8 @@ impl ThirdPartyItemSourceService<TickTickItem> for TickTickService {
 
 #[async_trait]
 impl ThirdPartyTaskService<TickTickItem> for TickTickService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_task(
         &self,
         executor: &mut Transaction<'_, Postgres>,
@@ -862,6 +866,8 @@ impl ThirdPartyTaskService<TickTickItem> for TickTickService {
 
 #[async_trait]
 impl ThirdPartyTaskSourceService<TickTickItem> for TickTickService {
+    type Error = UniversalInboxError;
+
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -1030,6 +1036,8 @@ impl ThirdPartyTaskSourceService<TickTickItem> for TickTickService {
 
 #[async_trait]
 impl ThirdPartyNotificationSourceService<TickTickItem> for TickTickService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_notification(
         &self,
         source: &TickTickItem,

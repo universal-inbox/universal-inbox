@@ -749,6 +749,8 @@ impl GithubService {
 
 #[async_trait]
 impl ThirdPartyItemSourceService<GithubNotification> for GithubService {
+    type Error = UniversalInboxError;
+
     #[tracing::instrument(
         level = "debug",
         skip_all,
@@ -824,6 +826,8 @@ impl ThirdPartyItemSourceService<GithubNotification> for GithubService {
 
 #[async_trait]
 impl ThirdPartyNotificationSourceService<GithubNotification> for GithubService {
+    type Error = UniversalInboxError;
+
     async fn third_party_item_into_notification(
         &self,
         source: &GithubNotification,

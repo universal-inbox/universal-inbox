@@ -481,4 +481,99 @@ mod tests {
         assert_eq!(converted.error_type(), expected.error_type());
         assert_eq!(converted.status_code(), expected.status_code());
     }
+
+    fn assert_comes_back_unchanged(error: UniversalInboxError, is_host_in_core: bool) {
+        let message = error.to_string();
+        let debug = format!("{error:?}");
+        let error_type = error.error_type();
+        let status = error.status_code();
+
+        let in_core = IntegrationError::from(error);
+
+        assert_eq!(
+            matches!(in_core, IntegrationError::Host(_)),
+            is_host_in_core
+        );
+        assert_eq!(in_core.to_string(), message);
+        assert_eq!(format!("{in_core:?}"), debug);
+
+        let back = UniversalInboxError::from(in_core);
+
+        assert_eq!(back.to_string(), message);
+        assert_eq!(format!("{back:?}"), debug);
+        assert_eq!(back.error_type(), error_type);
+        assert_eq!(back.status_code(), status);
+    }
+
+    #[rstest::rstest]
+    #[case::invalid_input_data(UniversalInboxError::InvalidInputData {
+        source: None,
+        user_error: "No project".to_string(),
+    })]
+    #[case::unsupported_action(UniversalInboxError::UnsupportedAction("snooze".to_string()))]
+    #[case::item_not_found(UniversalInboxError::ItemNotFound("issue 1".to_string()))]
+    #[case::forbidden(UniversalInboxError::Forbidden("not a member".to_string()))]
+    #[case::recoverable(UniversalInboxError::Recoverable(
+        anyhow::anyhow!("timeout").context("Cannot fetch")
+    ))]
+    #[case::oauth2_invalid_grant(UniversalInboxError::OAuth2InvalidGrant("revoked".to_string()))]
+    #[case::unexpected(UniversalInboxError::Unexpected(
+        anyhow::anyhow!("timeout").context("Cannot fetch")
+    ))]
+    fn api_error_known_to_core_crosses_it_as_the_same_variant(#[case] error: UniversalInboxError) {
+        assert_comes_back_unchanged(error, false);
+    }
+
+    #[rstest::rstest]
+    #[case::invalid_input_data_with_source(UniversalInboxError::InvalidInputData {
+        source: Some(sqlx::Error::RowNotFound),
+        user_error: "No project".to_string(),
+    })]
+    #[case::invalid_enum_data(UniversalInboxError::InvalidEnumData {
+        source: strum::ParseError::VariantNotFound,
+        output: "purple".to_string(),
+    })]
+    #[case::invalid_url_data(UniversalInboxError::InvalidUrlData {
+        source: url::ParseError::EmptyHost,
+        output: "https://".to_string(),
+    })]
+    #[case::invalid_parameters(UniversalInboxError::InvalidParameters(
+        validator::ValidationErrors::new()
+    ))]
+    #[case::already_exists(UniversalInboxError::AlreadyExists {
+        source: Some(sqlx::Error::RowNotFound),
+        id: uuid::Uuid::nil(),
+    })]
+    #[case::conflict(UniversalInboxError::Conflict("already connected".to_string()))]
+    #[case::database_error(UniversalInboxError::DatabaseError {
+        source: sqlx::Error::RowNotFound,
+        message: "Failed to fetch".to_string(),
+    })]
+    #[case::database_unavailable(UniversalInboxError::DatabaseUnavailable {
+        source: sqlx::Error::PoolTimedOut,
+        message: "Failed to begin database transaction".to_string(),
+    })]
+    #[case::session_store_unavailable(UniversalInboxError::SessionStoreUnavailable(
+        anyhow::anyhow!("connection refused")
+    ))]
+    #[case::unauthorized(UniversalInboxError::Unauthorized(anyhow::anyhow!("no session")))]
+    #[case::reauthentication_required(UniversalInboxError::ReauthenticationRequired)]
+    #[case::too_many_login_attempts(UniversalInboxError::TooManyLoginAttempts {
+        retry_after_seconds: 30,
+    })]
+    #[case::too_many_requests(UniversalInboxError::TooManyRequests { retry_after_seconds: 30 })]
+    #[case::email_disabled(UniversalInboxError::EmailDisabled)]
+    #[case::payment_required(UniversalInboxError::PaymentRequired {
+        code: FREE_PLAN_INTEGRATION_LIMIT_CODE,
+        message: "Free plan allows at most 2 integrations.".to_string(),
+        details: json!({ "limit": 2 }),
+    })]
+    #[case::upstream_service_error(UniversalInboxError::UpstreamServiceError {
+        kind: UpstreamErrorKind::RateLimited,
+        code: "rate_limited",
+        message: "Slow down".to_string(),
+    })]
+    fn other_api_error_crosses_core_as_a_host_error(#[case] error: UniversalInboxError) {
+        assert_comes_back_unchanged(error, true);
+    }
 }
