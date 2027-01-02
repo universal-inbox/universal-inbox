@@ -336,8 +336,8 @@ def redirect_targets(argv):
 def patched_paths(patch_files, cwd, strip):
     for patch_file in patch_files:
         try:
-            lines = (Path(cwd or PROJECT_DIR) / patch_file).read_bytes().decode().split("\n")
-        except (OSError, UnicodeDecodeError):
+            lines = (Path(cwd or PROJECT_DIR) / patch_file).read_bytes().decode(errors="replace").split("\n")
+        except OSError:
             continue
         for line in lines:
             match = PATCH_NAMES.match(line)
