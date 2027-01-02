@@ -19,3 +19,4 @@ mod test_cron;
 mod test_enum_types;
 mod test_erased_integration;
 mod test_fixtures;
+mod test_ports;
