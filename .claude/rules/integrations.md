@@ -43,9 +43,9 @@ yet (`universal-inbox-rvao.33`).
 
 ## Ports to the API
 
-An integration reaches the API through two traits of `crates/core/src/ports.rs`, never through a
-service. The API implements them in `api/src/universal_inbox/ports.rs`. Take them as `&dyn`
-arguments of the call and don't store them: that is what removes the `Weak` pointers.
+A migrated integration reaches the API through two traits of `crates/core/src/ports.rs`, never
+through a service. The API implements them in `api/src/universal_inbox/ports.rs`. Take them as
+`&dyn` arguments of the call and don't store them: that is what removes the `Weak` pointers.
 
 - `ConnectionStore`: access tokens, connection lookups and the sync context, over
   `IntegrationConnectionService`.

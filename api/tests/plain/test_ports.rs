@@ -78,6 +78,14 @@ async fn test_connection_store_gives_a_token_to_its_owner_only(
     assert!(access_token == slack_oauth_credential.access_token);
     assert_eq!(found_connection, *connection);
 
+    let (access_token, found_connection) = store
+        .find_access_token_for_connection(&mut transaction, connection.id, app.user.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(access_token == slack_oauth_credential.access_token);
+    assert_eq!(found_connection, *connection);
+
     assert!(
         store
             .find_access_token(
